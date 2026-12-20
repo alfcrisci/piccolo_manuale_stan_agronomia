@@ -822,7 +822,7 @@ Nota
 </div>
 </div>
 <p><strong>Testo.</strong> Usa tutte le date del 1987 e aggiungi il tempo, con una velocità di peggioramento per genotipo.</p>
-<p><strong>Soluzione.</strong> <code>esercizi/stan/es30_tempo.stan</code>: per ogni genotipo un livello <code>u_g</code> e una velocità <code>v_g</code> (gerarchici), più un andamento medio per data.</p>
+<p><strong>Soluzione.</strong> <code>esercizi/stan/es30_tempo.stan</code>: per ogni genotipo un livello <code>u_g</code> e una velocità <code>v_g</code> (gerarchici), più un andamento medio per data. È una versione semplificata del modello di Lee (2009): la velocità entra in modo lineare sulla scala logit invece che come curva logistica completa per genotipo.</p>
 <div class="cell">
 <div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>d87 <span class="ot">&lt;-</span> <span class="fu">subset</span>(lee.potatoblight, year <span class="sc">==</span> <span class="dv">1987</span> <span class="sc">&amp;</span> y <span class="sc">&gt;=</span> <span class="dv">1</span>)</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>giorni <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(<span class="fu">as.Date</span>(d87<span class="sc">$</span>date) <span class="sc">-</span> <span class="fu">min</span>(<span class="fu">as.Date</span>(d87<span class="sc">$</span>date)))</span>

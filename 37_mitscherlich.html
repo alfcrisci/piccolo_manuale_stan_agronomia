@@ -958,31 +958,43 @@ generated quantities {
 <pre><code>Running MCMC with 4 parallel chains...</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>Chain 1 finished in 7.7 seconds.
-Chain 3 finished in 6.3 seconds.
-Chain 4 finished in 5.8 seconds.
-Chain 2 finished in 8.6 seconds.
+<pre><code>Chain 3 finished in 5.0 seconds.
+Chain 4 finished in 4.9 seconds.
+Chain 1 finished in 5.8 seconds.
+Chain 2 finished in 6.7 seconds.
 
 All 4 chains finished successfully.
-Mean chain execution time: 7.1 seconds.
-Total execution time: 10.9 seconds.</code></pre>
+Mean chain execution time: 5.6 seconds.
+Total execution time: 6.9 seconds.</code></pre>
 </div>
 <div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>fit_l <span class="ot">&lt;-</span> <span class="fu">cmdstan_model</span>(<span class="st">"stan/37_lineare_plateau.stan"</span>)<span class="sc">$</span><span class="fu">sample</span>(</span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">data =</span> lista, <span class="at">chains =</span> <span class="dv">4</span>, <span class="at">parallel_chains =</span> <span class="dv">4</span>, <span class="at">seed =</span> <span class="dv">123</span>, <span class="at">refresh =</span> <span class="dv">0</span>, <span class="at">adapt_delta =</span> <span class="fl">0.99</span>)</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">data =</span> lista, <span class="at">chains =</span> <span class="dv">4</span>, <span class="at">parallel_chains =</span> <span class="dv">4</span>, <span class="at">seed =</span> <span class="dv">123</span>, <span class="at">refresh =</span> <span class="dv">0</span>, <span class="at">adapt_delta =</span> <span class="fl">0.99</span>,</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">max_treedepth =</span> <span class="dv">12</span>)</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>Running MCMC with 4 parallel chains...</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>Chain 1 finished in 15.7 seconds.
-Chain 3 finished in 16.8 seconds.
-Chain 2 finished in 18.3 seconds.
-Chain 4 finished in 16.7 seconds.
+<pre><code>Chain 1 finished in 14.7 seconds.
+Chain 2 finished in 15.4 seconds.
+Chain 3 finished in 15.8 seconds.
+Chain 4 finished in 16.1 seconds.
 
 All 4 chains finished successfully.
-Mean chain execution time: 16.8 seconds.
-Total execution time: 21.0 seconds.</code></pre>
+Mean chain execution time: 15.5 seconds.
+Total execution time: 16.4 seconds.</code></pre>
 </div>
-<div class="sourceCode cell-code" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>fit_m<span class="sc">$</span><span class="fu">summary</span>(<span class="fu">c</span>(<span class="st">"A0"</span>, <span class="st">"B0"</span>, <span class="st">"dose_95"</span>)); fit_l<span class="sc">$</span><span class="fu">summary</span>(<span class="fu">c</span>(<span class="st">"a0"</span>, <span class="st">"plateau_kg"</span>))</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>fit_l<span class="sc">$</span><span class="fu">diagnostic_summary</span>()</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>$num_divergent
+[1] 0 0 0 0
+
+$num_max_treedepth
+[1] 0 0 0 0
+
+$ebfmi
+[1] 0.5374025 0.5295947 0.5181329 0.5122413</code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>fit_m<span class="sc">$</span><span class="fu">summary</span>(<span class="fu">c</span>(<span class="st">"A0"</span>, <span class="st">"B0"</span>, <span class="st">"dose_95"</span>)); fit_l<span class="sc">$</span><span class="fu">summary</span>(<span class="fu">c</span>(<span class="st">"a0"</span>, <span class="st">"plateau_kg"</span>))</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 12 × 10
    variable     mean median     sd    mad    q5   q95  rhat ess_bulk ess_tail
@@ -1004,26 +1016,26 @@ Total execution time: 21.0 seconds.</code></pre>
 <pre><code># A tibble: 11 × 10
    variable        mean median    sd   mad     q5   q95  rhat ess_bulk ess_tail
    &lt;chr&gt;          &lt;dbl&gt;  &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt;  &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt;    &lt;dbl&gt;    &lt;dbl&gt;
- 1 a0              42.5   42.5  5.08  4.82  34.4   50.7  1.00    1039.    1995.
- 2 plateau_kg[1]  135.   135.  22.5  23.4  101.   172.   1.00    3498.    3117.
- 3 plateau_kg[2]  165.   164.  11.2  10.2  148.   185.   1.00    4035.    3228.
- 4 plateau_kg[3]  195.   195.  18.9  18.9  166.   227.   1.00    4567.    3232.
- 5 plateau_kg[4]  167.   166.  16.7  14.9  142.   195.   1.00    4178.    2375.
- 6 plateau_kg[5]  130.   125.  26.4  30.7   93.3  174.   1.00    2898.    3650.
- 7 plateau_kg[6]   89.4   88.0 13.7  10.8   72.0  112.   1.00    3474.    2548.
- 8 plateau_kg[7]  115.   113.  13.9  13.7   94.4  141.   1.00    4068.    3389.
- 9 plateau_kg[8]  103.   101.  20.1  18.5   74.8  139.   1.00    3154.    2086.
-10 plateau_kg[9]   56.2   51.6 28.2  26.4   19.4  109.   1.00    1434.    2142.
-11 plateau_kg[10]  45.4   34.8 34.2  27.7    8.89 114.   1.00    1198.    2008.</code></pre>
+ 1 a0              42.8   42.7  5.01  4.61  34.5   51.0 1.00     1288.    1719.
+ 2 plateau_kg[1]  135.   134.  22.1  22.7  101.   172.  1.00     3605.    3240.
+ 3 plateau_kg[2]  165.   164.  11.5  10.8  148.   185.  1.000    4487.    3601.
+ 4 plateau_kg[3]  195.   195.  18.7  18.8  165.   226.  1.00     4791.    3581.
+ 5 plateau_kg[4]  167.   166.  16.4  14.7  142.   194.  1.00     4580.    2511.
+ 6 plateau_kg[5]  129.   125.  25.9  30.2   93.4  173.  1.00     2751.    3865.
+ 7 plateau_kg[6]   89.8   88.0 14.9  11.1   71.3  114.  1.00     3096.    1985.
+ 8 plateau_kg[7]  116.   114.  14.2  14.0   95.1  141.  1.00     4392.    3465.
+ 9 plateau_kg[8]  104.   101.  20.8  18.6   75.7  140.  1.00     3059.    2128.
+10 plateau_kg[9]   56.4   51.6 28.7  27.7   18.9  111.  1.00     1448.    2262.
+11 plateau_kg[10]  46.7   35.7 35.4  28.6    9.15 117.  1.00     1101.    2073.</code></pre>
 </div>
-<div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>lm_ <span class="ot">&lt;-</span> fit_m<span class="sc">$</span><span class="fu">loo</span>(); ll_ <span class="ot">&lt;-</span> fit_l<span class="sc">$</span><span class="fu">loo</span>()</span>
-<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>loo<span class="sc">::</span><span class="fu">loo_compare</span>(lm_, ll_)</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>lm_ <span class="ot">&lt;-</span> fit_m<span class="sc">$</span><span class="fu">loo</span>(); ll_ <span class="ot">&lt;-</span> fit_l<span class="sc">$</span><span class="fu">loo</span>()</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>loo<span class="sc">::</span><span class="fu">loo_compare</span>(lm_, ll_)</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>       elpd_diff se_diff
 model2  0.0       0.0   
-model1 -4.4       6.6   </code></pre>
+model1 -5.4       6.4   </code></pre>
 </div>
-<div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>loo<span class="sc">::</span><span class="fu">pareto_k_table</span>(lm_)</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>loo<span class="sc">::</span><span class="fu">pareto_k_table</span>(lm_)</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>Pareto k diagnostic values:
                          Count Pct.    Min. ESS
@@ -1032,6 +1044,7 @@ model1 -4.4       6.6   </code></pre>
    (1, Inf)   (very bad)  2     3.3%   &lt;NA&gt;    </code></pre>
 </div>
 </div>
+<p>Il lineare-plateau ha un angolo: vicino al punto di rottura la posteriori è stretta e curva, e il campionatore ha bisogno di traiettorie lunghe. Con il valore predefinito <code>max_treedepth = 10</code> più di 600 iterazioni su 4000 toccano il limite (le stime restano buone, ma l’esplorazione è meno efficiente); con 12 i superamenti spariscono, le stime non cambiano e il tempo resta quasi lo stesso. Un superamento di treedepth non è un errore come una divergenza: è un avviso di efficienza.</p>
 <p>Con 6 dosi per campo alcune osservazioni sono molto influenti (Pareto k &gt; 0,7): il LOO approssimato per quelle osservazioni non è affidabile, e <code>loo(moment_match = TRUE)</code> o una vera validazione incrociata (<code>kfold</code>) danno una stima migliore.</p>
 <p>Sui dati reali il lineare-plateau prevede un po’ meglio (circa 5 punti di LOO) e indica dosi molto più basse del 95% della risposta del Mitscherlich. Alcuni Pareto k superano 1: con 6 dosi per campo conviene confermare con <code>loo::kfold()</code>.</p>
 </section>

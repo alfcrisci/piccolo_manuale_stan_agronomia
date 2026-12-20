@@ -929,7 +929,7 @@ generated quantities {
 </div>
 </div>
 <p>Versione <strong>centrata</strong> (<code>stan/24_trend_locale_centrata.stan</code>): gli stati sono parametri e <code>livello[2:T] ~ normal(livello[1:(T - 1)] + pendenza[1:(T - 1)], sigma_l)</code>.</p>
-<p>Quale scegliere? Dipende da quanto i dati informano gli stati. Su questi dati la soia cresce in modo quasi rettilineo: <code>sigma_l</code> e <code>sigma_s</code> sono vicine a zero e la versione centrata ha la stessa geometria a imbuto del capitolo 9 (nelle prove: R-hat 1,25). La non centrata funziona. Con serie più irregolari, in cui ogni anno sposta davvero il livello, vale il contrario.</p>
+<p>Quale scegliere? Dipende da quanto i dati informano gli stati. Su questi dati la soia cresce in modo quasi rettilineo: <code>sigma_l</code> e <code>sigma_s</code> sono vicine a zero e la versione centrata ha la stessa geometria a imbuto del capitolo 9 (con seme 123: R-hat 1,98 ed ESS 6, vedi l’esercizio). La non centrata funziona. Con serie più irregolari, in cui ogni anno sposta davvero il livello, vale il contrario.</p>
 <p>Le priors su <code>sigma_l</code> e soprattutto <code>sigma_s</code> sono strette di proposito: dicono che il livello cambia di poco ogni anno e la pendenza ancora meno.</p>
 </section>
 <section id="stima" class="level2" data-number="24.4">

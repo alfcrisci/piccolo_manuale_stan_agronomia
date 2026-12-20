@@ -1041,7 +1041,7 @@ Total execution time: 8.2 seconds.</code></pre>
 </section>
 <section id="esercizio" class="level2" data-number="30.8">
 <h2 data-number="30.8" class="anchored" data-anchor-id="esercizio"><span class="header-section-number">30.8</span> Esercizio</h2>
-<p>Usa tutte le date del 1987 e aggiungi il tempo: è il modello di Lee (2009), con una curva logistica per genotipo dentro il modello ordinale.</p>
+<p>Usa tutte le date del 1987 e aggiungi il tempo, con un livello e una velocità di peggioramento per genotipo dentro il modello ordinale. È una versione semplificata del modello di Lee (2009), che usa una curva logistica completa per genotipo.</p>
 <p><em>Che cosa allena.</em> L’esercizio passa da un solo rilievo a tutta la stagione: ogni genotipo ha un livello di danno e una velocità con cui la peronospora avanza. Guarda le deviazioni standard tra genotipi del livello e della velocità, e controlla R-hat e divergenze, perché il modello è più ricco. Soluzione svolta: <a href="./esercizi/es30.html">Esercizio 30</a>.</p>
 </section>
 <section id="prompt-ai" class="level2" data-number="30.9">
@@ -1060,7 +1060,7 @@ agridat::lee.potatoblight, prove di resistenza della patata alla peronospora in 
 
 &lt;compito&gt;
 1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/30_ordinale.stan) e lo script R che lo stima.
-2. Risolvi l'esercizio: «Usa tutte le date del 1987 e aggiungi il tempo. È il modello di Lee (2009): una curva logistica per genotipo dentro il modello ordinale.»
+2. Risolvi l'esercizio: «Usa tutte le date del 1987 e aggiungi il tempo, con un livello e una velocità di peggioramento per genotipo dentro il modello ordinale (versione semplificata del modello di Lee, 2009).»
 3. Prima di leggere i risultati controlla R-hat &lt; 1,01, ESS &gt; 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
 4. Confronta il risultato con l'analisi frequentista equivalente in R.
 &lt;/compito&gt;
@@ -1085,7 +1085,7 @@ agridat::lee.potatoblight, prove di resistenza della patata alla peronospora in 
 1. Scrivi il modello Stan (stan/30_ordinale.stan) con priors debolmente informative sulla scala agronomica del problema.
 2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
 3. Verifica la diagnostica: R-hat &lt; 1,01, ESS bulk e tail &gt; 400, nessuna transizione divergente.
-4. Esercizio: «Usa tutte le date del 1987 e aggiungi il tempo. È il modello di Lee (2009): una curva logistica per genotipo dentro il modello ordinale.»
+4. Esercizio: «Usa tutte le date del 1987 e aggiungi il tempo, con un livello e una velocità di peggioramento per genotipo dentro il modello ordinale (versione semplificata del modello di Lee, 2009).»
 5. Confronta con l'analisi frequentista equivalente.
 6. Grafico: rifai "Punteggio di resistenza atteso per genotipo (peronospora, 1987)" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
 
@@ -1103,7 +1103,7 @@ Dati: agridat::lee.potatoblight, prove di resistenza della patata alla peronospo
 Cosa devi fare:
 1. Scrivi il modello Stan (stan/30_ordinale.stan) con priors debolmente informative sulla scala agronomica.
 2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat &lt; 1,01, ESS &gt; 400 e zero transizioni divergenti.
-3. Risolvi l'esercizio: «Usa tutte le date del 1987 e aggiungi il tempo. È il modello di Lee (2009): una curva logistica per genotipo dentro il modello ordinale.»
+3. Risolvi l'esercizio: «Usa tutte le date del 1987 e aggiungi il tempo, con un livello e una velocità di peggioramento per genotipo dentro il modello ordinale (versione semplificata del modello di Lee, 2009).»
 4. Confronta il risultato con l'analisi frequentista equivalente.
 5. Crea un grafico migliore di "Punteggio di resistenza atteso per genotipo (peronospora, 1987)" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
 

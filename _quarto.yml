@@ -154,9 +154,12 @@ format:
     code-block-bg: "#f4f4ec"
     colorlinks: true
     filters: [filtri/margine_pdf.lua]
-    # Codice e prompt vanno a capo dentro lo sfondo, in corpo leggermente più piccolo.
+    # Copertina (copertina/copertina.pdf) a piena pagina prima del frontespizio; codice e prompt
+    # vanno a capo dentro lo sfondo, in corpo leggermente più piccolo.
     include-in-header:
       text: |
+        \usepackage{eso-pic}
+        \AtBeginDocument{\thispagestyle{empty}\AddToShipoutPictureBG*{\includegraphics[width=\paperwidth,height=\paperheight]{copertina/copertina.pdf}}\null\clearpage}
         \usepackage{fvextra}
         \fvset{breaklines=true, breakanywhere=true, fontsize=\small}
         \RecustomVerbatimEnvironment{verbatim}{Verbatim}{breaklines,breakanywhere,fontsize=\small}

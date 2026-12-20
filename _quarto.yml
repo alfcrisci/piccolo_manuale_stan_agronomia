@@ -1,0 +1,167 @@
+project:
+  type: book
+  output-dir: _book
+
+book:
+  title: "Piccolo manuale di Stan per la ricerca agronomica"
+  subtitle: "Scrivere, stimare e controllare modelli bayesiani per gli esperimenti agronomici, e tradurne i risultati in risposte pratiche"
+  author:
+    - "Alfonso Crisci (IBE CNR)"
+    - "Marco Napoli (DAGRI, Università degli Studi di Firenze)"
+  date: today
+  cover-image: copertina.png
+  output-file: "piccolo_manuale_stan_agronomia"
+  downloads: [pdf]
+  chapters:
+    - index.qmd
+    - premessa.qmd
+    - 01_media.qmd
+    - 02_binomiale.qmd
+    - 03_regressione_robusta.qmd
+    - 04_regressione.qmd
+    - 05_regressione_multipla.qmd
+    - 06_anova_una_via.qmd
+    - 07_anova_generica.qmd
+    - 08_confronti_multipli.qmd
+    - 09_intercetta_casuale.qmd
+    - 10_split_plot.qmd
+    - 11_pendenze_casuali.qmd
+    - 12_logistica.qmd
+    - 13_conteggi.qmd
+    - 14_dose_risposta.qmd
+    - 15_trend_ar1.qmd
+    - 16_controllo_modello.qmd
+    - 17_misure_ripetute.qmd
+    - 18_logistica_mista.qmd
+    - 19_poisson_misto.qmd
+    - 20_dose_risposta_mista.qmd
+    - 21_multi_ambiente.qmd
+    - 22_spline.qmd
+    - 23_punto_cambiamento.qmd
+    - 24_trend_locale.qmd
+    - 25_trend_gerarchico.qmd
+    - 26_stabilita.qmd
+    - 27_spaziale.qmd
+    - 28_azoto_plateau.qmd
+    - 29_beta.qmd
+    - 30_ordinale.qmd
+    - 31_zero_inflazionata.qmd
+    - 32_germinazione_tempo.qmd
+    - 33_ammi.qmd
+    - 34_regressione_clima.qmd
+    - 35_alfa_lattice.qmd
+    - 36_augmented.qmd
+    - 37_mitscherlich.qmd
+    - 38_meta_analisi.qmd
+    - 39_priori_informative.qmd
+    - 40_numerosita.qmd
+    - part: "Dalla stima alla decisione"
+      chapters:
+        - 41_risposte_correlate.qmd
+        - 42_decisione_economica.qmd
+        - 43_dati_mancanti.qmd
+        - 44_causalita.qmd
+        - 45_kriging_suolo.qmd
+        - 46_fusione_sensori.qmd
+        - 47_dose_variabile_evsi.qmd
+        - 48_sensibilita_priori.qmd
+    - part: "Esercizi svolti"
+      chapters:
+        - esercizi/es01.qmd
+        - esercizi/es02.qmd
+        - esercizi/es03.qmd
+        - esercizi/es04.qmd
+        - esercizi/es05.qmd
+        - esercizi/es06.qmd
+        - esercizi/es07.qmd
+        - esercizi/es08.qmd
+        - esercizi/es09.qmd
+        - esercizi/es10.qmd
+        - esercizi/es11.qmd
+        - esercizi/es12.qmd
+        - esercizi/es13.qmd
+        - esercizi/es14.qmd
+        - esercizi/es15.qmd
+        - esercizi/es16.qmd
+        - esercizi/es17.qmd
+        - esercizi/es18.qmd
+        - esercizi/es19.qmd
+        - esercizi/es20.qmd
+        - esercizi/es21.qmd
+        - esercizi/es22.qmd
+        - esercizi/es23.qmd
+        - esercizi/es24.qmd
+        - esercizi/es25.qmd
+        - esercizi/es26.qmd
+        - esercizi/es27.qmd
+        - esercizi/es28.qmd
+        - esercizi/es29.qmd
+        - esercizi/es30.qmd
+        - esercizi/es31.qmd
+        - esercizi/es32.qmd
+        - esercizi/es33.qmd
+        - esercizi/es34.qmd
+        - esercizi/es35.qmd
+        - esercizi/es36.qmd
+        - esercizi/es37.qmd
+        - esercizi/es38.qmd
+        - esercizi/es39.qmd
+        - esercizi/es40.qmd
+        - esercizi/es41.qmd
+        - esercizi/es42.qmd
+        - esercizi/es43.qmd
+        - esercizi/es44.qmd
+        - esercizi/es45.qmd
+        - esercizi/es46.qmd
+        - esercizi/es47.qmd
+        - esercizi/es48.qmd
+    - autori.qmd
+
+lang: it
+license: "CC BY"
+
+format:
+  html:
+    # Impaginazione ispirata a E. R. Tufte (Beautiful Evidence): colonna di testo stretta,
+    # note, riferimenti e didascalie a margine, stile in stile.scss, grafici in R/stile_grafici.R.
+    theme: [cosmo, stile.scss]
+    code-fold: false
+    code-block-bg: "#f4f4ec"
+    code-block-border-left: "#bbbbbb"
+    toc: true
+    reference-location: margin
+    citation-location: margin
+    fig-cap-location: margin
+    tbl-cap-location: margin
+    grid:
+      body-width: 760px
+      margin-width: 300px
+  pdf:
+    # Stessa impaginazione a margine (KOMA-Script), font di sistema di Windows.
+    documentclass: scrbook
+    classoption: [oneside]
+    papersize: a4
+    pdf-engine: xelatex
+    mainfont: "Palatino Linotype"
+    monofont: "Consolas"
+    monofontoptions: [Scale=0.85]
+    toc: true
+    toc-depth: 1
+    number-sections: true
+    reference-location: margin
+    citation-location: margin
+    fig-cap-location: margin
+    tbl-cap-location: margin
+    code-block-bg: "#f4f4ec"
+    colorlinks: true
+  docx:
+    # Versione per la revisione (revisioni e commenti di Word): niente note a margine.
+    toc: true
+    toc-depth: 1
+    number-sections: true
+    highlight-style: tango
+
+execute:
+  cache: true        # i modelli si stimano una volta sola
+  warning: false
+  message: false

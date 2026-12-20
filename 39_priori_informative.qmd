@@ -1,0 +1,167 @@
+# Priors da un esperimento precedente
+
+**Dati reali:** `agridat::lasrosas.corn`, la stessa azienda argentina nel 1999 e nel 2001.
+Usiamo la stima del 1999 come prior per un piccolo campione del 2001 (68 punti, uno ogni 25).
+
+**Idee nuove:** *priors passate come dati; dalla posteriori di un anno alla priori del successivo; quanto "fidarsi" del passato (allargare la priori); conflitto tra priori e dati.*
+
+## Dati
+
+```{r}
+library(cmdstanr); library(posterior); library(agridat)
+data(lasrosas.corn)
+d99 <- subset(lasrosas.corn, year == 1999)
+d01 <- subset(lasrosas.corn, year == 2001)
+d01s <- d01[seq(1, nrow(d01), by = 25), ]        # piccolo campione del 2001
+```
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/39_priori_informative.stan"), sep = "\n")
+```
+
+## Passo 1: il 1999 con priors vaghe
+
+```{r}
+m38 <- cmdstan_model("stan/39_priori_informative.stan")
+vaghe <- list(a_media = 70, a_sd = 30, b_media = 0, b_sd = 0.5)
+f99 <- m38$sample(data = c(list(N = nrow(d99), x = d99$nitro, y = d99$yield), vaghe),
+                  chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+dr99 <- as_draws_df(f99)
+```
+
+## Passo 2: il 2001 con priors vaghe e con priors dal 1999
+
+La priori informativa usa media e deviazione standard della posteriori del 1999, con la
+deviazione standard raddoppiata: gli anni non sono identici, e conviene fidarsi del passato
+solo in parte.
+
+```{r}
+dati01 <- list(N = nrow(d01s), x = d01s$nitro, y = d01s$yield)
+info <- list(a_media = mean(dr99$a_c), a_sd = 2 * sd(dr99$a_c),
+             b_media = mean(dr99$b),   b_sd = 2 * sd(dr99$b))
+f01_vaga <- m38$sample(data = c(dati01, vaghe), chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+f01_info <- m38$sample(data = c(dati01, info),  chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+f01_vaga$summary(c("b", "guadagno_100", "p_conviene"))
+f01_info$summary(c("b", "guadagno_100", "p_conviene"))
+```
+
+## Il controllo: tutti i dati del 2001
+
+```{r}
+f01_tutti <- m38$sample(data = c(list(N = nrow(d01), x = d01$nitro, y = d01$yield), vaghe),
+                        chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+f01_tutti$summary(c("b", "guadagno_100"))
+```
+
+Con le priors vaghe i 68 punti del 2001 dicono poco; con la priori del 1999 l'intervallo si
+stringe, ma la pendenza resta vicina a quella del 1999 (circa 0,07). Tutti i dati del 2001 danno
+una risposta più bassa (circa 0,05): il 2001 era un anno diverso. Per questo una priori informativa
+va dichiarata, allargata e affiancata sempre al risultato con priors vaghe.
+
+## Bayesiano e frequentista a confronto
+
+Il capitolo non ha un riferimento frequentista. L'analisi più vicina è un `lm(yield ~ nitro)` sul
+campione del 2001: è l'equivalente di Stan con priors vaghe, e le due stime si avvicinano
+quando la priori pesa poco, intervallo largo compreso. Per usare il 1999 il frequentista ha due strade: unire i due anni in un solo
+modello, cioè fidarsi del passato al 100%, o ignorarlo. Stan permette la via di mezzo: la
+posteriori del 1999 diventa una priori, e la sua deviazione standard dice quanto credere al
+passato. Il prezzo è che la scelta va dichiarata e controllata, perché una priori troppo stretta
+porta fuori strada se l'anno nuovo è diverso, come succede qui.
+
+## Il grafico
+
+![Prior informativa: aiuta o porta fuori strada?. Ottenuto dai campioni a posteriori sui dati reali.](grafici/cap39.png){width=100%}
+
+## Esercizio
+
+Ripeti con la deviazione standard della priori moltiplicata per 1, 4 e 10: come cambia la stima
+della pendenza nel 2001? Quale scelta si avvicina di più al risultato con tutti i dati?
+
+*Che cosa allena.* L'esercizio fa toccare con mano quanto pesa la larghezza della priori. Si
+ripete la stessa stima variando solo il fattore che allarga la deviazione standard presa dal 1999.
+Guarda la media e l'intervallo di `b` e il valore di `p_conviene` per ogni scelta, e confrontali
+con la stima ottenuta da tutti i dati del 2001, che fa da controllo. Soluzione svolta:
+[Esercizio 39](esercizi/es39.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 39: "Priors informative da un esperimento precedente".
+Idea del capitolo: priors passate come dati; dalla posteriori di un anno alla priori del successivo; quanto "fidarsi" del passato (allargare la priori); conflitto tra priori e dati.
+</contesto>
+
+<dati>
+agridat::lasrosas.corn, la stessa azienda argentina nel 1999 (1739 punti di mappa di resa) e nel 2001; del 2001 usiamo un piccolo campione di 68 punti (uno ogni 25), come in una prova parcellare.
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/39_priori_informative.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Ripeti con la deviazione standard della prior moltiplicata per 1, 4 e 10: quale scelta si avvicina di più al risultato con tutti i dati del 2001?»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Prior informativa: aiuta o porta fuori strada?") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 39 ("Priors informative da un esperimento precedente") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+agridat::lasrosas.corn, la stessa azienda argentina nel 1999 (1739 punti di mappa di resa) e nel 2001; del 2001 usiamo un piccolo campione di 68 punti (uno ogni 25), come in una prova parcellare.
+
+## Passi
+1. Scrivi il modello Stan (stan/39_priori_informative.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Ripeti con la deviazione standard della prior moltiplicata per 1, 4 e 10: quale scelta si avvicina di più al risultato con tutti i dati del 2001?»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Prior informativa: aiuta o porta fuori strada?" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 39 ("Priors informative da un esperimento precedente") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: priors passate come dati; dalla posteriori di un anno alla priori del successivo; quanto "fidarsi" del passato (allargare la priori); conflitto tra priori e dati.
+
+Dati: agridat::lasrosas.corn, la stessa azienda argentina nel 1999 (1739 punti di mappa di resa) e nel 2001; del 2001 usiamo un piccolo campione di 68 punti (uno ogni 25), come in una prova parcellare.
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/39_priori_informative.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Ripeti con la deviazione standard della prior moltiplicata per 1, 4 e 10: quale scelta si avvicina di più al risultato con tutti i dati del 2001?»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Prior informativa: aiuta o porta fuori strada?" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

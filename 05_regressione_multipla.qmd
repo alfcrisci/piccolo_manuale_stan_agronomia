@@ -1,0 +1,159 @@
+# Regressione multipla in forma matriciale
+
+**Dati reali:** `agridat::lasrosas.corn`, 1999: resa in funzione dell'azoto, della luminosità
+del suolo da immagine satellitare (`bv`, proxy della sostanza organica) e della posizione
+topografica (`topo`: pendio est, colmo, avvallamento, pendio ovest).
+
+**Idee nuove:** *`matrix[N, K] X` e il prodotto `X * beta`; la funzione `normal_id_glm`; l'R² bayesiano; variabili qualitative come colonne 0/1.*
+
+$$\mathbf{y} \sim \text{Normale}(\alpha + \mathbf{X}\boldsymbol\beta, \sigma)$$
+
+## Dati
+
+```{r}
+library(cmdstanr); library(posterior); library(agridat)
+data(lasrosas.corn)
+dat <- subset(lasrosas.corn, year == 1999)
+dat$topo <- factor(dat$topo)
+tapply(dat$yield, dat$topo, mean)
+```
+
+## Matrice delle covariate
+
+Azoto e `bv` standardizzati; la topografia come tre colonne 0/1 (riferimento: `E`, pendio est).
+
+```{r}
+X <- cbind(azoto = as.vector(scale(dat$nitro)),
+           bv    = as.vector(scale(dat$bv)),
+           model.matrix(~ topo, dat)[, -1])
+head(X)
+```
+
+## Riferimento frequentista
+
+```{r}
+summary(lm(dat$yield ~ X))$coefficients
+```
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/05_regressione_multipla.stan"), sep = "\n")
+```
+
+## Stima
+
+```{r}
+mod <- cmdstan_model("stan/05_regressione_multipla.stan")
+fit <- mod$sample(data = list(N = nrow(dat), K = ncol(X), X = X, y = dat$yield),
+                  chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+fit$summary(c("alpha", "beta", "sigma", "R2"))
+```
+
+`beta[1]` e `beta[2]` sono gli effetti di una deviazione standard in più di azoto e di `bv`;
+`beta[3:5]` le differenze di resa delle tre posizioni rispetto al pendio est.
+Per l'azoto in q/ha per kg: `beta[1] / sd(dat$nitro)`.
+
+## Bayesiano e frequentista a confronto
+
+`lm(dat$yield ~ X)` dà i coefficienti, i loro errori standard e l'R² classico. Con oltre 1700 punti
+e priors deboli i coefficienti di Stan coincidono in pratica con quelli di `lm`. Le differenze
+stanno altrove. L'R² bayesiano ha una distribuzione, quindi un intervallo, mentre quello di `lm` è
+un numero solo. Ogni combinazione dei coefficienti, come `beta[1] / sd(dat$nitro)` per avere
+l'effetto in q/ha per kg o la differenza tra due posizioni topografiche, si calcola sui campioni e
+porta con sé il suo intervallo, senza ricostruire la matrice di covarianza delle stime.
+
+## Il grafico
+
+![Coefficienti della regressione multipla (lasrosas.corn 1999). Ottenuto dai campioni a posteriori sui dati reali.](grafici/cap05.png){width=100%}
+
+## Esercizio
+
+Aggiungi l'interazione azoto × topografia: la risposta all'azoto è diversa nelle zone basse?
+
+*Che cosa allena.* Mostra che il modello matriciale accetta qualunque `X`: per aggiungere
+un'interazione basta aggiungere colonne, senza toccare il file Stan. La domanda è agronomica e serve
+per la concimazione a dose variabile. Guarda i coefficienti di interazione, cioè le differenze di
+risposta all'azoto rispetto al pendio est, e se i loro intervalli comprendono lo zero; controlla
+anche l'R² bayesiano. Soluzione svolta: [Esercizio 05](esercizi/es05.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 5: "Regressione multipla in forma matriciale".
+Idea del capitolo: matrix[N, K] X e il prodotto X * beta; la funzione normal_id_glm; l'R² bayesiano; variabili qualitative come colonne 0/1.
+</contesto>
+
+<dati>
+agridat::lasrosas.corn, 1999: resa in funzione dell'azoto, della luminosità del suolo da immagine satellitare (bv, che cresce quando cala la sostanza organica) e della posizione topografica (topo: pendio est E, colmo HT, avvallamento LO, pendio ovest W).
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/05_regressione_multipla.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Aggiungi l'interazione azoto × topografia: la risposta all'azoto è diversa nelle zone basse?»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Coefficienti della regressione multipla (lasrosas.corn 1999)") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 5 ("Regressione multipla in forma matriciale") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+agridat::lasrosas.corn, 1999: resa in funzione dell'azoto, della luminosità del suolo da immagine satellitare (bv, che cresce quando cala la sostanza organica) e della posizione topografica (topo: pendio est E, colmo HT, avvallamento LO, pendio ovest W).
+
+## Passi
+1. Scrivi il modello Stan (stan/05_regressione_multipla.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Aggiungi l'interazione azoto × topografia: la risposta all'azoto è diversa nelle zone basse?»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Coefficienti della regressione multipla (lasrosas.corn 1999)" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 5 ("Regressione multipla in forma matriciale") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: matrix[N, K] X e il prodotto X * beta; la funzione normal_id_glm; l'R² bayesiano; variabili qualitative come colonne 0/1.
+
+Dati: agridat::lasrosas.corn, 1999: resa in funzione dell'azoto, della luminosità del suolo da immagine satellitare (bv, che cresce quando cala la sostanza organica) e della posizione topografica (topo: pendio est E, colmo HT, avvallamento LO, pendio ovest W).
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/05_regressione_multipla.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Aggiungi l'interazione azoto × topografia: la risposta all'azoto è diversa nelle zone basse?»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Coefficienti della regressione multipla (lasrosas.corn 1999)" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

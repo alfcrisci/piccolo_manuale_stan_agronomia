@@ -1,0 +1,30 @@
+---
+title: "Esercizio 30 — Punteggi ordinali"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [30](../30_ordinale.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
+verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni).
+:::
+
+**Testo.** Usa tutte le date del 1987 e aggiungi il tempo, con una velocità di peggioramento per genotipo.
+
+**Soluzione.** `esercizi/stan/es30_tempo.stan`: per ogni genotipo un livello `u_g` e una velocità `v_g` (gerarchici), più un andamento medio per data.
+
+```{r}
+d87 <- subset(lee.potatoblight, year == 1987 & y >= 1)
+giorni <- as.numeric(as.Date(d87$date) - min(as.Date(d87$date)))
+fit <- cmdstan_model("esercizi/stan/es30_tempo.stan")$sample(
+  data = list(N = nrow(d87), K = 9, G = nlevels(factor(d87$gen)), D = length(unique(d87$date)),
+              y = d87$y, gen = as.integer(factor(d87$gen)), data_ril = as.integer(factor(d87$date)),
+              t = (giorni - mean(giorni)) / sd(giorni)), seed = 123)
+```
+
+**Risultato sui dati reali** (`agridat::lee.potatoblight`, 1987). Variabilità tra genotipi nel livello: `s_u` = 4,7 (3,6 … 6,0); nella velocità di peggioramento: `s_v` = 2,2 (1,6 … 3,0), sulla scala logit. R-hat 1,02, nessuna divergenza.
+
+![Grafico dell'esercizio 30](grafici/es30.png){width=100%}
+
+**Commento.** I genotipi differiscono non solo nel livello di malattia ma anche nella velocità con cui la peronospora avanza: due genotipi con lo stesso punteggio a metà stagione possono finire in modo molto diverso. Le velocità `v_g` sono la misura di resistenza più utile per il miglioramento genetico.

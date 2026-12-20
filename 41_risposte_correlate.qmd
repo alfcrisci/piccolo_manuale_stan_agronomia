@@ -1,0 +1,285 @@
+# Più risposte insieme: resa e proteina
+
+**Dati simulati:** `dati/41_resa_proteina.csv`, generati a partire da dati di campo di M. Napoli (DAGRI, Università di Firenze): realistici, ma non sono dati sperimentali reali.
+Frumento duro, 6 blocchi randomizzati, 3 strategie di concimazione azotata: **FR** (dose fissa
+uniforme aziendale, il riferimento), **VR** (dose variabile) e **ZR** (dose ridotta). Su ognuna
+delle 18 parcelle si misurano resa (t/ha) e proteina della granella (%).
+
+**Idee nuove:** *due risposte nello stesso modello (normale bivariata); correlazione residua con
+priori LKJ sul fattore di Cholesky; correlazione grezza e residua; probabilità congiunta di due
+obiettivi, contro il prodotto delle probabilità marginali.*
+
+$$\begin{pmatrix} \text{resa}_i \\ \text{proteina}_i \end{pmatrix} \sim
+N_2\!\left(\boldsymbol{\mu}_{t(i)} + \mathbf{u}_{b(i)},\; \Sigma\right), \qquad
+\Sigma = \begin{pmatrix} \sigma_1^2 & \rho\,\sigma_1\sigma_2 \\ \rho\,\sigma_1\sigma_2 & \sigma_2^2 \end{pmatrix},
+\qquad u_{rb} \sim N(0, \tau_r)$$
+
+La domanda dell'agronomo non riguarda una variabile sola: *VR mantiene la resa, al massimo con
+una perdita di 0,2 t/ha, e intanto aumenta la proteina?* Sono due condizioni da verificare
+insieme. Il modello bivariato le tiene nella stessa distribuzione a posteriori.
+
+## Dati
+
+```{r}
+library(cmdstanr); library(posterior); library(lme4)
+dat <- read.csv("dati/41_resa_proteina.csv")
+dat$trattamento <- factor(dat$trattamento, levels = c("FR", "VR", "ZR"))
+aggregate(cbind(resa_t_ha, proteina_pct) ~ trattamento, data = dat, FUN = mean)
+
+cor(dat$resa_t_ha, dat$proteina_pct)                              # correlazione grezza
+scarto_resa <- resid(lm(resa_t_ha ~ trattamento + factor(blocco), data = dat))
+scarto_prot <- resid(lm(proteina_pct ~ trattamento + factor(blocco), data = dat))
+cor(scarto_resa, scarto_prot)                                     # a parità di trattamento e blocco
+```
+
+## Riferimento frequentista
+
+```{r}
+m_resa <- lmer(resa_t_ha ~ trattamento + (1 | blocco), data = dat)
+m_prot <- lmer(proteina_pct ~ trattamento + (1 | blocco), data = dat)
+fixef(m_resa)["trattamentoVR"]; fixef(m_prot)["trattamentoVR"]
+```
+
+Due modelli separati stimano bene ciascun contrasto VR − FR: +0,07 t/ha di resa e +0,26 punti di
+proteina. Non dicono però nulla sul legame tra le due risposte, e quindi nulla sulla probabilità
+che le due condizioni valgano insieme.
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/41_risposte_correlate.stan"), sep = "\n")
+```
+
+Tre dettagli del codice. La risposta è un `array` di vettori di lunghezza 2. La correlazione
+entra attraverso il suo fattore di Cholesky `L_Omega`, con priori `lkj_corr_cholesky(2)`[^lkj]:
+è la forma più stabile per il campionatore, la stessa del capitolo 11. Gli effetti di blocco
+sono non centrati, uno per risposta, con `diag_pre_multiply(tau, z)`.
+
+[^lkj]: La LKJ con parametro 2 su una matrice 2 × 2 equivale a una densità proporzionale a
+$1-\rho^2$: favorisce di poco i valori vicini a 0 ed esclude solo gli estremi ±1.
+
+## Stima
+
+```{r}
+dati_stan <- list(N = nrow(dat), K = 3, B = 6,
+  y = lapply(seq_len(nrow(dat)), \(i) c(dat$resa_t_ha[i], dat$proteina_pct[i])),
+  tratt = as.integer(dat$trattamento), blocco = dat$blocco,
+  soglia_resa = -0.20, soglia_proteina = 0)
+fit <- cmdstan_model("stan/41_risposte_correlate.stan")$sample(
+  data = dati_stan, chains = 4, parallel_chains = 4, seed = 123, refresh = 0, adapt_delta = 0.95)
+fit$diagnostic_summary()
+fit$summary(c("mu", "sigma", "tau", "rho_res", "delta", "successo"))
+```
+
+Con `adapt_delta = 0.95`: zero divergenze, R-hat massimo 1,003, ESS minimo 842. Le medie a posteriori coincidono con
+quelle di `lmer`: con dati completi e bilanciati il modello bivariato non cambia le stime
+marginali. Cambia ciò che si può calcolare.
+
+Le deviazioni standard residue valgono 0,39 t/ha per la resa e 0,60 punti per la proteina
+(valori di generazione 0,35 e 0,55). Quelle dei blocchi, `tau`, hanno intervalli che arrivano
+quasi a 0: con 6 blocchi i dati dicono poco sulla variabilità tra blocchi, ed è proprio il caso
+in cui la parametrizzazione non centrata evita le divergenze (capitolo 9).
+
+## Correlazione grezza e correlazione residua
+
+Sui dati grezzi resa e proteina sono debolmente **positive**: r = +0,14. A parità di trattamento
+e blocco la correlazione diventa **negativa**: −0,66 sugli scarti di `lm`, −0,45 come media a
+posteriori di `rho_res` (intervallo al 95% da −0,79 a +0,02; P(ρ < 0) = 0,97). I dati sono stati
+generati con ρ = −0,60.
+
+Il segno si inverte perché le due correlazioni rispondono a domande diverse.
+
+- La **grezza** mescola gli effetti dei trattamenti: ZR toglie azoto e abbassa insieme resa e
+  proteina, quindi le parcelle ZR stanno in basso a sinistra e trascinano la nuvola verso una
+  pendenza positiva.
+- La **residua** guarda dentro lo stesso trattamento e lo stesso blocco: la parcella che rende
+  più del previsto ha di solito meno proteina, per diluizione dell'azoto in più granella.
+
+Leggere la correlazione grezza come un antagonismo biologico (o come la sua assenza) è quindi
+sbagliato. La correlazione utile per l'inferenza è quella residua, ed è un parametro del
+modello. La stima −0,45 è più vicina a 0 del valore sugli scarti: con 18 parcelle e 8
+parametri di media la priori LKJ conta, e l'intervallo è largo.
+
+## La probabilità congiunta
+
+```{r}
+d <- fit$draws(c("delta", "successo"), format = "df")
+p_resa <- mean(d$`delta[1]` > -0.20)                # VR perde meno di 0,2 t/ha
+p_prot <- mean(d$`delta[2]` > 0)                    # VR aumenta la proteina
+c(p_resa = p_resa, p_prot = p_prot, prodotto = p_resa * p_prot,
+  congiunta = mean(d$successo))
+cor(d$`delta[1]`, d$`delta[2]`)                     # correlazione tra i due contrasti
+```
+
+| Quantità | Valore |
+|---|---|
+| P(Δresa > −0,2 t/ha) | 0,88 |
+| P(Δproteina > 0) | 0,78 |
+| prodotto delle due | 0,69 |
+| **P(entrambe)**, dalle coppie di campioni | **0,66** |
+
+La probabilità congiunta si calcola contando i campioni in cui le due condizioni valgono
+insieme: è la variabile `successo` delle generated quantities. Il prodotto delle marginali
+presume che i due contrasti siano indipendenti. Qui non lo sono, e il prodotto sovrastima di
+poco: 0,69 contro 0,66.
+
+La differenza è piccola perché le marginali sono già alte. Diventa grande quando le marginali
+sono vicine a 0,5 e la correlazione è forte[^orth].
+
+[^orth]: Per due contrasti normali centrati sulla soglia con ρ = −0,6, la probabilità congiunta
+vale $1/4 + \arcsin(\rho)/(2\pi) = 0{,}15$, contro 0,25 del prodotto.
+
+## Da dove viene la correlazione tra i contrasti
+
+Nei campioni a posteriori Δresa e Δproteina hanno correlazione −0,48, quasi uguale a ρ.
+Non è una coincidenza. In un disegno a blocchi completo e bilanciato il contrasto VR − FR è la
+media, sui 6 blocchi, delle differenze tra le due parcelle dello stesso blocco. L'effetto di
+blocco si cancella; restano gli errori delle due parcelle, che per resa e proteina sono
+correlati con ρ. La correlazione tra i due contrasti è quindi circa la correlazione residua.
+
+In pratica: se in questa prova VR ha avuto per caso parcelle più produttive, ha avuto per caso
+anche meno proteina. L'errore di stima spinge i due contrasti in direzioni opposte. Due modelli
+univariati non vedono questo legame (esercizio).
+
+## Una parcella nuova: qui la correlazione pesa davvero
+
+Sulle medie la correlazione ha cambiato poco. Conta molto di più quando si prevede una singola
+parcella, perché allora entra tutto l'errore residuo. Le generated quantities simulano
+`y_nuova_VR`: resa e proteina di una parcella VR in un blocco nuovo. L'obiettivo commerciale
+è una granella con almeno 6 t/ha **e** almeno il 13,5% di proteina.
+
+```{r}
+yn <- fit$draws("y_nuova_VR", format = "matrix")
+p_r <- mean(yn[, 1] >= 6); p_p <- mean(yn[, 2] >= 13.5)
+c(p_resa = p_r, p_proteina = p_p, prodotto = p_r * p_p,
+  congiunta = mean(yn[, 1] >= 6 & yn[, 2] >= 13.5))
+```
+
+Le due marginali sono ora vicine a 0,5: 0,55 per la resa e 0,53 per la proteina. Il loro
+prodotto dà 0,29; la probabilità congiunta vera è 0,24. Quasi una parcella su cinque che il prodotto
+"promette" non arriva: la correlazione negativa rende rare le parcelle che superano entrambe le
+soglie. È lo stesso conto che serve per un premio di qualità, che si paga sulla partita di
+granella e non sulla media della prova.
+
+## Quando serve il modello bivariato
+
+- **Obiettivi congiunti.** Soglie su più risposte insieme (resa e proteina, resa e
+  azoto residuo nel suolo): la probabilità congiunta richiede la distribuzione congiunta.
+- **Previsione di una parcella o di un'annata.** La correlazione residua decide quanto
+  spesso le due risposte sono buone insieme.
+- **Dati mancanti in una sola risposta.** Se la proteina di una parcella manca, la resa della
+  stessa parcella informa sul valore mancante attraverso ρ.
+- **Non serve** per i soli contrasti medi con dati completi e bilanciati: due modelli
+  univariati danno le stesse stime marginali.
+
+Con 18 parcelle la correlazione è stimata male. Prima di usare ρ per decisioni va controllata
+la sensibilità alla priori (LKJ 1, 2, 4) e, se possibile, va presa da prove precedenti
+(capitolo 39).
+
+## Bayesiano e frequentista a confronto
+
+Il confronto è già nel capitolo. I due `lmer` separati di "Riferimento frequentista" e il modello
+bivariato danno gli stessi contrasti medi su questi dati simulati, completi e bilanciati
+("Stima"). Il modello bivariato aggiunge la correlazione residua con il suo intervallo e, da
+questa, la probabilità che VR soddisfi le due condizioni insieme, per la media della prova e per
+una parcella nuova ("La probabilità congiunta" e "Una parcella nuova").
+
+## Il grafico
+
+![(a) Dati grezzi: correlazione positiva per effetto dei trattamenti. (b) Scarti entro
+trattamento e blocco: correlazione negativa. (c) Coppie di contrasti VR − FR; l'area colorata è
+la regione "perdita di resa < 0,2 t/ha e proteina in aumento". Ottenuto dai campioni a posteriori
+sui dati simulati.](grafici/cap41.png){width=100%}
+
+## Esercizio
+
+Stima resa e proteina con due modelli univariati separati (`esercizi/stan/es41_univariato.stan`)
+e calcola la probabilità congiunta accoppiando i campioni dei due fit: che cosa cambia rispetto
+al modello bivariato?
+
+*Che cosa allena.* L'esercizio mostra che cosa si perde trattando due risposte come se fossero
+indipendenti. Si stimano due modelli univariati sugli stessi dati simulati e si accoppiano i
+loro campioni. Confronta i contrasti medi, la correlazione tra i campioni di Δresa e Δproteina e
+la probabilità congiunta con quelle del modello bivariato, e chiediti quando la differenza
+diventerebbe grande. Soluzione svolta: [Esercizio 41](esercizi/es41.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 41: "Più risposte insieme: resa e proteina".
+Idea del capitolo: due risposte nello stesso modello (normale bivariata); correlazione residua con priori LKJ sul fattore di Cholesky; correlazione grezza e residua; probabilità congiunta di due obiettivi, contro il prodotto delle probabilità marginali.
+</contesto>
+
+<dati>
+dati/41_resa_proteina.csv (dati simulati realistici): frumento duro, 6 blocchi randomizzati, 3 strategie di concimazione azotata (FR dose fissa, VR dose variabile, ZR dose ridotta); colonne blocco, trattamento, resa_t_ha, proteina_pct.
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/41_risposte_correlate.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Stima resa e proteina con due modelli univariati separati e calcola la probabilità congiunta P(Δresa > −0,2 e Δproteina > 0) accoppiando i campioni dei due fit: che cosa cambia rispetto al modello bivariato?»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Correlazione grezza, correlazione residua e contrasti VR − FR") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 41 ("Più risposte insieme: resa e proteina") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+dati/41_resa_proteina.csv (dati simulati realistici): frumento duro, 6 blocchi randomizzati, 3 strategie di concimazione azotata (FR dose fissa, VR dose variabile, ZR dose ridotta); colonne blocco, trattamento, resa_t_ha, proteina_pct.
+
+## Passi
+1. Scrivi il modello Stan (stan/41_risposte_correlate.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Stima resa e proteina con due modelli univariati separati e calcola la probabilità congiunta P(Δresa > −0,2 e Δproteina > 0) accoppiando i campioni dei due fit: che cosa cambia rispetto al modello bivariato?»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Correlazione grezza, correlazione residua e contrasti VR − FR" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 41 ("Più risposte insieme: resa e proteina") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: due risposte nello stesso modello (normale bivariata); correlazione residua con priori LKJ sul fattore di Cholesky; correlazione grezza e residua; probabilità congiunta di due obiettivi, contro il prodotto delle probabilità marginali.
+
+Dati: dati/41_resa_proteina.csv (dati simulati realistici): frumento duro, 6 blocchi randomizzati, 3 strategie di concimazione azotata (FR dose fissa, VR dose variabile, ZR dose ridotta); colonne blocco, trattamento, resa_t_ha, proteina_pct.
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/41_risposte_correlate.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Stima resa e proteina con due modelli univariati separati e calcola la probabilità congiunta P(Δresa > −0,2 e Δproteina > 0) accoppiando i campioni dei due fit: che cosa cambia rispetto al modello bivariato?»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Correlazione grezza, correlazione residua e contrasti VR − FR" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

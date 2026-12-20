@@ -1,0 +1,152 @@
+# Punto di cambiamento
+
+**Dati reali:** `agridat::nass.corn`, resa media del mais in Iowa dal 1866 al 2011 (USDA-NASS),
+in t/ha. La resa è ferma per decenni e poi cresce con l'arrivo degli ibridi. Quando è cambiata
+la tendenza?
+
+**Idee nuove:** *un parametro che sposta la forma del modello (l'anno del cambiamento); `fmin`/`fmax` per scrivere due rette che si incontrano; distribuzione a posteriori di una data.*
+
+$$\mu_t = a + b_1 \min(t - cp, 0) + b_2 \max(t - cp, 0)$$
+
+## Dati
+
+```{r}
+library(cmdstanr); library(posterior); library(agridat)
+data(nass.corn)
+dat <- subset(nass.corn, state == "Iowa")
+dat$y <- dat$yield * 0.06277                    # da bushel/acro a t/ha
+plot(dat$year, dat$y, pch = 16, cex = 0.6, xlab = "Anno", ylab = "Resa (t/ha)")
+```
+
+## Riferimento frequentista
+
+```{r}
+mf <- nls(y ~ a + b1 * pmin(year - cp, 0) + b2 * pmax(year - cp, 0), data = dat,
+          start = list(a = 3, b1 = 0, b2 = 0.1, cp = 1940))
+summary(mf)$coefficients
+```
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/23_punto_cambiamento.stan"), sep = "\n")
+```
+
+## Stima
+
+```{r}
+fit <- cmdstan_model("stan/23_punto_cambiamento.stan")$sample(
+  data = list(T = nrow(dat), anno = dat$year, y = dat$y),
+  chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+fit$summary(c("cp", "a", "b1", "b2", "cambio_pendenza", "p_rallentamento"))
+hist(fit$draws("cp", format = "matrix"), breaks = 40, main = "", xlab = "Anno del cambiamento")
+bayesplot::mcmc_trace(fit$draws("cp"))
+```
+
+Dopo il cambiamento la variabilità tra anni aumenta (siccità del 1983, 1988, 1993...):
+il modello con una sola `sigma` la sottostima negli anni recenti.
+
+## Bayesiano e frequentista a confronto
+
+`nls` stima le due rette e l'anno del cambiamento per minimi quadrati: circa 1947, con un errore
+standard di quasi 2 anni. Stan dà la stessa risposta (1947,5, intervallo da 1943 a 1951). La
+differenza è nella forma dell'incertezza. L'errore standard di `nls` viene da un'approssimazione
+lineare, poco adatta a un parametro che sposta il punto di piega del modello; Stan dà la
+distribuzione intera dell'anno, che si guarda con un istogramma e si usa per probabilità dirette
+come `p_rallentamento`. In cambio il campionamento va controllato con cura, perché con `cp` le
+catene possono restare bloccate.
+
+## Il grafico
+
+![Quando è iniziata la crescita delle rese di mais in Iowa. Ottenuto dai campioni a posteriori sui dati reali.](grafici/cap23.png){width=100%}
+
+## Esercizio
+
+Permetti una `sigma` diversa prima e dopo `cp`. Cambia la stima dell'anno del cambiamento?
+
+*Che cosa allena.* Verificare se una conclusione dipende da un'ipotesi sulla varianza. Si lascia al
+modello una `sigma` prima e una dopo il cambiamento e si ristima `cp`. Confronta posizione e
+ampiezza dell'intervallo di `cp` nei due modelli e guarda il rapporto tra le due `sigma`. Controlla
+bene R-hat ed ESS: con un parametro che sposta la forma del modello le catene possono restare
+bloccate. Soluzione svolta: [Esercizio 23](esercizi/es23.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 23: "Punto di cambiamento".
+Idea del capitolo: un parametro che sposta la forma del modello (l'anno del cambiamento); fmin/fmax per scrivere due rette che si incontrano; distribuzione a posteriori di una data.
+</contesto>
+
+<dati>
+agridat::nass.corn, resa media del mais in Iowa dal 1866 al 2011 (USDA-NASS), convertita in t/ha (× 0,06277). La resa resta ferma per settant'anni e poi cresce con l'arrivo degli ibridi e dei concimi azotati.
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/23_punto_cambiamento.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Permetti una sigma diversa prima e dopo cp: cambia la stima dell'anno del cambiamento?»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Quando è iniziata la crescita delle rese di mais in Iowa") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 23 ("Punto di cambiamento") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+agridat::nass.corn, resa media del mais in Iowa dal 1866 al 2011 (USDA-NASS), convertita in t/ha (× 0,06277). La resa resta ferma per settant'anni e poi cresce con l'arrivo degli ibridi e dei concimi azotati.
+
+## Passi
+1. Scrivi il modello Stan (stan/23_punto_cambiamento.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Permetti una sigma diversa prima e dopo cp: cambia la stima dell'anno del cambiamento?»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Quando è iniziata la crescita delle rese di mais in Iowa" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 23 ("Punto di cambiamento") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: un parametro che sposta la forma del modello (l'anno del cambiamento); fmin/fmax per scrivere due rette che si incontrano; distribuzione a posteriori di una data.
+
+Dati: agridat::nass.corn, resa media del mais in Iowa dal 1866 al 2011 (USDA-NASS), convertita in t/ha (× 0,06277). La resa resta ferma per settant'anni e poi cresce con l'arrivo degli ibridi e dei concimi azotati.
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/23_punto_cambiamento.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Permetti una sigma diversa prima e dopo cp: cambia la stima dell'anno del cambiamento?»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Quando è iniziata la crescita delle rese di mais in Iowa" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

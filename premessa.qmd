@@ -1,0 +1,234 @@
+# Premessa: perché Stan nella ricerca agronomica {.unnumbered}
+
+La sperimentazione agronomica produce dati difficili: poche repliche, pochi ambienti o anni,
+disegni con più strati d'errore, risposte non lineari, conteggi, percentuali e punteggi.
+Stan permette di scrivere per ciascuno di questi casi il modello che descrive davvero il
+processo biologico, e di ottenere come risultato la distribuzione di probabilità di ogni
+quantità che interessa all'agronomo, con tutta la sua incertezza.
+
+## Risposte dirette alle domande agronomiche
+
+Il p-value dice quanto sarebbero strani i dati se non ci fosse alcun effetto; l'agronomo invece
+chiede quanto guadagna, con quale probabilità e se il guadagno vale il costo.
+
+| Domanda in campo | Quantità calcolata con Stan | Capitolo |
+|---|---|---|
+| La nuova varietà rende più della testimone? | P(A > B) | 6, 8 |
+| Il guadagno supera 0,5 t/ha, la soglia di convenienza? | P(differenza > soglia) | 1, 6 |
+| Quale genotipo è il migliore, e quanto ne siamo sicuri? | probabilità di essere il migliore, rango medio | 8, 21 |
+| Quanto azoto conviene distribuire con questi prezzi? | dose economicamente ottimale con intervallo | 28 |
+| Quale erbicida è più potente, e di quanto? | potenza relativa tra ED50 | 14 |
+| Le rese stanno davvero crescendo? | P(trend > 0) | 15, 25 |
+| Che cosa succederà in un sito o in un anno nuovo? | distribuzione predittiva | 20, 24, 28, 38 |
+| La resa tiene e la proteina aumenta, insieme? | probabilità congiunta di due obiettivi | 41 |
+| Quale strategia conviene, e con quale rischio? | margine atteso, P(perdita), equivalente certo, rimpianto | 42 |
+| E se i dati non mancano per caso? | stime sotto più ipotesi sulla mancanza | 43 |
+| L'effetto è del trattamento o dell'ambiente? | effetto causale con randomizzazione o aggiustamento | 44 |
+| Dove il suolo è sotto una soglia? | mappa di probabilità, validata a blocchi | 45 |
+| Tre sensori danno tre valori: qual è quello vero? | valore latente con errore di misura | 46 |
+| Conviene raccogliere altri dati prima di decidere? | valore atteso dell'informazione (EVSI) | 47 |
+| Le conclusioni dipendono dalla priori? | analisi di sensibilità | 48 |
+
+## Dalla rilevanza pratica alla decisione
+
+Una differenza può essere stimata con precisione ed essere troppo piccola per servire; un effetto
+potenzialmente importante può essere ancora molto incerto. Per questo la soglia si fissa sulla
+scala agronomica o economica, e **prima** di vedere i dati: 0,3 t/ha di resa, il 13% di proteina,
+il margine che ripaga un costo. La probabilità di superarla dipende da dati, modello e priors, e
+non garantisce che il risultato si ripeta in ogni azienda o annata.
+
+Il passo successivo è la decisione, e la strategia che rende di più non è sempre quella che
+conviene. Una dose ridotta di azoto può rendere un po' meno e lasciare un margine più alto;
+un'altra strategia può avere il margine atteso più alto e un rischio di perdita maggiore. In Stan
+prezzi e costi trasformano ogni campione della resa in un campione del margine, e da lì si
+calcolano probabilità di perdita, equivalente certo e rimpianto atteso (capitoli 41, 42 e 47).
+
+## Perché conviene
+
+- **Funziona con pochi dati.** Con 3–4 blocchi o 5–6 ambienti i metodi classici danno spesso
+  varianze nulle o correlazioni di ±1 (modelli "singolari"). Priors debolmente informative e
+  scelte sulla scala agronomica danno stime stabili e intervalli onesti.
+- **Propaga l'incertezza su tutto.** ED50, potenza relativa, dose ottimale, ereditabilità, anno
+  di cambiamento di una tendenza: ogni quantità derivata ha il suo intervallo, calcolato
+  direttamente dai campioni, senza approssimazioni come il metodo delta.
+- **Un solo linguaggio per tutti i modelli.** Lineari, misti, non lineari, conteggi, proporzioni,
+  punteggi ordinali, dati censurati, serie temporali e analisi spaziale si scrivono con gli
+  stessi blocchi. Quando un pacchetto R non prevede il caso che serve, in Stan lo si scrive.
+- **Accumula conoscenza.** I risultati di prove precedenti diventano priors informative; più siti,
+  anni o esperimenti si analizzano insieme con modelli gerarchici che si "prestano" informazione.
+- **Dice quando qualcosa non va.** Il campionatore Hamiltoniano di Stan segnala i problemi
+  (transizioni divergenti, R-hat, ESS) invece di restituire in silenzio un risultato sbagliato;
+  LOO e i controlli predittivi confrontano i modelli sulla capacità di prevedere dati nuovi.
+- **È aperto e riproducibile.** Stan è software libero, si usa da R con `cmdstanr` e si integra
+  con `brms`, `loo`, `bayesplot` e Quarto: modello, dati e risultati stanno nello stesso documento.
+
+## Come si valuta un modello e un risultato
+
+Le due scuole si pongono le stesse quattro domande, ma con strumenti diversi. Nel bayesiano c'è una
+domanda in più, che viene prima di tutte: il campionatore ha funzionato?
+
+| Domanda | Approccio frequentista | Approccio bayesiano (Stan) |
+|---|---|---|
+| Il calcolo ha funzionato? | convergenza dell'ottimizzazione; avvisi come "modello singolare" o "failed to converge" | diagnostica del campionatore: transizioni divergenti, R-hat, ESS |
+| Il modello descrive i dati? | analisi dei residui (normalità, varianza costante), devianza rispetto ai gradi di libertà | controlli predittivi: i dati simulati dal modello (`y_rep`) assomigliano a quelli osservati? |
+| Quale modello scegliere? | AIC, BIC, test del rapporto di verosimiglianza | LOO (validazione incrociata leave-one-out) e i valori di Pareto k |
+| Quanto è incerta la stima? | errore standard e intervallo di confidenza | deviazione standard e intervallo credibile a posteriori |
+| L'effetto c'è ed è importante? | p-value e test di significatività | P(effetto > 0), P(effetto > soglia agronomica), ROPE |
+
+Due differenze di lettura contano più di tutte:
+
+- **Intervallo.** L'intervallo di confidenza al 95% è una procedura: se ripetessimo l'esperimento
+  molte volte, il 95% degli intervalli calcolati conterrebbe il valore vero. L'intervallo credibile
+  al 95% dice direttamente che, dati il modello e i dati, il parametro sta in quell'intervallo con
+  probabilità 0,95. Con priors vaghe i due intervalli sono spesso quasi uguali, ma solo il secondo
+  si può leggere come una probabilità.
+- **Significatività.** Il p-value è la probabilità di osservare dati almeno così estremi se
+  l'effetto fosse nullo; non è la probabilità che l'effetto esista. Il bayesiano calcola invece la
+  probabilità che l'effetto superi una soglia che ha senso agronomico, ad esempio 0,5 t/ha.
+
+## Distribuzione a priori e a posteriori
+
+Nell'approccio bayesiano ogni parametro (una resa media, una pendenza, un ED50) ha una
+distribuzione di probabilità che descrive quanto ne sappiamo. Questa conoscenza viene
+aggiornata dai dati in tre passaggi.
+
+- **Distribuzione a priori**, $p(\theta)$: ciò che sappiamo del parametro prima dell'esperimento.
+  Può essere vaga ("una resa di mais sta tra 10 e 130 q/ha") oppure informativa, se viene da
+  prove precedenti.
+- **Verosimiglianza**, $p(y \mid \theta)$: quanto sono probabili i dati osservati per ogni possibile
+  valore del parametro. È il modello statistico vero e proprio, lo stesso che si scrive con `lm`,
+  `glm` o `lmer`, ed è la parte in comune con l'approccio frequentista.
+- **Distribuzione a posteriori**, $p(\theta \mid y)$: ciò che sappiamo dopo aver visto i dati. Si
+  ottiene combinando le due precedenti con il teorema di Bayes, e da essa si calcolano tutti i
+  risultati: medie, intervalli credibili, P(A > B). Stan ne estrae migliaia di campioni.
+
+$$p(\theta \mid y) \;\propto\; p(y \mid \theta)\; p(\theta)$$
+
+Esempio dal capitolo 2: la germinazione dell'Orobanche con estratto di fagiolo ha come priori una
+distribuzione uniforme tra 0 e 1, perché prima della prova ogni valore è ammesso. Dopo 21 capsule
+la posteriori è concentrata tra il 33% e il 43%. Con molti dati la posteriori dipende quasi solo
+dalla verosimiglianza e i risultati si avvicinano a quelli frequentisti; con pochi dati
+(3 repliche, 4 blocchi) la priori conta, e va scelta con criterio agronomico e controllata.
+
+**Nell'approccio frequentista non esistono né la priori né la posteriori.** Il parametro è una
+costante fissa e sconosciuta, non una quantità con una distribuzione, e l'inferenza usa solo la
+verosimiglianza. L'incertezza è descritta dalla distribuzione campionaria dello stimatore, cioè da
+ciò che succederebbe ripetendo l'esperimento molte volte. Di "a priori" nel frequentista ci sono
+solo le regole di decisione, fissate prima di vedere i dati: l'ipotesi nulla e il livello di
+significatività α. Per questo le sue affermazioni di probabilità riguardano i dati e le procedure,
+mai direttamente il parametro.
+
+| | Frequentista | Bayesiano |
+|---|---|---|
+| Il parametro è | una costante fissa sconosciuta | una quantità incerta, con una distribuzione |
+| Informazione prima dei dati | non entra nel calcolo; si fissano solo H₀ e α | distribuzione a priori |
+| Ruolo dei dati | verosimiglianza | verosimiglianza |
+| Risultato | stima puntuale, errore standard, p-value | distribuzione a posteriori |
+| Di che cosa si danno probabilità | dei dati, sotto un'ipotesi | dei valori del parametro, dati i dati |
+
+```{r}
+#| label: fig-priori-posteriori
+#| fig-cap: "Priori, verosimiglianza e posteriori per la germinazione di Orobanche O73 con estratto di fagiolo (prime 2 capsule di agridat::crowder.seeds)."
+library(agridat); data(crowder.seeds)
+d <- subset(crowder.seeds, gen == "O73" & extract == "bean")[1:2, ]
+y <- sum(d$germ); n <- sum(d$n)                 # 18 germinati su 46
+a <- 6; b <- 14                                  # priori informativa ipotetica, media 30%
+p <- seq(0, 0.8, by = 0.005)
+priori  <- dbeta(p, a, b)
+verosim <- dbeta(p, y + 1, n - y + 1)            # verosimiglianza normalizzata
+post    <- dbeta(p, a + y, b + n - y)            # posteriori: Beta(a + y, b + n - y)
+plot(p, post, type = "l", lwd = 3, col = "steelblue",
+     xlab = "Probabilità di germinazione", ylab = "Densità")
+lines(p, verosim, lwd = 2, col = "grey60")
+lines(p, priori, lwd = 2, lty = 2, col = "grey60")
+legend("topright", c("posteriori", "dati (verosimiglianza)", "priori"),
+       col = c("steelblue", "grey60", "grey60"), lty = c(1, 1, 2), lwd = c(3, 2, 2), bty = "n")
+```
+
+Con pochi dati, quando la priori conta: le prime due capsule (18 semi germinati su 46, cioè il 39%)
+spostano una priori centrata sul 30% fino a una posteriori centrata sul 36%, più stretta di
+entrambe. La verosimiglianza è la sola informazione che usa il frequentista; con tutte le
+21 capsule peserebbe molto più della priori.
+
+## La diagnostica del campionatore
+
+Stan non calcola la distribuzione a posteriori con una formula: la esplora con un campionatore
+Monte Carlo a catena di Markov (MCMC) del tipo Hamiltoniano, detto NUTS. Di solito si lanciano
+4 catene da punti di partenza diversi, ognuna con 1000 iterazioni di riscaldamento (scartate) e
+1000 di campionamento. I risultati valgono solo se le catene hanno esplorato bene tutta la
+distribuzione, e tre indicatori lo controllano.
+
+- **Transizioni divergenti.** Per muoversi, il campionatore simula la traiettoria di una pallina
+  che rotola sulla superficie della distribuzione a posteriori, a piccoli passi. Dove la superficie
+  cambia curvatura bruscamente, come nel collo di un imbuto, la simulazione numerica diventa
+  instabile e la traiettoria "esplode": Stan la scarta e la segnala come divergente. Il guaio è che
+  quella zona resta inesplorata, e le stime possono essere distorte senza che i numeri lo mostrino.
+  Obiettivo: zero divergenze. Rimedi: passi più piccoli con `adapt_delta = 0.95` o `0.99`, la
+  parametrizzazione non centrata (capitolo 9), priors più ragionevoli sulle varianze.
+- **R-hat.** Confronta la variabilità tra le catene con quella dentro ciascuna catena, dopo averle
+  divise a metà. Se tutte hanno esplorato la stessa distribuzione, il rapporto vale 1; se una
+  catena è rimasta bloccata in una zona diversa, R-hat sale sopra 1. Stan usa la versione
+  migliorata di Vehtari et al. (2021). Obiettivo: R-hat sotto 1,01 per ogni parametro.
+- **ESS, dimensione campionaria effettiva.** I campioni consecutivi di una catena sono correlati,
+  quindi 4000 campioni valgono meno di 4000 estrazioni indipendenti. L'ESS dice a quante
+  estrazioni indipendenti equivalgono. `ess_bulk` riguarda il centro della distribuzione (medie,
+  mediane); `ess_tail` riguarda le code, cioè i quantili che servono per gli intervalli.
+  Obiettivo: almeno 400 per entrambi. L'errore Monte Carlo di una media a posteriori è circa
+  sd / √ESS.
+
+Stan riporta anche altri due avvisi: il raggiungimento della profondità massima dell'albero
+(treedepth), che segnala un campionamento inefficiente ma non distorto, e un E-BFMI basso, che
+segnala difficoltà a esplorare le code.
+
+```{r}
+#| eval: false
+fit$diagnostic_summary()                 # divergenze, treedepth, E-BFMI
+fit$summary()                            # colonne rhat, ess_bulk, ess_tail
+bayesplot::mcmc_trace(fit$draws("mu"))   # le catene devono sovrapporsi come "bruco peloso"
+```
+
+## L'ordine dei controlli
+
+1. Diagnostica del campionatore: se ci sono divergenze o R-hat alto, si corregge il modello prima
+   di guardare i risultati.
+2. Controlli predittivi: il modello riproduce i dati osservati?
+3. Confronto tra modelli alternativi con LOO, quando ce ne sono.
+4. Solo a questo punto si leggono stime, intervalli e probabilità.
+
+Il capitolo 16 mostra in R tutti questi controlli, e i capitoli 9, 10 e 24 mostrano che cosa
+succede quando la diagnostica fallisce.
+
+## Qualità dei dati e unità sperimentale
+
+Nessun modello compensa un disegno sbagliato. L'unità sperimentale è ciò a cui il trattamento è
+stato assegnato a caso: la parcella, non la pianta o il campione di granella. Più campioni dalla
+stessa parcella sono sottocampioni; trattarli come repliche (**pseudoreplicazione**) dà intervalli
+troppo stretti e probabilità troppo nette. Il modello deve contenere tutti i livelli del disegno:
+blocco, parcella principale, sito, anno (capitoli 9, 10, 17, 21). Un modello non elimina nemmeno il
+confondimento tra trattamento e ambiente (capitolo 44), non indovina perché un dato manca
+(capitolo 43) e non corregge un errore di misura che non è stato descritto (capitolo 46). L'analisi
+di sensibilità (capitolo 48) dice quanto le conclusioni dipendono da una scelta.
+
+## Validare per l'unità che si vuole prevedere
+
+Una previsione va controllata sull'unità per cui servirà. Prevedere una parcella nuova nello
+stesso campo è più facile che prevedere un ambiente nuovo; prevedere un punto vicino a quelli
+campionati è più facile che prevedere un'area non campionata. La validazione deve quindi togliere
+l'unità intera, un sito, un anno o un blocco di territorio, e non punti scelti a caso (capitoli 16
+e 45): una divisione casuale lascia nei dati di stima osservazioni quasi uguali a quelle di
+verifica e promette una precisione che il modello non avrà.
+
+## Che cosa costa
+
+Stan richiede di scrivere il modello in modo esplicito, di scegliere le priors e di controllare
+la convergenza; le stime richiedono secondi o minuti invece di millisecondi. Questo manuale serve
+a ridurre questi costi: ogni capitolo parte dall'analisi classica che già si conosce, aggiunge una
+sola idea nuova e usa dati reali della sperimentazione agronomica.
+
+## Stan e l'intelligenza artificiale
+
+Gli assistenti di intelligenza artificiale (Claude, ChatGPT, DeepSeek e altri) scrivono in pochi secondi un modello Stan e lo script R che lo stima. Per questo alla fine di ogni capitolo trovi tre prompt pronti (Claude, OpenAI, DeepSeek/Mistral) che chiedono di ricreare l'esempio, risolvere l'esercizio e migliorare il grafico. L'AI non sostituisce però le competenze di questo manuale: le rende più necessarie. Un modello scritto da un assistente può girare senza errori ed essere sbagliato: priors sulla scala sbagliata, un effetto casuale dimenticato, un indice che confonde i blocchi. Le regole di questa premessa valgono quindi anche per il codice generato: si guardano divergenze, R-hat ed ESS, si fa il controllo predittivo, si confronta il risultato con l'analisi frequentista. Tre principi pratici:
+
+- **Tu decidi il modello, l'AI lo scrive.** Disegno sperimentale, tipo di risposta e domanda agronomica devono stare nel prompt: più sono precisi, meno l'assistente deve indovinare.
+- **I numeri si ottengono eseguendo il codice, non leggendo la chat.** Un assistente può riportare risultati che non ha calcolato: vale solo ciò che esce dal tuo R.
+- **I dati restano tuoi.** Prima di caricare dati non pubblicati controlla le condizioni d'uso del servizio e dove vengono trattati i dati; quando basta, usa un campione, dati anonimizzati o dati simulati con la stessa struttura.

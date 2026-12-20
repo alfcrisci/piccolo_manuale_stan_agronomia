@@ -1,0 +1,74 @@
+---
+title: "Esercizio 43 — Dati mancanti non casuali"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [43](../43_dati_mancanti.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
+verificati campionando con Stan sui dati simulati (4 catene, 1000 + 1000 iterazioni, seed 123).
+:::
+
+**Testo.** Analisi delta (*pattern-mixture*): imputa le parcelle perse dal modello MAR, spostale di
+$\delta$ t/ha (da −1,5 a 1,5) e trova il $\delta$ che annulla VR − FR. Perché il risultato dipende dal
+diverso numero di parcelle perse in FR e VR?
+
+**Soluzione.** Il modello `esercizi/stan/es43_delta.stan` è il modello MAR del capitolo con un blocco
+`generated quantities` in più: per ogni campione imputa le 41 rese perse dalla predittiva MAR
+(trattamento + blocco + errore), aggiunge $\delta$ e calcola VR − FR sulle 90 parcelle pianificate.
+Un solo fit serve per tutta la griglia di $\delta$.
+
+```{r}
+perse <- subset(dat, osservata == 0)
+griglia <- seq(-1.5, 1.5, by = 0.25)
+fit_d <- cmdstan_model("esercizi/stan/es43_delta.stan")$sample(
+  data = list(N = nrow(racc), B = 30, K = 3, tratt = as.integer(racc$trattamento),
+              blocco = racc$blocco, resa = racc$resa_t_ha,
+              M = nrow(perse), tratt_mis = as.integer(perse$trattamento),
+              blocco_mis = perse$blocco, D = length(griglia), delta = griglia),
+  chains = 4, parallel_chains = 4, seed = 123, refresh = 0, adapt_delta = 0.99)
+fit_d$diagnostic_summary()
+s <- fit_d$summary("VR_FR_delta", median, ~quantile(.x, c(0.025, 0.975)),
+                   P_VR_meglio = ~mean(.x > 0))
+s$delta <- griglia
+s
+approx(s$median, griglia, xout = 0)$y         # delta che annulla la mediana di VR - FR
+```
+
+**Risultato sui dati simulati** (`dati/43_dati_mancanti.csv`, t/ha; 0 divergenze, R-hat ≤ 1,005, ESS ≥ 1000)
+
+| $\delta$ | VR − FR | Intervallo 95% | P(VR > FR) |
+| --- | --- | --- | --- |
+| −1,5 | 0,44 | 0,14; 0,75 | 1,00 |
+| −0,75 | 0,29 | −0,01; 0,60 | 0,97 |
+| 0 | 0,14 | −0,16; 0,45 | 0,82 |
+| 0,5 | 0,04 | −0,26; 0,35 | 0,60 |
+| **0,70** | **0** | | |
+| 0,75 | −0,01 | −0,31; 0,30 | 0,48 |
+| 1,5 | −0,16 | −0,46; 0,15 | 0,15 |
+
+![VR − FR al variare dello spostamento delta delle rese perse. Ottenuto dai campioni a posteriori sui dati simulati.](grafici/es43.png){width=100%}
+
+**Commento.** Basta che le parcelle perse rendano 0,70 t/ha più di quanto prevede il modello MAR
+per annullare il vantaggio di VR. Per capire se è tanto o poco, va confrontato con la deviazione
+standard residua (circa 0,63 t/ha): uno spostamento di poco più di una deviazione standard,
+plausibile se le perdite erano dovute ad allettamento delle parcelle più rigogliose.
+
+La retta ha un'origine aritmetica. Se una quota $\pi_k$ delle parcelle del trattamento $k$ è
+persa e tutte le rese perse si spostano di $\delta$, la media del trattamento cresce di
+$\pi_k\,\delta$. Quindi
+
+$$(\text{VR} - \text{FR})(\delta) = (\text{VR} - \text{FR})(0) + \delta\,(\pi_{VR} - \pi_{FR}) = 0{,}14 + \delta\,(0{,}33 - 0{,}53),$$
+
+cioè la mediana cala di 0,20 t/ha per ogni t/ha di $\delta$ e si annulla a $\delta = 0{,}14/0{,}20 \approx 0{,}70$.
+L'inversione del segno **dipende solo dal fatto che FR ha perso più parcelle di VR**; se le quote
+fossero uguali, uno spostamento comune non cambierebbe il contrasto. Per questo ZR − FR (15 contro
+16 parcelle perse) è quasi insensibile a $\delta$.
+
+Due differenze rispetto al modello di selezione del capitolo. Qui $\delta$ è una distanza in t/ha,
+più facile da discutere con un agronomo di un log-odds. E l'estimando è la media delle 90 parcelle
+dell'esperimento, non la media "di popolazione" $\mu$: le 49 rese raccolte sono fisse, quindi gli
+intervalli sono più stretti di quelli del capitolo (ampiezza 0,61 contro 0,87 t/ha per $\delta = 0$).
+Lo stesso spostamento comune per tutti i trattamenti è a sua volta un'ipotesi: si può ripetere con
+$\delta$ diversi per FR e VR.

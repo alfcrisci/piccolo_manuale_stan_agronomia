@@ -1,0 +1,27 @@
+---
+title: "Esercizio 33 — AMMI bayesiano"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [33](../33_ammi.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
+verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni).
+:::
+
+**Testo.** Confronta la stabilità AMMI (`|pc1_gen|`) con la deviazione standard di stabilità `s_g` del capitolo 26: i due criteri danno la stessa classifica?
+
+**Soluzione.**
+
+```{r}
+stab_ammi <- colMeans(fit32$draws("stabilita", format = "matrix"))
+s_g <- colMeans(exp(fit25$draws("log_s", format = "matrix")))
+cor(stab_ammi, s_g, method = "spearman")
+```
+
+**Risultato sui dati reali** (`agricolae::plrv`, 28 cloni). Correlazione di Spearman **0,27**. I cinque cloni più stabili secondo l'AMMI e secondo `s_g` ne hanno in comune solo due (402.7 e 364.21). Il clone 346.2 è tra i più stabili per `s_g` ma tra i meno stabili per l'AMMI; 319.20 è instabile per entrambi.
+
+![Grafico dell'esercizio 33](grafici/es33.png){width=100%}
+
+**Commento.** I due criteri misurano cose diverse. `s_g` (dopo Finlay-Wilkinson) misura gli scarti *attorno* alla retta di risposta all'ambiente; l'AMMI misura quanto il genotipo segue un andamento di interazione, che comprende anche una risposta lineare diversa dalla media. Un clone con pendenza ripida ma regolare (346.2) è stabile per il primo e instabile per il secondo. Prima di parlare di stabilità bisogna dichiarare quale.

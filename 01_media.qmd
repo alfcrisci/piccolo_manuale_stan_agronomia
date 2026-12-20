@@ -1,0 +1,156 @@
+# Stimare media e deviazione standard
+
+**Dati reali:** `datasets::PlantGrowth`, peso secco (g) di 10 piante testimone in un esperimento
+sulla crescita (Dobson, 1983).
+
+**Idea nuova:** *i blocchi di un codice Stan `data`, `parameters`, `model`, `generated quantities`.*
+
+Vogliamo il peso medio, la sua incertezza e la probabilità che superi 5 g.
+
+$$y_i \sim \text{Normale}(\mu, \sigma), \quad \mu \sim \text{Normale}(5, 5), \quad \sigma \sim \text{Esponenziale}(1)$$
+
+## Dati
+
+```{r}
+library(cmdstanr); library(posterior); library(bayesplot)
+y <- PlantGrowth$weight[PlantGrowth$group == "ctrl"]
+y
+```
+
+## Riferimento frequentista
+
+```{r}
+mean(y); sd(y)
+t.test(y)$conf.int
+```
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/01_media.stan"), sep = "\n")
+```
+
+## Stima
+
+```{r}
+mod <- cmdstan_model("stan/01_media.stan")
+fit <- mod$sample(data = list(N = length(y), y = y, soglia = 5),
+                  chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+fit$summary(c("mu", "sigma", "cv", "p_sopra_soglia"))
+fit$summary("mu", ~ quantile2(.x, probs = c(0.025, 0.975)))
+```
+
+La media di `p_sopra_soglia` è la probabilità che il peso medio superi 5 g.
+L'intervallo credibile di `mu` è quasi identico a quello del t-test.
+
+## Controllo grafico
+
+```{r}
+yrep <- fit$draws("y_rep", format = "matrix")
+ppc_dens_overlay(y, yrep[1:50, ])
+```
+
+## Bayesiano e frequentista a confronto
+
+`t.test` dà la media del testimone e un intervallo di confidenza al 95%. Con priors vaghe e dieci
+piante l'intervallo credibile di `mu` è quasi identico: sui numeri i due approcci concordano. Cambia
+la lettura. L'intervallo frequentista dice che il metodo, ripetuto molte volte, cattura la media
+vera nel 95% dei casi; quello bayesiano dice che, dati questi pesi, `mu` sta lì con probabilità
+0,95. Stan dà inoltre in un colpo solo quantità che il t-test non fornisce: la probabilità che il
+peso medio superi 5 g, il coefficiente di variazione `cv` con il suo intervallo e la previsione per
+una pianta nuova.
+
+## Il grafico
+
+![Media del testimone e previsione per una pianta nuova (PlantGrowth). Ottenuto dai campioni a posteriori sui dati reali.](grafici/cap01.png){width=100%}
+
+## Esercizio
+
+Stima anche i gruppi `trt1` e `trt2` e calcola la probabilità che `trt2` pesi più del testimone
+(è l'ANOVA del capitolo 6).
+
+*Che cosa allena.* Passare da un gruppo a tre è il primo passo verso l'ANOVA: lo stesso ragionamento
+si applica alla differenza tra due medie. Guarda la posteriori della differenza tra `trt2` e il
+testimone, la quota di campioni sopra zero, e confronta questa probabilità con il p-value del test t
+classico tra gli stessi due gruppi. Soluzione svolta: [Esercizio 01](esercizi/es01.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 1: "Stimare media e deviazione standard".
+Idea del capitolo: i blocchi di un codice Stan data, parameters, model, generated quantities.
+</contesto>
+
+<dati>
+datasets::PlantGrowth, peso secco (g) delle 10 piante testimone di un esperimento sulla crescita (Dobson, 1983); il pacchetto datasets è sempre caricato in R.
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/01_media.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Stima anche i gruppi trt1 e trt2 e calcola la probabilità che trt2 pesi più del testimone: è l'ANOVA del capitolo 6.»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Media del testimone e previsione per una pianta nuova (PlantGrowth)") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 1 ("Stimare media e deviazione standard") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+datasets::PlantGrowth, peso secco (g) delle 10 piante testimone di un esperimento sulla crescita (Dobson, 1983); il pacchetto datasets è sempre caricato in R.
+
+## Passi
+1. Scrivi il modello Stan (stan/01_media.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Stima anche i gruppi trt1 e trt2 e calcola la probabilità che trt2 pesi più del testimone: è l'ANOVA del capitolo 6.»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Media del testimone e previsione per una pianta nuova (PlantGrowth)" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 1 ("Stimare media e deviazione standard") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: i blocchi di un codice Stan data, parameters, model, generated quantities.
+
+Dati: datasets::PlantGrowth, peso secco (g) delle 10 piante testimone di un esperimento sulla crescita (Dobson, 1983); il pacchetto datasets è sempre caricato in R.
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/01_media.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Stima anche i gruppi trt1 e trt2 e calcola la probabilità che trt2 pesi più del testimone: è l'ANOVA del capitolo 6.»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Media del testimone e previsione per una pianta nuova (PlantGrowth)" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

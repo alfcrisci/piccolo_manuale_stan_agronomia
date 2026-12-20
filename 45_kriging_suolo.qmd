@@ -1,0 +1,287 @@
+# Mappare il suolo: processo gaussiano e validazione a blocchi
+
+**Dati simulati:** `dati/45_suolo_campioni.csv` e `dati/45_griglia.csv`, generati a partire da dati di campo di M. Napoli (DAGRI, Università di Firenze): realistici, ma non sono dati sperimentali reali.
+
+**Idee nuove:** *processo gaussiano in forma marginale; kernel esponenziale e parametri non separabili; prior sulla scala di correlazione calibrata sulle distanze del campo; predizione nei punti non campionati dai draw degli iperparametri; mappa della probabilità di stare sotto una soglia; validazione a blocchi spaziali.*
+
+$$y_i = \mu + w(s_i) + \varepsilon_i, \qquad w \sim GP\!\left(0,\ \eta^2 e^{-d_{ij}/\rho}\right), \qquad \varepsilon_i \sim N(0, \sigma)$$
+
+$$\Rightarrow\quad \mathbf{y} \sim MVN\!\left(\mu\mathbf{1},\ \mathbf{K} + \sigma^2 \mathbf{I}\right), \qquad K_{ij} = \eta^2 e^{-d_{ij}/\rho}$$
+
+## Dati
+
+Un campo di 20 ha diviso in 100 celle da 0,2 ha (griglia 10 × 10, passo 50 m in x e 40 m in y).
+In 65 celle è stato prelevato un campione di suolo e misurato il carbonio organico (SOC, g/kg).
+La domanda è agronomica: **dove il SOC è probabilmente sotto 15 g/kg, e quanto possiamo fidarci
+della mappa?**
+
+```{r}
+library(cmdstanr); library(posterior); library(nlme)
+campioni <- read.csv("dati/45_suolo_campioni.csv")   # 65 celle campionate
+griglia  <- read.csv("dati/45_griglia.csv")          # tutte le 100 celle
+summary(campioni$soc_g_kg)
+range(dist(campioni[, c("x_m", "y_m")]))             # distanze tra campioni, m
+```
+
+Il SOC misurato va da 12,4 a 21,7 g/kg, con media 17,15. Le distanze tra i campioni vanno da 40 a
+576 m: sono le uniche distanze su cui i dati possono dire qualcosa. Il file della griglia contiene
+anche il SOC vero di ogni cella, che in un campo reale non conosceremmo: ci servirà solo per
+controllare la mappa alla fine.
+
+## Riferimento frequentista
+
+Il kriging classico stima gli stessi parametri per massima verosimiglianza e poi li tratta come noti.
+
+```{r}
+mf <- gls(soc_g_kg ~ 1, data = campioni, method = "ML",
+          correlation = corExp(form = ~ x_m + y_m, nugget = TRUE))
+summary(mf)$modelStruct$corStruct     # range (= rho) e quota di pepita
+c(mu = coef(mf), sd_totale = mf$sigma)
+```
+
+La massima verosimiglianza dà una scala di correlazione di 424 m e una pepita (la quota di varianza
+non spaziale) del 3%. Sono numeri puntuali: la mappa che ne deriva ignora quanto siano incerti.
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/45_kriging_suolo.stan"), sep = "\n")
+```
+
+Tre scelte da notare. **Forma marginale**: con errori normali il campo latente $w$ si integra
+analiticamente e il modello ha solo quattro parametri. La versione con i 65 valori latenti come
+parametri crea un imbuto tra $\eta$, $\sigma$ e il campo, e il campionatore non lo esplora bene.
+**Kernel con funzione già pronta**: `gp_exponential_cov` costruisce la matrice dalle coordinate e
+`add_diag` aggiunge $\sigma^2$; la matrice è una variabile locale, non viene salvata a ogni draw.
+**Prior su $\rho$ calibrata sul campo**: una gamma inversa con l'1% di probabilità sotto 40 m (la
+distanza minima tra campioni) e l'1% sopra 576 m (la massima). Una scala più corta della distanza
+minima o più lunga del campo non si può stimare: la prior lo dice in modo esplicito.
+
+## Stima
+
+```{r}
+dati_stan <- list(N = nrow(campioni), coord = as.matrix(campioni[, c("x_m", "y_m")]),
+                  y = campioni$soc_g_kg)
+mod <- cmdstan_model("stan/45_kriging_suolo.stan")
+fit <- mod$sample(data = dati_stan, chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+fit$diagnostic_summary()
+fit$summary(c("mu", "eta", "rho", "sigma", "eta2_su_rho"))
+```
+
+Nessuna transizione divergente, R-hat massimo 1,005, ESS minimo 1.099 (bulk) e 899 (coda).
+
+| Parametro | Media | Intervallo al 90% | CV |
+| --- | --- | --- | --- |
+| $\mu$ (g/kg) | 17,2 | 15,2 … 19,3 | |
+| $\eta$ (g/kg) | 1,86 | 1,32 … 2,64 | 23% |
+| $\rho$ (m) | 322 | 145 … 662 | 57% |
+| $\sigma$ (g/kg) | 0,27 | 0,03 … 0,55 | |
+| $\eta^2/\rho$ | 0,0119 | 0,0071 … 0,0176 | 27% |
+
+La scala di correlazione è molto incerta: da 145 a 662 m, cioè da un quarto del campo a oltre
+la sua lunghezza. Non è un difetto del modello. Con il kernel esponenziale (il Matérn ½) in un
+dominio limitato i dati non separano $\eta$ e $\rho$: separano bene il loro rapporto
+$\eta^2/\rho$, che governa la pendenza iniziale della covarianza.[^zhang] Un $\eta$ più grande con un
+$\rho$ più lungo produce quasi la stessa superficie. Lo si vede anche dall'efficienza: l'ESS di
+$\eta^2/\rho$ è 2.960, quasi il triplo di quello di $\rho$. Per questo $\rho$ non va letto come "la
+distanza di influenza" del suolo, e la stima di massima verosimiglianza (424 m) non è più "giusta"
+della nostra (mediana 276 m): cadono entrambe sulla stessa cresta.
+
+[^zhang]: Zhang (2004, *Journal of the American Statistical Association*): con un kernel Matérn su
+un dominio limitato sono consistenti solo le combinazioni $\eta^2/\rho^{2\nu}$; con l'esponenziale
+$\nu = 1/2$, quindi $\eta^2/\rho$.
+
+## Predire dove non abbiamo campionato
+
+Per ogni draw di $(\mu, \eta, \rho, \sigma)$ la distribuzione del SOC in un punto nuovo,
+condizionata ai 65 campioni, è normale con media e varianza note (le formule del kriging).
+Estraiamo un valore per ogni draw: l'insieme dei valori integra l'incertezza sui parametri, cosa
+che il kriging classico non fa. Il calcolo si fa in R, con la fattorizzazione di Cholesky.
+
+```{r}
+predici_gp <- function(fit, oss, nuovi, n_draw = 1000, rumore = FALSE) {
+  dr <- unclass(fit$draws(c("mu", "eta", "rho", "sigma"), format = "matrix"))
+  dr <- dr[round(seq(1, nrow(dr), length.out = n_draw)), ]
+  xo <- as.matrix(oss[, c("x_m", "y_m")]); xn <- as.matrix(nuovi[, c("x_m", "y_m")])
+  D_oo <- as.matrix(dist(xo))
+  D_no <- sqrt(outer(xn[, 1], xo[, 1], "-")^2 + outer(xn[, 2], xo[, 2], "-")^2)
+  sim <- matrix(NA, n_draw, nrow(xn))
+  for (s in 1:n_draw) {
+    mu <- dr[s, "mu"]; eta <- dr[s, "eta"]; rho <- dr[s, "rho"]; sig <- dr[s, "sigma"]
+    R <- chol(eta^2 * exp(-D_oo / rho) + diag(sig^2, nrow(xo)))       # K_oo = R'R
+    A <- backsolve(R, t(eta^2 * exp(-D_no / rho)), transpose = TRUE)
+    b <- backsolve(R, oss$soc_g_kg - mu, transpose = TRUE)
+    media  <- mu + drop(crossprod(A, b))                                # media condizionale
+    varianza <- eta^2 - colSums(A^2) + if (rumore) sig^2 else 0         # varianza condizionale
+    sim[s, ] <- rnorm(nrow(xn), media, sqrt(pmax(varianza, 1e-10)))
+  }
+  sim
+}
+set.seed(123)
+soc <- predici_gp(fit, campioni, griglia)              # SOC vero (latente) nelle 100 celle
+griglia$mediana  <- apply(soc, 2, median)
+griglia$ampiezza <- apply(soc, 2, quantile, 0.975) - apply(soc, 2, quantile, 0.025)
+griglia$p_sotto15 <- colMeans(soc < 15)
+tapply(griglia$ampiezza, griglia$campionata, mean)     # 0 = non campionata, 1 = campionata
+sum(griglia$p_sotto15 > 0.8); sum(griglia$p_sotto15 > 0.5)
+# controllo possibile solo con dati simulati
+table(vero_sotto15 = griglia$soc_vero_g_kg < 15, p_oltre_05 = griglia$p_sotto15 > 0.5)
+```
+
+Qui prevediamo il SOC **vero** della cella, senza l'errore di laboratorio: è la quantità su cui si
+decide. Nelle celle campionate l'intervallo al 95% è largo in media 1,2 g/kg; in quelle non
+campionate 2,8 g/kg, più del doppio. La mappa non è ugualmente affidabile ovunque, e lo dice.
+
+La domanda iniziale riceve una risposta in probabilità. In 11 celle P(SOC < 15) supera 0,8: lì un
+intervento si giustifica. In 16 celle supera 0,5. Il controllo con il SOC vero, possibile solo
+perché i dati sono simulati, è rassicurante: delle 17 celle davvero sotto 15 g/kg, 14 hanno
+probabilità oltre 0,5; ci sono 3 celle mancate e 2 falsi allarmi.
+
+## Validazione a blocchi spaziali
+
+Una mappa si usa dove non si è campionato. Per sapere quanto prevede bene bisogna togliere
+un'intera zona, non punti sparsi: un punto escluso a caso ha quasi sempre un vicino a 40–50 m che
+"suggerisce" la risposta, e la validazione risulta ottimista. Escludiamo la fascia destra del campo
+(x > 350 m), stimiamo sul resto e prevediamo le misure escluse. Ora la predizione include
+l'errore di laboratorio (`rumore = TRUE`), perché la confrontiamo con misure.
+
+```{r}
+prova <- campioni$x_m > 350
+stima <- campioni[!prova, ]; verifica <- campioni[prova, ]
+fit_b <- mod$sample(data = list(N = nrow(stima), coord = as.matrix(stima[, c("x_m", "y_m")]),
+                                y = stima$soc_g_kg),
+                    chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+fit_b$diagnostic_summary()
+set.seed(123)
+nuove <- predici_gp(fit_b, stima, verifica, rumore = TRUE)   # nuove misure, non SOC latente
+inf <- apply(nuove, 2, quantile, 0.025); sup <- apply(nuove, 2, quantile, 0.975)
+c(n_stima = nrow(stima), n_verifica = nrow(verifica),
+  RMSE = sqrt(mean((apply(nuove, 2, median) - verifica$soc_g_kg)^2)),
+  RMSE_media = sqrt(mean((mean(stima$soc_g_kg) - verifica$soc_g_kg)^2)),
+  copertura95 = mean(verifica$soc_g_kg >= inf & verifica$soc_g_kg <= sup),
+  ampiezza95 = mean(sup - inf))
+```
+
+| Stima | Verifica | RMSE (g/kg) | RMSE con la sola media (g/kg) | Copertura al 95% | Ampiezza media (g/kg) |
+| --- | --- | --- | --- | --- | --- |
+| 44 | 21 | 0,92 | 2,29 | 0,95 (20 su 21) | 5,4 |
+
+Il processo gaussiano riduce l'errore di previsione a meno della metà rispetto alla media del campo,
+e l'intervallo al 95% contiene 20 misure su 21. Gli intervalli sono larghi (5,4 g/kg) perché la
+fascia esclusa è lontana dai dati: è l'onestà che chiediamo alla mappa. Un solo blocco però è un
+solo esperimento: per una verifica seria si ripete escludendo, a turno, le altre fasce del campo.[^cov]
+
+[^cov]: Se si aggiungono covariate (quota, pendenza, indice topografico) attenzione al
+**confondimento spaziale**: una covariata che varia lungo il campo come una coordinata, per esempio la
+distanza da un fosso parallelo a un lato, coincide con una parte del campo spaziale e il suo
+coefficiente non si può interpretare.
+
+## Bayesiano e frequentista a confronto
+
+Il confronto è già nel testo ("Riferimento frequentista" e "Stima"). `gls` con `corExp` e il
+modello Stan stanno sulla stessa cresta di $\eta$ e $\rho$: la differenza tra 424 m e 276 m di
+scala non dice quale stima sia migliore. Il kriging classico tratta i parametri come noti; Stan
+porta la loro incertezza dentro ogni previsione e dà, per ogni cella, la probabilità di stare
+sotto 15 g/kg ("Predire dove non abbiamo campionato"). La validazione a blocchi, sui dati
+simulati, controlla che gli intervalli così ottenuti abbiano la copertura dichiarata.
+
+## Il grafico
+
+![Mappa del SOC: mediana, ampiezza dell'intervallo al 95% e probabilità di SOC < 15 g/kg nelle 100 celle; i punti sono le celle campionate. Ottenuto dai campioni a posteriori sui dati simulati.](grafici/cap45.png){width=100%}
+
+Le tre mappe vanno lette insieme. La mediana da sola suggerirebbe confini netti; l'ampiezza mostra
+dove quei confini sono solo interpolazione; la probabilità traduce entrambe nella quantità che serve
+per decidere. Il capitolo 47 userà questa stessa mappa per chiedersi se valga la pena di prelevare
+un altro campione.
+
+## Esercizio
+
+Sostituisci il kernel esponenziale con un Matérn 3/2 (`gp_matern32_cov`) e confronta i due modelli
+sulla stessa validazione a blocchi: RMSE, copertura e ampiezza degli intervalli.
+
+*Che cosa allena.* L'esercizio cambia la forma della correlazione spaziale e misura l'effetto
+dove conta, cioè nella previsione di una zona non campionata dei dati simulati. Serve a capire
+che due kernel possono prevedere in modo simile e spiegare i dati in modo diverso. Guarda RMSE,
+copertura e ampiezza sul blocco escluso, ma anche come cambiano $\rho$ e $\sigma$, e chiediti se
+21 punti di verifica bastano per scegliere. Soluzione svolta: [Esercizio 45](esercizi/es45.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 45: "Mappare il suolo: processo gaussiano e validazione a blocchi".
+Idea del capitolo: processo gaussiano in forma marginale con kernel esponenziale; prior sulla scala di correlazione calibrata sulle distanze del campo; predizione nei punti non campionati dai draw degli iperparametri; mappa della probabilità di SOC < 15 g/kg; validazione a blocchi spaziali.
+</contesto>
+
+<dati>
+dati/45_suolo_campioni.csv (65 celle campionate con coordinate x_m, y_m in metri e carbonio organico soc_g_kg) e dati/45_griglia.csv (le 100 celle da 0,2 ha di un campo di 20 ha). Dati simulati a partire da dati di campo: realistici, ma non sperimentali.
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/45_kriging_suolo.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Sostituisci il kernel esponenziale con un Matérn 3/2 (gp_matern32_cov) e confronta i due modelli sulla stessa validazione a blocchi (x > 350 m): RMSE, copertura e ampiezza degli intervalli.»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con il kriging frequentista (nlme::gls con corExp e pepita, oppure gstat) in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Mappa del SOC: mediana, ampiezza dell'intervallo al 95% e probabilità di SOC < 15 g/kg") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 45 ("Mappare il suolo: processo gaussiano e validazione a blocchi") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+dati/45_suolo_campioni.csv (65 celle campionate con coordinate x_m, y_m in metri e carbonio organico soc_g_kg) e dati/45_griglia.csv (le 100 celle da 0,2 ha di un campo di 20 ha). Dati simulati a partire da dati di campo: realistici, ma non sperimentali.
+
+## Passi
+1. Scrivi il modello Stan (stan/45_kriging_suolo.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Sostituisci il kernel esponenziale con un Matérn 3/2 (gp_matern32_cov) e confronta i due modelli sulla stessa validazione a blocchi (x > 350 m): RMSE, copertura e ampiezza degli intervalli.»
+5. Confronta il risultato con il kriging frequentista (nlme::gls con corExp e pepita, oppure gstat) .
+6. Grafico: rifai "Mappa del SOC: mediana, ampiezza dell'intervallo al 95% e probabilità di SOC < 15 g/kg" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 45 ("Mappare il suolo: processo gaussiano e validazione a blocchi") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: processo gaussiano in forma marginale con kernel esponenziale; prior sulla scala di correlazione calibrata sulle distanze del campo; predizione nei punti non campionati dai draw degli iperparametri; mappa della probabilità di SOC < 15 g/kg; validazione a blocchi spaziali.
+
+Dati: dati/45_suolo_campioni.csv (65 celle campionate con coordinate x_m, y_m in metri e carbonio organico soc_g_kg) e dati/45_griglia.csv (le 100 celle da 0,2 ha di un campo di 20 ha). Dati simulati a partire da dati di campo: realistici, ma non sperimentali.
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/45_kriging_suolo.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Sostituisci il kernel esponenziale con un Matérn 3/2 (gp_matern32_cov) e confronta i due modelli sulla stessa validazione a blocchi (x > 350 m): RMSE, copertura e ampiezza degli intervalli.»
+4. Confronta il risultato con il kriging frequentista (nlme::gls con corExp e pepita, oppure gstat) .
+5. Crea un grafico migliore di "Mappa del SOC: mediana, ampiezza dell'intervallo al 95% e probabilità di SOC < 15 g/kg" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

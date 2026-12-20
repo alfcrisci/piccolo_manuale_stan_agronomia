@@ -1,0 +1,172 @@
+# Dose-risposta log-logistica: ED50 e potenza relativa
+
+**Dati reali:** `drc::S.alba`, sostanza secca (g/vaso) di senape bianca (*Sinapis alba*)
+trattata con bentazone o glifosate a 8 dosi (g/ha) (dati del pacchetto drc).
+
+**Idee nuove:** *modelli non lineari, parametri su scala logaritmica, priors per evitare soluzioni impossibili, quantità derivate non lineari (ED90, potenza relativa).*
+
+$$f(x) = c + \frac{d - c}{1 + (x/e)^b}$$
+
+$d$ = sostanza secca senza trattamento, $c$ = valore residuo alle dosi alte, $e$ = ED50, $b$ = pendenza.
+Qui $c$ e $d$ sono comuni ai due erbicidi; $b$ ed $e$ sono specifici.
+
+## Dati
+
+```{r}
+library(cmdstanr); library(posterior); library(drc)
+data(S.alba)
+dat <- S.alba
+levels(dat$Herbicide)        # 1 = Bentazone, 2 = Glyphosate
+plot(DryMatter ~ I(Dose + 1), data = dat, log = "x", col = Herbicide, pch = 16)
+```
+
+## Riferimento frequentista
+
+```{r}
+mf <- drm(DryMatter ~ Dose, curveid = Herbicide, data = dat, fct = LL.4(),
+          pmodels = list(~ Herbicide - 1, ~ 1, ~ 1, ~ Herbicide - 1))
+summary(mf)
+EDcomp(mf, c(50, 50))       # potenza relativa
+```
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/14_dose_risposta.stan"), sep = "\n")
+```
+
+Perché `log_e`: l'ED50 vive su scala moltiplicativa (10 e 20 g/ha sono "lontani" quanto 100 e 200).
+La formula con `pow(dose / e, b)` accetta anche la dose zero.
+
+## Stima
+
+```{r}
+fit <- cmdstan_model("stan/14_dose_risposta.stan")$sample(
+  data = list(N = nrow(dat), H = 2, erb = as.integer(dat$Herbicide),
+              dose = dat$Dose, y = dat$DryMatter),
+  chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+fit$summary(c("b", "c", "d", "e", "ED90", "potenza_relativa"))
+mean(fit$draws("potenza_relativa") > 1)    # P(bentazone più potente del glifosate)
+```
+
+## Curve con incertezza
+
+```{r}
+dr <- as_draws_df(fit)
+xx <- exp(seq(log(1), log(max(dat$Dose)), length = 60))
+f <- function(h) sapply(xx, \(x) dr$c + (dr$d - dr$c) /
+                    (1 + (x / dr[[paste0("e[", h, "]")]])^dr[[paste0("b[", h, "]")]]))
+plot(dat$Dose + 1, dat$DryMatter, log = "x", col = dat$Herbicide, pch = 16,
+     xlab = "Dose + 1 (g/ha)", ylab = "Sostanza secca (g/vaso)")
+for (h in 1:2) {
+  ff <- f(h)
+  lines(xx, colMeans(ff), col = h, lwd = 2)
+  lines(xx, apply(ff, 2, quantile, 0.025), col = h, lty = 2)
+  lines(xx, apply(ff, 2, quantile, 0.975), col = h, lty = 2)
+}
+```
+
+## Bayesiano e frequentista a confronto
+
+`drm` con `LL.4()` stima le due curve per massima verosimiglianza; `EDcomp` dà il rapporto tra gli
+ED50 con un errore standard calcolato con il metodo delta. Stan trova gli stessi valori: ED50 di
+circa 29 g/ha per il bentazone e 67 g/ha per il glifosate, potenza relativa di circa 2,3 (`EDcomp`
+riporta il rapporto inverso, 0,43). La differenza sta nelle quantità derivate. ED90 e potenza
+relativa sono funzioni non lineari dei parametri: Stan le calcola campione per campione e ne dà
+intervalli che possono essere asimmetrici, come quello dell'ED90 del glifosate. Le priors su `log_e`
+e `b`, inoltre, tengono lontane le soluzioni impossibili quando le dosi sono poche.
+
+## Il grafico
+
+![Quanto è più potente un erbicida dell'altro (S.alba). Ottenuto dai campioni a posteriori sui dati reali.](grafici/cap14.png){width=100%}
+
+## Esercizio
+
+Rendi anche `d` specifico per erbicida (`vector[H] d`), aggiungi `log_lik` e confronta i due modelli con LOO.
+
+*Che cosa allena.* Rendere più flessibile un modello non lineare e chiedersi se ne vale la pena. Dai
+a ogni erbicida il suo asintoto superiore `d`, aggiungi `log_lik` ai due modelli e confrontali con
+`loo_compare`. Guarda se i due `d` sono davvero diversi, la differenza di `elpd` rispetto al suo
+errore standard e i valori di Pareto k. Pensa anche a che cosa rappresenta `d` in una prova con un
+solo testimone non trattato. Soluzione svolta: [Esercizio 14](esercizi/es14.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 14: "Dose-risposta log-logistica: ED50 e potenza relativa".
+Idea del capitolo: modelli non lineari, parametri su scala logaritmica, priors per evitare soluzioni impossibili, quantità derivate non lineari (ED90, potenza relativa).
+</contesto>
+
+<dati>
+drc::S.alba, sostanza secca (g/vaso) di senape bianca (Sinapis alba) trattata con bentazone o glifosate a 8 dosi (g/ha).
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/14_dose_risposta.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Rendi anche d specifico per erbicida (vector[H] d), aggiungi log_lik e confronta i due modelli con LOO (capitolo 16).»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Quanto è più potente un erbicida dell'altro (S.alba)") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 14 ("Dose-risposta log-logistica: ED50 e potenza relativa") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+drc::S.alba, sostanza secca (g/vaso) di senape bianca (Sinapis alba) trattata con bentazone o glifosate a 8 dosi (g/ha).
+
+## Passi
+1. Scrivi il modello Stan (stan/14_dose_risposta.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Rendi anche d specifico per erbicida (vector[H] d), aggiungi log_lik e confronta i due modelli con LOO (capitolo 16).»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Quanto è più potente un erbicida dell'altro (S.alba)" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 14 ("Dose-risposta log-logistica: ED50 e potenza relativa") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: modelli non lineari, parametri su scala logaritmica, priors per evitare soluzioni impossibili, quantità derivate non lineari (ED90, potenza relativa).
+
+Dati: drc::S.alba, sostanza secca (g/vaso) di senape bianca (Sinapis alba) trattata con bentazone o glifosate a 8 dosi (g/ha).
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/14_dose_risposta.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Rendi anche d specifico per erbicida (vector[H] d), aggiungi log_lik e confronta i due modelli con LOO (capitolo 16).»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Quanto è più potente un erbicida dell'altro (S.alba)" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

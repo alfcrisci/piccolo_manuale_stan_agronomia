@@ -1,0 +1,46 @@
+---
+title: "Esercizio 40 — Numerosità campionaria"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [40](../40_numerosita.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati vengono
+dalla scorciatoia t del capitolo (20 000 esperimenti simulati per numerosità, seed 123).
+:::
+
+**Testo.** Ripeti per una differenza di 0,5 t/ha: quante parcelle per varietà servono per una
+potenza di almeno 0,8? E per un'assurance di almeno 0,8, con prior di disegno Δ ~ N(0,5; 0,15) e
+σ lognormale intorno a 0,31?
+
+**Soluzione.** Le funzioni `successo_t()` e `potenza_t()` del capitolo, con `delta = 0.5`.
+
+```{r}
+R <- c(3, 4, 6, 8, 12, 20)
+set.seed(123)
+potenza <- sapply(R, potenza_t, delta = 0.5, sigma = 0.31)
+assurance <- sapply(R, function(r) mean(replicate(20000,
+  successo_t(r, rnorm(1, 0.5, 0.15), rlnorm(1, log(0.31), 0.2)))))
+round(data.frame(parcelle = R, potenza, assurance), 2)
+```
+
+**Risultato** (20 000 esperimenti simulati per numerosità; errore Monte Carlo ≤ 0,004)
+
+| Parcelle per varietà | Potenza (Δ = 0,5) | Assurance |
+| --- | --- | --- |
+| 3 | 0,50 | 0,51 |
+| 4 | 0,65 | 0,62 |
+| 6 | **0,83** | 0,77 |
+| 8 | 0,92 | **0,84** |
+| 12 | 0,99 | 0,91 |
+| 20 | 1,00 | 0,96 |
+
+![Grafico dell'esercizio 40](grafici/es40.png){width=100%}
+
+**Commento.** Con la potenza bastano 6 parcelle per varietà; tenendo conto che né la differenza né
+σ sono noti, ne servono 8. Per una differenza di 0,3 t/ha (capitolo 40) neppure 12 bastavano: la
+numerosità cresce circa con il quadrato dell'inverso della differenza da riconoscere, quindi
+dimezzare la differenza quadruplica le repliche. La potenza coincide con quella del test t
+unilaterale al 5% (`power.t.test(..., alternative = "one.sided")`), perché con priors vaghe il
+criterio bayesiano e quel test usano la stessa soglia.

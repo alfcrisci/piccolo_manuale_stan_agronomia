@@ -1,0 +1,43 @@
+---
+title: "Esercizio 24 — Trend locale lineare"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [24](../24_trend_locale.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
+verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni).
+:::
+
+**Testo.** Stima la versione centrata e confronta R-hat e divergenze. Poi confronta la previsione con le rese reali dell'Illinois 2012–2016.
+
+**Soluzione.**
+
+```{r}
+lista <- list(T = nrow(dat), y = dat$y, H = 5)
+f_nc <- cmdstan_model("stan/24_trend_locale.stan")$sample(data = lista, seed = 123, adapt_delta = 0.99)
+f_c  <- cmdstan_model("stan/24_trend_locale_centrata.stan")$sample(data = lista, seed = 123, adapt_delta = 0.99)
+reali <- c(43, 49, 56, 56, 59) * 0.06725            # bu/acro -> t/ha (NASS)
+```
+
+**Risultato sui dati reali.**
+
+| Versione | Divergenze | R-hat massimo | ESS minimo |
+| --- | --- | --- | --- |
+| Non centrata | 10 | 1,006 | 1119 |
+| Centrata | 1 | 1,42 | 7 |
+
+| Anno | Reale (t/ha) | Previsione | Intervallo 95% | Dentro? |
+| --- | --- | --- | --- | --- |
+| 2012 | 2,89 | 3,27 | 2,79 … 3,74 | sì |
+| 2013 | 3,30 | 3,30 | 2,81 … 3,80 | sì |
+| 2014 | 3,77 | 3,33 | 2,82 … 3,85 | sì |
+| 2015 | 3,77 | 3,36 | 2,84 … 3,88 | sì |
+| 2016 | 3,97 | 3,38 | 2,84 … 3,94 | appena fuori |
+
+Fonti dei valori reali: Illinois State Climatologist (2012), farmdoc e University of Illinois Extension (2013–2016), da dati USDA NASS.
+
+![Grafico dell'esercizio 24](grafici/es24.png){width=100%}
+
+**Commento.** La versione centrata ha poche divergenze ma non converge (R-hat 1,42, ESS 7): un caso in cui contare le divergenze non basta e bisogna guardare R-hat ed ESS. Le previsioni coprono bene i cinque anni, ma sottostimano la ripresa 2014–2016: il trend locale si adatta lentamente, e 2016 era un record.

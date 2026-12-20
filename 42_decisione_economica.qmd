@@ -1,0 +1,288 @@
+# Dalla posteriori alla decisione: margine e rischio
+
+**Dati simulati:** `dati/42_margine.csv`, generati a partire da dati di campo di M. Napoli (DAGRI, Università di Firenze): realistici, ma non sono dati sperimentali reali.
+Frumento duro, 6 blocchi randomizzati, 3 strategie di concimazione azotata: **FR** (dose fissa
+uniforme aziendale, 180 kg N/ha), **VR** (dose variabile, 125 kg N/ha in media) e **ZR** (dose
+ridotta, 70 kg N/ha). Parametri economici in `dati/42_parametri_economici.csv`.
+
+**Idee nuove:** *quantità economiche nelle generated quantities; margine medio contro margine di
+una parcella nuova; incertezza di prezzo con un `_rng`; probabilità di perdita, CVaR, equivalente
+certo, rimpianto atteso e valore dell'informazione perfetta (EVPI).*
+
+$$y_i \sim N(\mu_{t(i)} + u_{b(i)}, \sigma), \quad u_b \sim N(0, \tau), \qquad
+M_k = P\, y_k - C_N N_k - C_{op,k}$$
+
+Il margine parziale $M$ (€/ha) usa i parametri comuni del manuale: prezzo della granella
+$P$ = 260 €/t, costo dell'azoto $C_N$ = 1,20 €/kg, costi operativi 12, 35 e 8 €/ha per FR, VR e
+ZR. Per il margine di un'annata futura il prezzo è incerto: lognormale con media 260 €/t e
+deviazione standard sul log di 0,18[^prezzo].
+
+[^prezzo]: Circa ±18% da un anno all'altro: tra 191 e 345 €/t nel 90% dei campioni. È
+un'ipotesi didattica, non stimata da serie storiche; il costo dell'azoto è trattato come noto,
+perché si paga prima della semina.
+
+La domanda non è quale strategia rende di più, ma quale conviene, e con quale rischio.
+
+## Dati
+
+```{r}
+library(cmdstanr); library(posterior)
+dat <- read.csv("dati/42_margine.csv")
+eco <- read.csv("dati/42_parametri_economici.csv")
+eco
+dat$trattamento <- factor(dat$trattamento, levels = eco$trattamento)
+aggregate(resa_t_ha ~ trattamento, data = dat, FUN = mean)
+```
+
+## Riferimento frequentista
+
+```{r}
+coef(summary(lm(resa_t_ha ~ trattamento + factor(blocco), data = dat)))[2:3, ]
+```
+
+VR rende 0,08 t/ha meno di FR (errore standard 0,17), ZR 0,59 t/ha meno. Un test direbbe "VR
+non diverso da FR". Ma VR risparmia 55 kg di azoto (66 €/ha) e costa 23 €/ha in più di
+operazioni: 43 €/ha netti a favore, contro una perdita attesa di resa che vale circa 21 €/ha.
+Serve una distribuzione del margine, non un p-value.
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/42_decisione_economica.stan"), sep = "\n")
+```
+
+Il modello statistico occupa sei righe ed è quello del capitolo 9. Tutto il resto sta nelle
+`generated quantities`, che Stan esegue una volta per ogni campione a posteriori. Ogni riga
+trasforma un campione dei parametri in un campione della quantità economica: margini,
+indicatori di perdita, migliore strategia, rimpianto. Le loro distribuzioni hanno quindi tutta
+l'incertezza del modello.
+
+## Stima
+
+```{r}
+dati_stan <- list(N = nrow(dat), K = 3, B = 6, y = dat$resa_t_ha,
+                  tratt = as.integer(dat$trattamento), blocco = dat$blocco,
+                  prezzo = 260, sd_log_prezzo = 0.18, costo_N = 1.20,
+                  dose_N = eco$dose_N_kg_ha, costo_oper = eco$costo_oper_eur_ha,
+                  soglia_margine = 1000)
+mod <- cmdstan_model("stan/42_decisione_economica.stan")
+fit <- mod$sample(data = dati_stan, chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+fit$diagnostic_summary()
+fit$summary(c("mu", "sigma", "tau", "margine_medio", "margine_nuovo", "delta_VR_FR"))
+```
+
+Zero divergenze, R-hat massimo 1,008, ESS minimo 566.
+
+## Margine medio e margine di una parcella nuova
+
+Le generated quantities producono due margini diversi.
+
+- `margine_medio` usa solo le medie `mu` e il prezzo atteso. Risponde alla domanda: *quanto
+  rende in media la strategia?* La sua incertezza è piccola: deviazione standard di circa
+  54 €/ha.
+- `margine_nuovo` simula una parcella in un blocco nuovo e in un'annata con un prezzo nuovo.
+  Risponde alla domanda dell'agricoltore: *che cosa posso aspettarmi l'anno prossimo?* La
+  deviazione standard sale a 300–330 €/ha.
+
+```{r}
+Mm <- fit$draws("margine_medio", format = "matrix")
+Mn <- fit$draws("margine_nuovo", format = "matrix")
+rbind(sd_medio = apply(Mm, 2, sd), sd_nuovo = apply(Mn, 2, sd))
+c(P_VR_FR_medio = mean(Mm[, 2] > Mm[, 1]), P_VR_FR_nuovo = mean(Mn[, 2] > Mn[, 1]))
+```
+
+Il blocco nuovo `u_nuovo` e il prezzo nuovo sono **gli stessi** per le tre strategie: tutte
+affrontano la stessa annata. Per questo le differenze tra strategie restano leggibili anche se
+i singoli margini sono molto variabili. P(VR > FR) vale 0,69 sul margine medio e 0,58 sul
+margine della parcella nuova.
+
+## Rischio, avversione al rischio, rimpianto
+
+```{r}
+M <- fit$draws("margine_nuovo", format = "matrix")
+colnames(M) <- eco$trattamento
+ce   <- function(m, a) mean(m) - log(mean(exp(-a * (m - mean(m))))) / a   # equivalente certo CARA
+cvar <- function(m, q = 0.10) mean(m[m <= quantile(m, q)])              # media del 10% peggiore
+migliore <- factor(fit$draws("migliore", format = "matrix"), levels = 1:3)
+data.frame(media     = colMeans(M),
+           P_sotto_1000 = colMeans(fit$draws("sotto_soglia", format = "matrix")),
+           CVaR10    = apply(M, 2, cvar),
+           EC_a0.001 = apply(M, 2, ce, a = 0.001),
+           EC_a0.005 = apply(M, 2, ce, a = 0.005),
+           P_migliore = as.numeric(table(migliore)) / nrow(M),
+           rimpianto = colMeans(fit$draws("rimpianto", format = "matrix")))
+mean(apply(M, 1, max)) - max(colMeans(M))                                 # EVPI
+```
+
+| Strategia | Margine atteso | P(M < 1000) | CVaR 10% | EC, a = 0,001 | EC, a = 0,005 | P(migliore) | Rimpianto atteso |
+|---|---|---|---|---|---|---|---|
+| FR | 1357 | 0,13 | 857 | 1306 | 1150 | 0,31 | 84 |
+| **VR** | **1380** | **0,11** | **887** | **1331** | **1179** | **0,43** | **61** |
+| ZR | 1340 | 0,12 | 880 | 1297 | 1162 | 0,26 | 101 |
+
+Valori in €/ha, tranne le probabilità.
+
+**Probabilità di perdita.** La media della colonna `sotto_soglia` è P(M < 1000 €/ha): circa una
+annata su nove per tutte e tre le strategie. Il rischio viene soprattutto dal prezzo e dal
+blocco, comuni a tutte.
+
+**CVaR 10%.** È la media del 10% dei casi peggiori. VR resta la migliore (887 €/ha), ma ZR
+(880) supera FR (857): con meno azoto si spende meno, e nelle annate cattive conta.
+
+**Equivalente certo.** Con l'utilità esponenziale (CARA) $u(M) = -e^{-aM}$ l'equivalente certo è
+la somma sicura che l'agricoltore giudica pari alla scommessa:
+$EC = -\tfrac{1}{a}\log E[e^{-aM}]$, circa $E[M] - a\,\mathrm{Var}(M)/2$. Il coefficiente $a$ si
+misura in 1/€ e **dipende dalla scala**[^scala]. Qui $M$ è in €/ha. Con $a$ = 0,001 lo sconto
+per il rischio è di circa 50 €/ha e l'ordine non cambia. Con $a$ = 0,005 ZR passa davanti a FR.
+
+[^scala]: Se l'avversione al rischio dell'agricoltore è $a_{az}$ sul reddito di un'azienda di
+50 ha che adotta una sola strategia, il coefficiente sul margine per ettaro è $a = 50\,a_{az}$:
+$a$ = 0,001 per €/ha equivale a 0,00002 per € di reddito aziendale. Un valore di $a$ preso da
+un altro studio va quindi riscalato.
+
+**Rimpianto e EVPI.** Per ogni campione il rimpianto è quanto si perde rispetto alla strategia
+che, a posteriori, sarebbe stata la migliore. VR ha il rimpianto atteso più basso, 61 €/ha. Lo
+stesso numero è l'EVPI, il valore atteso dell'informazione perfetta: un agricoltore che
+conoscesse in anticipo annata e prezzo guadagnerebbe 61 €/ha in più. Nessuna prova o sensore
+può valere di più; il capitolo 47 stima quanto vale un'informazione parziale.
+
+## Cambiare i prezzi senza ristimare
+
+Perché mettere l'economia nel file Stan e non in R? Perché i prezzi diventano dati, e
+`generate_quantities()` riesegue solo le generated quantities sui campioni già ottenuti. Il
+campionamento non si ripete: un nuovo scenario di prezzo costa una frazione di secondo.
+
+```{r}
+scenario <- modifyList(dati_stan, list(prezzo = 400))      # granella a 400 EUR/t
+gq <- mod$generate_quantities(fit, data = scenario, seed = 123)
+Mm <- gq$draws("margine_medio", format = "matrix")
+c(dM_VR_FR = mean(Mm[, 2] - Mm[, 1]), P_VR_meglio = mean(Mm[, 2] > Mm[, 1]))
+```
+
+Con la granella a 400 €/t ogni tonnellata persa pesa di più, e il vantaggio di VR sul margine
+medio scende da 23 a 10 €/ha e P(VR > FR) da 0,69 a 0,56. La resa si compra con l'azoto solo quando il prezzo
+è alto: è l'idea della dose economicamente ottimale del capitolo 28.
+
+Lo stesso schema vale per qualunque quantità che dipende dai parametri: un premio per la
+proteina (capitolo 41), una penale ambientale per kg di azoto, un vincolo di disponibilità di
+macchine. Si aggiunge una riga alle generated quantities e una voce ai dati.
+
+## Che cosa decidere
+
+Con questi prezzi VR è la scelta per tutti i criteri: margine atteso, rischio di coda,
+equivalente certo, rimpianto. Ma il vantaggio è piccolo (23 €/ha di margine atteso) e VR è la
+migliore solo in 43 annate su 100. È una conclusione robusta sul criterio, fragile
+sull'entità: un costo operativo di VR più alto o un prezzo della granella molto più alto possono
+rovesciarla (esercizio).
+
+Tre regole per non sbagliare, valide per ogni analisi economica fatta con Stan. Le soglie (1000 €/ha) e i prezzi si fissano **prima** di vedere i
+risultati. Il margine di una parcella nuova, non quello medio, va usato per il rischio. I
+parametri economici vanno dichiarati, perché la decisione dipende da loro quanto dai dati; per
+lo stesso motivo una tabella come quella sopra va sempre accompagnata dall'analisi di
+sensibilità sui prezzi.
+
+## Bayesiano e frequentista a confronto
+
+Il confronto è già in "Riferimento frequentista": `lm` stima la stessa differenza di resa tra VR e
+FR, ma il suo test risponde "VR non diverso da FR", e non dice se VR conviene. Stan trasforma
+ogni campione dei parametri in un margine, con dentro anche il prezzo incerto. Ne escono la
+probabilità che VR renda più di FR, il rischio di perdita, l'equivalente certo e il rimpianto, che
+il solo intervallo di confidenza non dà. I dati sono simulati, quindi i numeri illustrano il
+metodo e non una raccomandazione agronomica.
+
+## Il grafico
+
+![Margine parziale di una parcella nuova per FR, VR e ZR, con margine atteso, CVaR al 10% e soglia
+di 1000 €/ha. Ottenuto dai campioni a posteriori sui dati simulati.](grafici/cap42.png){width=100%}
+
+## Esercizio
+
+Fai variare il prezzo della granella da 150 a 600 €/t e il costo operativo di VR da 10 a 80 €/ha:
+dove VR smette di convenire rispetto a FR? Disegna la regione di convenienza.
+
+*Che cosa allena.* L'esercizio è un'analisi di sensibilità sui prezzi: la stessa posteriori,
+letta con prezzi e costi diversi, senza ristimare il modello. Serve a capire quanto la decisione
+dipenda dai parametri economici e non solo dai dati, qui simulati. Guarda il margine atteso di VR
+meno FR e la probabilità che sia positivo su tutta la griglia, e individua il confine di
+pareggio. Soluzione svolta: [Esercizio 42](esercizi/es42.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 42: "Dalla posteriori alla decisione: margine e rischio".
+Idea del capitolo: quantità economiche nelle generated quantities; margine medio contro margine di una parcella nuova; incertezza di prezzo con un _rng; probabilità di perdita, CVaR, equivalente certo, rimpianto atteso e valore dell'informazione perfetta (EVPI).
+</contesto>
+
+<dati>
+dati/42_margine.csv (dati simulati realistici): frumento duro, 6 blocchi randomizzati, 3 strategie di concimazione azotata (FR dose fissa 180 kg N/ha, VR dose variabile 125 kg N/ha, ZR dose ridotta 70 kg N/ha); colonne blocco, trattamento, resa_t_ha. Margine M = 260 €/t × resa − 1,20 €/kg × N − costi operativi (12, 35, 8 €/ha); prezzo futuro lognormale con sd sul log 0,18.
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/42_decisione_economica.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Fai variare il prezzo della granella da 150 a 600 €/t e il costo operativo di VR da 10 a 80 €/ha: dove VR smette di convenire rispetto a FR? Disegna la regione di convenienza.»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Margine di una parcella nuova per FR, VR e ZR") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 42 ("Dalla posteriori alla decisione: margine e rischio") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+dati/42_margine.csv (dati simulati realistici): frumento duro, 6 blocchi randomizzati, 3 strategie di concimazione azotata (FR dose fissa 180 kg N/ha, VR dose variabile 125 kg N/ha, ZR dose ridotta 70 kg N/ha); colonne blocco, trattamento, resa_t_ha. Margine M = 260 €/t × resa − 1,20 €/kg × N − costi operativi (12, 35, 8 €/ha); prezzo futuro lognormale con sd sul log 0,18.
+
+## Passi
+1. Scrivi il modello Stan (stan/42_decisione_economica.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Fai variare il prezzo della granella da 150 a 600 €/t e il costo operativo di VR da 10 a 80 €/ha: dove VR smette di convenire rispetto a FR? Disegna la regione di convenienza.»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Margine di una parcella nuova per FR, VR e ZR" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 42 ("Dalla posteriori alla decisione: margine e rischio") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: quantità economiche nelle generated quantities; margine medio contro margine di una parcella nuova; incertezza di prezzo con un _rng; probabilità di perdita, CVaR, equivalente certo, rimpianto atteso e valore dell'informazione perfetta (EVPI).
+
+Dati: dati/42_margine.csv (dati simulati realistici): frumento duro, 6 blocchi randomizzati, 3 strategie di concimazione azotata (FR dose fissa 180 kg N/ha, VR dose variabile 125 kg N/ha, ZR dose ridotta 70 kg N/ha); colonne blocco, trattamento, resa_t_ha. Margine M = 260 €/t × resa − 1,20 €/kg × N − costi operativi (12, 35, 8 €/ha); prezzo futuro lognormale con sd sul log 0,18.
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/42_decisione_economica.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Fai variare il prezzo della granella da 150 a 600 €/t e il costo operativo di VR da 10 a 80 €/ha: dove VR smette di convenire rispetto a FR? Disegna la regione di convenienza.»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Margine di una parcella nuova per FR, VR e ZR" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

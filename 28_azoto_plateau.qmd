@@ -1,0 +1,167 @@
+# Risposta all'azoto e dose economicamente ottimale
+
+**Dati reali:** `agridat::hernandez.nitrogen`, mais in 5 siti del Minnesota nel 2006,
+dosi di azoto da 0 a 269 kg/ha, 4 repliche (Hernandez e Mulla, 2008).
+
+**Idee nuove:** *modello quadratico-plateau con parametri gerarchici tra siti; parametri vincolati in segno con la scala logaritmica; dose economicamente ottimale (EONR) come quantità derivata, per sito e per un sito nuovo.*
+
+$$y = a_s + b_s x + c_s x^2 \ \text{per}\ x < x_{0,s} = -\frac{b_s}{2c_s}, \quad \text{poi plateau}$$
+
+La dose economicamente ottimale è quella in cui la resa marginale eguaglia il rapporto
+tra prezzo dell'azoto e prezzo della granella: $b_s + 2c_s x = r$.
+
+## Dati
+
+```{r}
+library(cmdstanr); library(posterior); library(agridat)
+data(hernandez.nitrogen)
+dat <- hernandez.nitrogen
+with(dat, interaction.plot(nitro, site, yield, ylab = "Resa (Mg/ha)"))
+```
+
+## Rapporto dei prezzi
+
+Esempio: azoto 1,0 €/kg e mais 0,20 €/kg. Ogni kg di azoto deve produrre almeno 5 kg di granella,
+cioè 0,5 Mg per 100 kg di N. Cambia `r` con i prezzi della tua azienda.
+
+```{r}
+prezzo_N <- 1.0; prezzo_mais <- 0.20
+r <- (prezzo_N / prezzo_mais) * 100 / 1000      # Mg di granella per 100 kg di N
+```
+
+## Riferimento frequentista: un sito
+
+```{r}
+s1 <- subset(dat, site == "S1")
+qp <- nls(yield ~ ifelse(nitro < -b / (2 * c), a + b * nitro + c * nitro^2,
+                         a - b^2 / (4 * c)),
+          data = s1, start = list(a = 4, b = 0.06, c = -0.0002))
+coef(qp)
+```
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/28_azoto_plateau.stan"), sep = "\n")
+```
+
+`b = exp(...)` e `c = -exp(...)` garantiscono una curva che sale e poi si piega.
+La dose è in centinaia di kg/ha per tenere i parametri su scale simili.
+
+## Stima
+
+```{r}
+fit <- cmdstan_model("stan/28_azoto_plateau.stan")$sample(
+  data = list(N = nrow(dat), S = nlevels(dat$site), sito = as.integer(dat$site),
+              x = dat$nitro / 100, y = dat$yield, r = r),
+  chains = 4, parallel_chains = 4, seed = 123, refresh = 0, adapt_delta = 0.99)
+fit$diagnostic_summary()
+fit$summary(c("plateau_kg", "EONR_kg", "EONR_nuovo_sito"))
+```
+
+`EONR_nuovo_sito` è la raccomandazione per un'azienda in cui non è stata fatta la prova:
+ha l'intervallo più largo perché include la variabilità tra siti.
+
+## Bayesiano e frequentista a confronto
+
+`nls` adatta il quadratico-plateau a un sito alla volta e restituisce coefficienti con errori
+standard; ha bisogno di buoni valori iniziali. Per la dose ottimale servirebbe un'approssimazione
+(metodo delta) o il bootstrap. Entrambi descrivono la stessa curva: salita quadratica, poi plateau.
+Stan stima i cinque siti insieme, con parametri gerarchici, e i vincoli di segno evitano curve senza
+senso agronomico. `EONR_kg` è una quantità derivata con il suo intervallo. Soprattutto,
+`EONR_nuovo_sito` risponde alla domanda dell'agricoltore che non ha fatto la prova, includendo la
+variabilità tra siti.
+
+## Il grafico
+
+![Quadratica-plateau per sito (hernandez.nitrogen). Ottenuto dai campioni a posteriori sui dati reali.](grafici/cap28.png){width=100%}
+
+## Esercizio
+
+Raddoppia il prezzo dell'azoto: di quanto scende la dose ottimale? E la sua incertezza?
+
+*Che cosa allena.* Il prezzo dell'azoto entra nel modello solo attraverso `r`. Raddoppiarlo mostra
+quanto la raccomandazione dipenda dal mercato e quanto dalla curva di risposta. Guarda di quanto si
+spostano `EONR_kg` nei siti e `EONR_nuovo_sito`, e confronta questo spostamento con l'ampiezza dei
+loro intervalli. Soluzione svolta: [Esercizio 28](esercizi/es28.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 28: "Risposta all'azoto e dose economicamente ottimale".
+Idea del capitolo: modello quadratico-plateau con parametri gerarchici tra siti; parametri vincolati in segno con la scala logaritmica; dose economicamente ottimale (EONR) come quantità derivata, per sito e per un sito nuovo.
+</contesto>
+
+<dati>
+agridat::hernandez.nitrogen, mais in 5 siti del Minnesota nel 2006, dosi da 0 a 269 kg N/ha, 4 repliche (Hernandez e Mulla, 2008).
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/28_azoto_plateau.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Raddoppia il prezzo dell'azoto: di quanto scende la dose ottimale, e come cambia la sua incertezza?»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Quadratica-plateau per sito (hernandez.nitrogen)") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 28 ("Risposta all'azoto e dose economicamente ottimale") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+agridat::hernandez.nitrogen, mais in 5 siti del Minnesota nel 2006, dosi da 0 a 269 kg N/ha, 4 repliche (Hernandez e Mulla, 2008).
+
+## Passi
+1. Scrivi il modello Stan (stan/28_azoto_plateau.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Raddoppia il prezzo dell'azoto: di quanto scende la dose ottimale, e come cambia la sua incertezza?»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Quadratica-plateau per sito (hernandez.nitrogen)" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 28 ("Risposta all'azoto e dose economicamente ottimale") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: modello quadratico-plateau con parametri gerarchici tra siti; parametri vincolati in segno con la scala logaritmica; dose economicamente ottimale (EONR) come quantità derivata, per sito e per un sito nuovo.
+
+Dati: agridat::hernandez.nitrogen, mais in 5 siti del Minnesota nel 2006, dosi da 0 a 269 kg N/ha, 4 repliche (Hernandez e Mulla, 2008).
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/28_azoto_plateau.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Raddoppia il prezzo dell'azoto: di quanto scende la dose ottimale, e come cambia la sua incertezza?»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Quadratica-plateau per sito (hernandez.nitrogen)" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

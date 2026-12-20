@@ -1,0 +1,268 @@
+# Dati mancanti non casuali
+
+**Dati simulati:** `dati/43_dati_mancanti.csv`, generati a partire da dati di campo di M. Napoli (DAGRI, Università di Firenze): realistici, ma non sono dati sperimentali reali.
+Frumento duro, 30 blocchi × 3 trattamenti di concimazione azotata: **FR** dose fissa aziendale
+(riferimento), **VR** dose variabile, **ZR** dose ridotta. Delle 90 parcelle ne sono state raccolte 49.
+
+**Idee nuove:** *MCAR, MAR e MNAR; la resa delle parcelle perse come parametro; un modello di selezione con un parametro che i dati non identificano e che si fissa per scenari; l'analisi di sensibilità come risultato.*
+
+$$y_i \sim N(\mu_{t(i)} + u_{b(i)},\ \sigma), \qquad R_i \sim \text{Bernoulli}\big(\text{logit}^{-1}(\gamma_0 + \gamma_1\,(y_i - 6))\big), \qquad \gamma_1 \text{ fissato}$$
+
+$R_i = 1$ se la parcella è stata raccolta. Il modello dell'esito vale per tutte le 90 parcelle; quello di
+selezione dice quanto la probabilità di raccolta cambia con la resa, in log-odds per 1 t/ha. Il
+codice Stan sotto è esattamente questa formula: nessun'altra covariata entra nella selezione.
+
+## Dati
+
+```{r}
+library(cmdstanr); library(posterior); library(lme4)
+dat <- read.csv("dati/43_dati_mancanti.csv")
+dat$trattamento <- factor(dat$trattamento, levels = c("FR", "VR", "ZR"))
+table(dat$trattamento, raccolta = dat$osservata)
+mean(dat$osservata == 0)                          # quota di parcelle perse
+tapply(dat$resa_t_ha, dat$trattamento, mean, na.rm = TRUE)
+```
+
+Mancano 41 rese su 90: il **46%**. Non sono distribuite in modo uniforme: si sono perse 16 parcelle
+FR, 10 VR e 15 ZR. Sulle sole parcelle raccolte le medie sono 6,40 (FR), 6,53 (VR) e 6,36 t/ha (ZR).
+
+Perché una parcella si perde? Tre casi.[^mcar]
+
+[^mcar]: **MCAR** (*missing completely at random*): la perdita non dipende da niente di rilevante.
+**MAR** (*at random*): dipende solo da ciò che è osservato (trattamento, blocco). **MNAR** (*not at
+random*): dipende anche dalla resa che non vediamo.
+
+- **MCAR.** La mietitrebbia si guasta e salta parcelle a caso. Le parcelle raccolte sono un campione
+  casuale: l'analisi dei soli dati raccolti è corretta, solo meno precisa.
+- **MAR.** Si perdono più parcelle in certi blocchi, per esempio quelli più lontani dal centro
+  aziendale. Il blocco è nel modello, quindi il modello misto sulle sole parcelle raccolte resta
+  corretto.
+- **MNAR.** La perdita dipende dalla resa stessa. Il **ristagno** idrico colpisce le parcelle
+  più povere e le rende non raccoglibili: si perdono le rese basse ($\gamma_1 > 0$).
+  L'**allettamento** colpisce le parcelle più rigogliose e produttive: si perdono le rese alte
+  ($\gamma_1 < 0$). In entrambi i casi le parcelle raccolte non rappresentano il trattamento.
+
+Il punto chiave: **i dati raccolti non distinguono MAR da MNAR.** Per farlo bisognerebbe conoscere
+le rese mancanti. La distribuzione delle rese perse si può solo ipotizzare.
+
+## Riferimento frequentista
+
+```{r}
+racc <- subset(dat, osservata == 1)
+mf <- lmer(resa_t_ha ~ trattamento + (1 | blocco), data = racc)
+summary(mf)$coefficients
+```
+
+È l'analisi standard di un esperimento a blocchi con dati mancanti: corretta sotto MAR, il caso
+del capitolo 9. Sotto MNAR non c'è un equivalente frequentista altrettanto semplice.
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/43_dati_mancanti.stan"), sep = "\n")
+```
+
+Le 41 rese perse sono parametri (`resa_mis`) con la stessa distribuzione delle rese raccolte.
+Entrano anche nel modello di selezione: con $\gamma_1 > 0$, una resa persa bassa rende più
+plausibile la perdita, e il modello sposta le rese imputate verso il basso.
+
+Perché $\gamma_1$ non si stima? Con 49 rese osservate e 41 indicatori di perdita, l'informazione
+su $\gamma_1$ verrebbe solo dalla forma assunta per la distribuzione delle rese (normale) e dalla
+priori. Una posteriori di $\gamma_1$ stretta sarebbe un artefatto delle ipotesi, non un'evidenza.
+Per questo $\gamma_1$ entra nel blocco `data`: è un'ipotesi dichiarata, non un risultato.
+
+Il modello di riferimento MAR (`stan/43_dati_mancanti_mar.stan`) usa le sole parcelle raccolte e
+lo stesso modello dell'esito.
+
+## Stima
+
+```{r}
+fit_mar <- cmdstan_model("stan/43_dati_mancanti_mar.stan")$sample(
+  data = list(N = nrow(racc), B = 30, K = 3, tratt = as.integer(racc$trattamento),
+              blocco = racc$blocco, resa = racc$resa_t_ha),
+  chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+fit_mar$diagnostic_summary()
+fit_mar$summary(c("VR_FR", "ZR_FR", "sigma", "s_blocco"))
+
+mnar <- cmdstan_model("stan/43_dati_mancanti.stan")
+base <- list(N = nrow(dat), B = 30, K = 3, tratt = as.integer(dat$trattamento),
+             blocco = dat$blocco, oss = dat$osservata,
+             resa = ifelse(dat$osservata == 1, dat$resa_t_ha, 0))   # 0 = segnaposto
+scenari <- c(-1.5, -0.75, 0, 0.75, 1.5)
+tab <- NULL
+for (g in scenari) {
+  fit <- mnar$sample(data = c(base, gamma1 = g), chains = 4, parallel_chains = 4,
+                     seed = 123, refresh = 0, adapt_delta = 0.99, iter_sampling = 2000)
+  s <- fit$summary()
+  d <- as.numeric(fit$draws("VR_FR", format = "matrix"))
+  tab <- rbind(tab, data.frame(gamma1 = g, VR_FR = median(d),
+    q2.5 = quantile(d, 0.025), q97.5 = quantile(d, 0.975), P_VR_meglio = mean(d > 0),
+    ZR_FR = mean(fit$draws("ZR_FR")),
+    resa_perse = mean(fit$draws("media_perse")),
+    divergenze = sum(fit$diagnostic_summary()$num_divergent),
+    rhat_max = max(s$rhat, na.rm = TRUE), ess_min = min(s$ess_bulk, na.rm = TRUE)))
+}
+tab
+```
+
+Con 41 rese latenti e solo 1–2 parcelle raccolte per blocco, la geometria è più difficile del
+solito: `adapt_delta = 0.99` e 2000 iterazioni portano a 0 divergenze, R-hat ≤ 1,008 e ESS ≥ 924 in
+tutti gli scenari.
+
+## Cosa dice la sensibilità
+
+| Scenario | Rese perse stimate (t/ha) | VR − FR (t/ha) | Intervallo 95% | P(VR > FR) |
+|---|---|---|---|---|
+| MAR (solo raccolte) | – | 0,14 | −0,29; 0,58 | 0,74 |
+| $\gamma_1 = -1{,}5$ (allettamento) | 7,13 | −0,08 | −0,58; 0,38 | 0,36 |
+| $\gamma_1 = -0{,}75$ | 6,77 | 0,02 | −0,46; 0,47 | 0,53 |
+| $\gamma_1 = 0$ | 6,40 | 0,14 | −0,30; 0,58 | 0,74 |
+| $\gamma_1 = 0{,}75$ | 6,04 | 0,25 | −0,19; 0,71 | 0,86 |
+| $\gamma_1 = 1{,}5$ (ristagno) | 5,70 | 0,32 | −0,13; 0,80 | 0,92 |
+
+Tre cose da leggere.
+
+1. **Lo scenario $\gamma_1 = 0$ coincide con l'analisi MAR** (0,14 in entrambi i casi): se la
+   perdita non dipende dalla resa, il modello di selezione non aggiunge nulla.
+2. **La mediana di VR − FR va da −0,08 a 0,32 t/ha** e cambia segno tra $\gamma_1 = -1{,}5$ e
+   $-0{,}75$. Il motivo è aritmetico: FR ha perso 16 parcelle, VR 10. Qualunque ipotesi sposti
+   le rese perse sposta di più la media di FR.
+3. **La probabilità che VR superi FR va da 0,36 a 0,92.** Nessuno scenario, nemmeno il più
+   favorevole, dà un intervallo che esclude lo zero.
+
+La prova del punto 2 sta nell'altro contrasto. ZR e FR hanno perso quasi lo stesso numero di
+parcelle (15 e 16), e ZR − FR resta tra −0,08 e 0,00 t/ha (media a posteriori) in tutti gli
+scenari. Uno stesso spostamento delle rese perse cambia le due medie quasi della stessa quantità.
+
+Che cosa vuol dire, in campo, $\gamma_1 = 1{,}5$? Una parcella che rende 1 t/ha in meno ha odds di
+essere raccolta moltiplicati per $e^{-1{,}5} \approx 0{,}22$: odds quasi cinque volte più bassi.
+È un ristagno severo, concentrato sulle parcelle peggiori. $\gamma_1 = 0{,}75$ (odds × 0,47) è un
+effetto moderato. La colonna delle rese perse stimate mostra la conseguenza: da 7,13 t/ha
+(si sono perse le parcelle migliori) a 5,70 t/ha (si sono perse le peggiori), contro 6,44 t/ha
+delle parcelle raccolte. Le 49 rese osservate non dicono quale ipotesi sia giusta:
+la griglia va motivata con ciò che si sa del campo, non con i dati.
+
+I dati sono simulati, quindi conosciamo la verità: nella generazione la perdita seguiva
+$\gamma_1 = 1{,}25$ (ristagno), e la differenza VR − FR sulle 90 parcelle complete era **0,335
+t/ha**.[^verifica] La resa media vera delle 41 parcelle perse era 5,51
+t/ha, vicina allo scenario più estremo, che recupera anche la differenza (0,32); l'analisi MAR la sottostima
+di più della metà. Nella pratica la verità non c'è: va scelta la griglia di scenari sulla base di
+ciò che si sa del campo (c'erano zone di ristagno? la coltura era allettata?) e riportati tutti.
+
+[^verifica]: La colonna `verifica_resa_t_ha` contiene le rese generate anche per le parcelle perse.
+Serve solo a questo controllo e non entra mai nei modelli.
+
+Come riportarlo in una relazione: «Il 46% delle parcelle non è stato raccolto, più in FR (16 su 30)
+che in VR (10 su 30). Sotto MAR VR − FR = 0,14 t/ha [−0,29; 0,58]. Se le parcelle perse erano
+quelle a resa bassa il vantaggio di VR cresce fino a 0,32 t/ha; se erano quelle a resa alta
+scompare.» La conclusione onesta è che **la prova non stabilisce il segno del contrasto**: dipende
+da un'ipotesi sui dati mancanti.
+
+Per gli altri difetti tipici dei dati di campo (valori anomali, parcelle suddivise, misure
+ripetute nel tempo) vedi i capitoli 3, 10, 15 e 17.
+
+## Bayesiano e frequentista a confronto
+
+Il confronto è già in "Riferimento frequentista" e nella tabella della sensibilità. Sotto MAR il
+`lmer` sulle parcelle raccolte e il modello Stan MAR rispondono alla stessa domanda, e lo
+scenario $\gamma_1 = 0$ riproduce l'analisi MAR. Sotto MNAR Stan tratta le rese perse come
+parametri e permette di ripetere la stima per ogni ipotesi sulla perdita, con l'intervallo di
+VR − FR e la probabilità che VR superi FR in ciascuno scenario. Sui dati simulati si conosce la
+verità; nella pratica la griglia di scenari resta un'ipotesi da dichiarare.
+
+## Il grafico
+
+![VR − FR nei cinque scenari di perdita delle parcelle; la banda grigia è l'intervallo al 50% dell'analisi MAR, la linea tratteggiata il valore di generazione. Ottenuto dai campioni a posteriori sui dati simulati.](grafici/cap43.png){width=100%}
+
+## Esercizio
+
+Analisi delta (*pattern-mixture*): imputa le parcelle perse dal modello MAR, spostale di $\delta$
+t/ha (da −1,5 a 1,5) e trova il $\delta$ che annulla VR − FR. Perché il risultato dipende dal diverso
+numero di parcelle perse in FR e VR?
+
+*Che cosa allena.* L'esercizio propone un secondo modo di fare l'analisi di sensibilità: invece
+di un parametro in log-odds si sposta di una quantità in t/ha la resa delle parcelle perse, più
+facile da discutere in campo. Guarda come cambiano la mediana di VR − FR e P(VR > FR) lungo la
+griglia, trova lo spostamento che annulla il contrasto e confrontalo con `sigma`. Chiediti poi
+perché ZR − FR si muoverebbe poco. Soluzione svolta: [Esercizio 43](esercizi/es43.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 43: "Dati mancanti non casuali".
+Idea del capitolo: MCAR, MAR e MNAR; la resa delle parcelle perse come parametro; un modello di selezione con un parametro (gamma1) che i dati non identificano e che si fissa per scenari; l'analisi di sensibilità come risultato.
+</contesto>
+
+<dati>
+dati/43_dati_mancanti.csv: frumento duro, 30 blocchi x 3 trattamenti (FR dose fissa, VR dose variabile, ZR dose ridotta); colonne blocco, trattamento, resa_t_ha (vuota se la parcella è persa), osservata (1/0), verifica_resa_t_ha (solo per il controllo, mai nel modello). Il 46% delle parcelle è perso. Dati simulati a partire da dati di campo.
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello di selezione Stan (stan/43_dati_mancanti.stan, gamma1 passato come dato) e il modello MAR sulle sole parcelle raccolte, e lo script R che li stima per gamma1 = -1,5; -0,75; 0; 0,75; 1,5.
+2. Risolvi l'esercizio: «Analisi delta (pattern-mixture): imputa le parcelle perse dal modello MAR, spostale di delta t/ha (da -1,5 a 1,5) e trova il delta che annulla VR - FR. Perché il risultato dipende dal diverso numero di parcelle perse in FR e VR?»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R (lme4 sulle parcelle raccolte).
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("VR - FR nei cinque scenari di perdita delle parcelle") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, riferimento MAR e valore di generazione, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 43 ("Dati mancanti non casuali") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+dati/43_dati_mancanti.csv: frumento duro, 30 blocchi x 3 trattamenti (FR dose fissa, VR dose variabile, ZR dose ridotta); colonne blocco, trattamento, resa_t_ha (vuota se la parcella è persa), osservata (1/0), verifica_resa_t_ha (solo per il controllo, mai nel modello). Il 46% delle parcelle è perso. Dati simulati a partire da dati di campo.
+
+## Passi
+1. Scrivi il modello di selezione Stan (stan/43_dati_mancanti.stan) con gamma1 fissato come dato e priors debolmente informative sulla scala agronomica del problema; scrivi anche il modello MAR sulle sole parcelle raccolte.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123, gamma1 = -1,5; -0,75; 0; 0,75; 1,5.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Analisi delta (pattern-mixture): imputa le parcelle perse dal modello MAR, spostale di delta t/ha (da -1,5 a 1,5) e trova il delta che annulla VR - FR. Perché il risultato dipende dal diverso numero di parcelle perse in FR e VR?»
+5. Confronta con l'analisi frequentista equivalente (lme4 sulle parcelle raccolte).
+6. Grafico: rifai "VR - FR nei cinque scenari di perdita delle parcelle" con ggplot2 + ggdist (intervalli al 50% e 95%, riferimento MAR, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 43 ("Dati mancanti non casuali") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: MCAR, MAR e MNAR; la resa delle parcelle perse come parametro; un modello di selezione con un parametro (gamma1) che i dati non identificano e che si fissa per scenari; l'analisi di sensibilità come risultato.
+
+Dati: dati/43_dati_mancanti.csv: frumento duro, 30 blocchi x 3 trattamenti (FR dose fissa, VR dose variabile, ZR dose ridotta); colonne blocco, trattamento, resa_t_ha (vuota se la parcella è persa), osservata (1/0), verifica_resa_t_ha (solo per il controllo, mai nel modello). Il 46% delle parcelle è perso. Dati simulati a partire da dati di campo.
+
+Cosa devi fare:
+1. Scrivi il modello di selezione Stan (stan/43_dati_mancanti.stan, gamma1 passato come dato) e il modello MAR sulle sole parcelle raccolte, con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima i modelli con cmdstanr (4 catene, seed = 123) per gamma1 = -1,5; -0,75; 0; 0,75; 1,5 e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Analisi delta (pattern-mixture): imputa le parcelle perse dal modello MAR, spostale di delta t/ha (da -1,5 a 1,5) e trova il delta che annulla VR - FR. Perché il risultato dipende dal diverso numero di parcelle perse in FR e VR?»
+4. Confronta il risultato con l'analisi frequentista equivalente (lme4 sulle parcelle raccolte).
+5. Crea un grafico migliore di "VR - FR nei cinque scenari di perdita delle parcelle" con ggplot2 e ggdist: intervalli al 50% e al 95%, riferimento MAR, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

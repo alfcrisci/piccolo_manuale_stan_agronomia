@@ -1,0 +1,174 @@
+# Stabilità genotipo × ambiente: Finlay-Wilkinson e varianza di stabilità
+
+**Dati reali:** `agricolae::plrv`, 28 cloni di patata in 6 ambienti del Perù, 3 repliche
+(International Potato Center).
+
+**Idee nuove:** *l'indice ambientale stimato insieme alle pendenze (non calcolato prima dalle medie); una deviazione standard di stabilità per ogni genotipo; `sum_to_zero_vector` per l'identificabilità.*
+
+Nella regressione di Finlay-Wilkinson ogni genotipo risponde in modo diverso alla "bontà"
+dell'ambiente. Pendenza > 1: il genotipo sfrutta meglio gli ambienti buoni; pendenza < 1:
+più stabile. Lo scarto attorno alla retta misura la stabilità alla Shukla.
+
+$$y_{ge} = a_g + (1 + b_g)\,h_e + d_{ge}, \qquad d_{ge} \sim N(0, s_g), \qquad \log s_g \sim N(\mu_s, \tau_s)$$
+
+## Dati
+
+```{r}
+library(cmdstanr); library(posterior); library(agricolae); library(dplyr)
+data(plrv)
+medie <- plrv |> group_by(Genotype, Locality) |> summarise(y = mean(Yield), .groups = "drop")
+with(medie, tapply(y, Locality, mean))       # ambienti molto diversi
+```
+
+## Riferimento classico
+
+```{r}
+medie <- medie |> group_by(Locality) |> mutate(h = mean(y) - mean(medie$y)) |> ungroup()
+fw <- lm(y ~ 0 + Genotype + Genotype:h, data = medie)     # una retta per genotipo
+pend_classiche <- coef(fw)[grep(":h", names(coef(fw)))]
+```
+
+In `agricolae` ci sono anche `stability.par()` (parametri di Shukla) e `AMMI()`.
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/26_stabilita.stan"), sep = "\n")
+```
+
+Due vincoli rendono il modello identificabile: gli indici ambientali `h` sommano a zero
+e gli scarti di pendenza `b` sommano a zero (la pendenza media è 1).
+
+## Stima
+
+```{r}
+fit <- cmdstan_model("stan/26_stabilita.stan")$sample(
+  data = list(N = nrow(medie), G = nlevels(medie$Genotype), E = nlevels(medie$Locality),
+              gen = as.integer(medie$Genotype), amb = as.integer(medie$Locality), y = medie$y),
+  chains = 4, parallel_chains = 4, seed = 123, refresh = 0, adapt_delta = 0.95)
+fit$diagnostic_summary()
+
+ris <- data.frame(clone = levels(medie$Genotype),
+                  media = fit$summary("a")$mean,
+                  pendenza = fit$summary("pendenza")$mean,
+                  P_pend_sopra_1 = fit$summary("piu_reattivo")$mean,
+                  s_stabilita = fit$summary("s")$mean,
+                  pend_classica = pend_classiche)
+ris |> arrange(desc(media))
+```
+
+## Il grafico della stabilità
+
+```{r}
+plot(ris$pendenza, ris$media, xlab = "Pendenza (reattività)", ylab = "Resa media",
+     cex = ris$s_stabilita / mean(ris$s_stabilita), pch = 16, col = "grey40")
+text(ris$pendenza, ris$media, ris$clone, pos = 3, cex = 0.6)
+abline(v = 1, lty = 2)
+```
+
+In alto a sinistra stanno i cloni produttivi e stabili; i punti grandi hanno una forte
+interazione residua non spiegata dalla retta.
+
+## Bayesiano e frequentista a confronto
+
+L'analisi classica stima con `lm` una retta per clone, separata dalle altre, su un indice ambientale
+calcolato prima dalle medie e poi trattato come noto; `stability.par()` aggiunge i parametri di
+Shukla. L'idea di fondo è la stessa del modello Stan: resa del clone contro bontà dell'ambiente.
+Stan stima l'indice `h` insieme alle pendenze, quindi la sua incertezza entra nei risultati. Le
+pendenze sono legate da `tau_b` e vengono attirate verso 1 quando i dati di un clone sono pochi o
+rumorosi. Ogni clone ha poi la sua deviazione di stabilità `s` con intervallo e la probabilità
+diretta di essere più reattivo della media.
+
+## Il grafico
+
+![Resa media e reattività agli ambienti dei 28 cloni. Ottenuto dai campioni a posteriori sui dati reali.](grafici/cap26.png){width=100%}
+
+## Esercizio
+
+Le pendenze bayesiane sono più vicine a 1 di quelle classiche: perché? (Suggerimento: `tau_b`.)
+
+*Che cosa allena.* L'esercizio chiede di spiegare perché le pendenze bayesiane stanno più vicine a 1
+di quelle di `lm`. La soluzione toglie metà degli ambienti a un clone e rifà la stima: così
+l'effetto della gerarchia si vede bene. Guarda come si spostano la pendenza e l'ampiezza del suo
+intervallo, e collega tutto a `tau_b`. Soluzione svolta: [Esercizio 26](esercizi/es26.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 26: "Stabilità genotipo × ambiente: Finlay-Wilkinson e varianza di stabilità".
+Idea del capitolo: l'indice ambientale stimato insieme alle pendenze (non calcolato prima dalle medie); una deviazione standard di stabilità per ogni genotipo; sum_to_zero_vector per l'identificabilità.
+</contesto>
+
+<dati>
+agricolae::plrv, 28 cloni di patata in 6 ambienti del Perù, 3 repliche (International Potato Center).
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/26_stabilita.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Aggiungi un clone con dati solo in 3 ambienti: come cambia l'intervallo della sua pendenza?»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Resa media e reattività agli ambienti dei 28 cloni") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 26 ("Stabilità genotipo × ambiente: Finlay-Wilkinson e varianza di stabilità") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+agricolae::plrv, 28 cloni di patata in 6 ambienti del Perù, 3 repliche (International Potato Center).
+
+## Passi
+1. Scrivi il modello Stan (stan/26_stabilita.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Aggiungi un clone con dati solo in 3 ambienti: come cambia l'intervallo della sua pendenza?»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Resa media e reattività agli ambienti dei 28 cloni" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 26 ("Stabilità genotipo × ambiente: Finlay-Wilkinson e varianza di stabilità") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: l'indice ambientale stimato insieme alle pendenze (non calcolato prima dalle medie); una deviazione standard di stabilità per ogni genotipo; sum_to_zero_vector per l'identificabilità.
+
+Dati: agricolae::plrv, 28 cloni di patata in 6 ambienti del Perù, 3 repliche (International Potato Center).
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/26_stabilita.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Aggiungi un clone con dati solo in 3 ambienti: come cambia l'intervallo della sua pendenza?»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Resa media e reattività agli ambienti dei 28 cloni" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

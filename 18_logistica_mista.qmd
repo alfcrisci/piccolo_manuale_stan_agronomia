@@ -1,0 +1,151 @@
+# Regressione logistica mista
+
+**Dati reali:** `agridat::crowder.seeds`, come nel capitolo 12: 2 genotipi di Orobanche × 2 estratti,
+21 capsule. Le capsule variano più di quanto preveda la binomiale: è l'esempio classico di
+sovradispersione (Crowder, 1978).
+
+**Idee nuove:** *effetto casuale sulla scala logit; differenza tra probabilità della capsula "tipica" e probabilità media della popolazione; Monte Carlo dentro `generated quantities`.*
+
+$$y_i \sim \text{Binomiale}\big(n_i, \text{logit}^{-1}(\alpha_{k[i]} + u_i)\big), \qquad u_i \sim \text{Normale}(0, \sigma_u)$$
+
+## Dati
+
+```{r}
+library(cmdstanr); library(posterior); library(lme4); library(agridat)
+data(crowder.seeds)
+dat <- crowder.seeds
+dat$trt <- interaction(dat$gen, dat$extract)      # 4 combinazioni
+```
+
+## Riferimento frequentista
+
+```{r}
+mf <- glmer(cbind(germ, n - germ) ~ 0 + trt + (1 | plate), family = binomial, data = dat)
+fixef(mf); VarCorr(mf)
+```
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/18_logistica_mista.stan"), sep = "\n")
+```
+
+## Stima
+
+```{r}
+fit <- cmdstan_model("stan/18_logistica_mista.stan")$sample(
+  data = list(N = nrow(dat), K = 4, trt = as.integer(dat$trt), n = dat$n, y = dat$germ),
+  chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+fit$summary(c("alpha", "sigma_u", "p_tipica", "p_media"))
+levels(dat$trt)
+```
+
+**Tipica o media?** Su scala logit l'effetto casuale non si "cancella" passando alle probabilità:
+`p_tipica` è la germinazione di una capsula con effetto zero, `p_media` la media su tutte le
+capsule possibili, più vicina al 50%.
+
+## Bayesiano e frequentista a confronto
+
+`glmer` stima lo stesso modello con l'approssimazione di Laplace. Sulle medie le due analisi
+concordano: le probabilità della capsula tipica sono quasi uguali (per esempio 0,69 per O75 con
+estratto di cetriolo in entrambe). Cambia la variabilità tra capsule: `glmer` dà per `sigma_u` un
+solo valore, circa 0,23; Stan una distribuzione con mediana 0,33 e intervallo al 90% da 0,11 a 0,60,
+che mostra quanto poco 21 capsule dicano su questa varianza. Stan calcola anche `p_media`, la media
+sulla popolazione di capsule, con il suo intervallo; con `glmer` va ricavata a parte, per esempio
+con una simulazione.
+
+## Il grafico
+
+![Con l'effetto della capsula gli intervalli coprono la variabilità. Ottenuto dai campioni a posteriori sui dati reali.](grafici/cap18.png){width=100%}
+
+## Esercizio
+
+Confronta gli intervalli delle probabilità con quelli del capitolo 12 (senza effetto casuale):
+quanto erano troppo stretti?
+
+*Che cosa allena.* Vedere in numeri il costo di ignorare la sovradispersione. Per le quattro
+combinazioni di genotipo ed estratto si confrontano le ampiezze degli intervalli al 95% delle
+probabilità di germinazione nel modello del capitolo 12 e in quello con l'effetto della capsula.
+Guarda il rapporto tra le ampiezze: dice di quanto il modello senza effetto casuale dichiarava una
+precisione maggiore. Soluzione svolta: [Esercizio 18](esercizi/es18.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 18: "Regressione logistica mista".
+Idea del capitolo: effetto casuale sulla scala logit; differenza tra probabilità della capsula "tipica" e probabilità media della popolazione; Monte Carlo dentro generated quantities.
+</contesto>
+
+<dati>
+agridat::crowder.seeds, gli stessi del capitolo 12 (2 genotipi di Orobanche × 2 estratti, 21 capsule): è l'esempio classico di sovradispersione nei dati di germinazione (Crowder, 1978).
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/18_logistica_mista.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Confronta gli intervalli delle probabilità con quelli del capitolo 12: di quanto erano troppo stretti per ogni combinazione?»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Con l'effetto della capsula gli intervalli coprono la variabilità") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 18 ("Regressione logistica mista") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+agridat::crowder.seeds, gli stessi del capitolo 12 (2 genotipi di Orobanche × 2 estratti, 21 capsule): è l'esempio classico di sovradispersione nei dati di germinazione (Crowder, 1978).
+
+## Passi
+1. Scrivi il modello Stan (stan/18_logistica_mista.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Confronta gli intervalli delle probabilità con quelli del capitolo 12: di quanto erano troppo stretti per ogni combinazione?»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Con l'effetto della capsula gli intervalli coprono la variabilità" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 18 ("Regressione logistica mista") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: effetto casuale sulla scala logit; differenza tra probabilità della capsula "tipica" e probabilità media della popolazione; Monte Carlo dentro generated quantities.
+
+Dati: agridat::crowder.seeds, gli stessi del capitolo 12 (2 genotipi di Orobanche × 2 estratti, 21 capsule): è l'esempio classico di sovradispersione nei dati di germinazione (Crowder, 1978).
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/18_logistica_mista.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Confronta gli intervalli delle probabilità con quelli del capitolo 12: di quanto erano troppo stretti per ogni combinazione?»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Con l'effetto della capsula gli intervalli coprono la variabilità" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

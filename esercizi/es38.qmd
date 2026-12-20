@@ -1,0 +1,32 @@
+---
+title: "Esercizio 38 — Meta-analisi"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [38](../38_meta_analisi.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
+verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni).
+:::
+
+**Testo.** Analisi di sensibilità: togli l'ambiente E6 e guarda quanto cambia `mu`.
+
+**Soluzione.**
+
+```{r}
+s5 <- subset(stime, env != "E6")
+f5 <- m37$sample(data = list(K = nrow(s5), stima = s5$stima, se = s5$se),
+                 seed = 123, adapt_delta = 0.99)
+```
+
+**Risultato sui dati reali** (vantaggio di G13 su G01, t/ha)
+
+| Prove | mu | tau | P(mu > 0) |
+| --- | --- | --- | --- |
+| Tutte e 6 | 0,21 (0,00 … 0,44) | 0,22 | 0,97 |
+| Senza E6 | 0,19 (−0,03 … 0,45) | 0,22 | 0,96 |
+
+![Grafico dell'esercizio 38](grafici/es38.png){width=100%}
+
+**Commento.** Togliere E6 (una delle prove con il vantaggio più alto) cambia poco: il risultato non dipende da una sola prova. Con poche prove conviene ripetere l'analisi togliendone una alla volta e riportare l'intervallo dei risultati.

@@ -1,0 +1,39 @@
+---
+title: "Esercizio 39 — Priors informative"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [39](../39_priori_informative.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
+verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni).
+:::
+
+**Testo.** Ripeti con la deviazione standard della prior moltiplicata per 1, 4 e 10: quale scelta si avvicina di più al risultato con tutti i dati del 2001?
+
+**Soluzione.**
+
+```{r}
+for (k in c(1, 2, 4, 10)) {
+  info <- list(a_media = mean(dr99$a_c), a_sd = k * sd(dr99$a_c),
+               b_media = mean(dr99$b),   b_sd = k * sd(dr99$b))
+  f <- m38$sample(data = c(dati01, info), seed = 123, refresh = 0)
+  print(f$summary(c("b", "p_conviene")))
+}
+```
+
+**Risultato sui dati reali** (pendenza nel 2001, q/ha per kg N)
+
+| Prior | Pendenza | P(guadagno > 5 q/ha) |
+| --- | --- | --- |
+| sd × 1 | 0,070 (0,061 … 0,079) | 1,00 |
+| sd × 2 | 0,069 (0,051 … 0,087) | 0,98 |
+| sd × 4 | 0,068 (0,034 … 0,102) | 0,85 |
+| sd × 10 | 0,057 (−0,015 … 0,133) | 0,57 |
+| vaga | 0,021 (−0,13 … 0,17) | 0,35 |
+| **tutti i dati 2001** | **0,049 (0,019 … 0,079)** | **0,49** |
+
+![Grafico dell'esercizio 39](grafici/es39.png){width=100%}
+
+**Commento.** Con sd × 1, 2 e 4 il piccolo campione del 2001 non riesce a spostare la stima dal 1999. Con sd × 10 la stima scende verso il valore vero del 2001 e la probabilità di convenienza (0,57) è vicina a quella con tutti i dati. La prior vaga, invece, lascia troppo spazio al rumore dei 68 punti. La lezione: la prior informativa va allargata in proporzione a quanto gli anni possono differire, e il modo più solido per stimarlo è un modello gerarchico su più anni.

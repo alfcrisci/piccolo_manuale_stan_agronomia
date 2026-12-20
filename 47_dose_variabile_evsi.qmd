@@ -1,0 +1,300 @@
+# Dose variabile e valore dell'informazione
+
+**Dati simulati:** `dati/47_prove_dose.csv` (con `dati/45_suolo_campioni.csv` e `dati/45_griglia.csv` per l'ultima parte), generati a partire da dati di campo di M. Napoli (DAGRI, Università di Firenze): realistici, ma non sono dati sperimentali reali.
+
+**Idee nuove:** *curve di risposta quadratiche gerarchiche per zona; dalla posteriori alla dose che massimizza il margine atteso; confronto con la migliore dose uniforme draw per draw; valore atteso dell'informazione campionaria (EVSI): conviene prelevare un altro campione?*
+
+$$y_{i} = a_{z} + b_{z}\,n_i - g_{z}\,n_i^2 + u_{z,k} + \varepsilon_i, \qquad n = N/100, \qquad (a_z, b_z, \log g_z) \text{ gerarchici}$$
+
+$$M_z(N) = P \cdot E[y_z(N) \mid \text{dati}] - C_N \cdot N$$
+
+## Dati
+
+Quattro zone di gestione dello stesso campo di frumento duro. In ogni zona sei dosi di azoto
+(0–200 kg/ha, passo 40) in quattro blocchi: 96 parcelle con dosi randomizzate.
+Le sigle dei trattamenti sono quelle dei capitoli 41–44: **FR** è la dose fissa uniforme aziendale
+(180 kg/ha, riferimento), **VR** la dose variabile (qui: una dose per zona), **ZR** la dose ridotta
+(70 kg/ha). Costi operativi: FR 12 €/ha, VR 35 €/ha.
+
+```{r}
+library(cmdstanr); library(posterior)
+prove <- read.csv("dati/47_prove_dose.csv")
+round(tapply(prove$resa_t_ha, list(zona = prove$zona, N = prove$n_kg_ha), mean), 2)
+```
+
+Le zone differiscono soprattutto nel livello: a dose zero la zona 4 produce circa mezza tonnellata
+più della zona 1. Le curve però hanno forma simile, con il massimo osservato tra 120 e 200 kg/ha.
+La domanda è se queste differenze giustifichino una dose diversa per zona, e quanto valga farlo.
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/47_dose_variabile.stan"), sep = "\n")
+```
+
+## Stima
+
+```{r}
+fit <- cmdstan_model("stan/47_dose_variabile.stan")$sample(
+  data = list(N = nrow(prove), Z = 4, B = 4, zona = prove$zona, blocco = prove$blocco,
+              n100 = prove$n_kg_ha / 100, y = prove$resa_t_ha),
+  chains = 4, parallel_chains = 4, seed = 123, refresh = 0, adapt_delta = 0.99)
+fit$diagnostic_summary()
+fit$summary(c("a", "b", "g", "tau_a", "tau_b", "tau_g", "sigma", "n_max_resa"))
+```
+
+Nessuna transizione divergente (con `adapt_delta = 0.99`); E-BFMI tra 0,68 e 0,79; R-hat massimo
+1,003; ESS minimo 1.028 (bulk) e 1.150 (coda).
+
+| Zona | $a_z$ (t/ha) | $b_z$ | $g_z$ | Dose di massima resa (kg/ha), 90% |
+| --- | --- | --- | --- | --- |
+| 1 | 4,44 | 2,03 | 0,67 | 151 (142 … 162) |
+| 2 | 4,62 | 2,07 | 0,68 | 152 (143 … 162) |
+| 3 | 4,77 | 2,20 | 0,67 | 164 (153 … 175) |
+| 4 | 5,08 | 2,18 | 0,66 | 165 (154 … 178) |
+
+Le zone si separano nell'intercetta ($\tau_a$ = 0,42), molto meno nella pendenza ($\tau_b$ = 0,16, con
+intervallo al 90% da 0,02 a 0,42) e quasi per nulla nella curvatura ($\tau_g$ = 0,08). È la prima
+lezione: **una zona più produttiva non è una zona che risponde diversamente all'azoto.** Le mappe di
+suolo e di resa (capitolo 45 e i suoi esercizi) indicano dove il campo produce di più, non dove serve
+più azoto. Per saperlo servono dosi randomizzate in ogni zona, come qui.
+
+I blocchi sono annidati nelle zone: il blocco 1 della zona 1 non è il blocco 1 della zona 2. Il
+modello ha quindi 16 effetti di blocco, a somma zero entro ciascuna zona, così che non si confondano
+con l'intercetta $a_z$.
+
+## Dalla posteriori alla dose
+
+Prezzo della granella P = 260 €/t, costo dell'azoto C~N~ = 1,20 €/kg, dosi candidate da 0 a 200 kg/ha
+con passo 10. Per ogni draw, zona e dose calcoliamo il margine; poi scegliamo la dose che massimizza
+il margine **atteso**.
+
+```{r}
+P <- 260; CN <- 1.20; dosi <- seq(0, 200, by = 10)
+a <- fit$draws("a", format = "matrix"); b <- fit$draws("b", format = "matrix")
+g <- fit$draws("g", format = "matrix")
+margine <- array(NA, c(nrow(a), 4, length(dosi)))           # draw x zona x dose, €/ha
+for (z in 1:4) for (j in seq_along(dosi)) {
+  n <- dosi[j] / 100
+  margine[, z, j] <- P * (a[, z] + b[, z] * n - g[, z] * n^2) - CN * dosi[j]
+}
+atteso <- apply(margine, c(2, 3), mean)                      # zona x dose
+dose_vr <- dosi[apply(atteso, 1, which.max)]                 # dose VR per zona
+dose_unif <- dosi[which.max(colMeans(atteso))]               # migliore dose uniforme (zone di pari area)
+dose_vr; dose_unif
+```
+
+## Il guadagno della dose variabile, draw per draw
+
+```{r}
+guadagno <- rowMeans(sapply(1:4, function(z)
+  margine[, z, dosi == dose_vr[z]] - margine[, z, dosi == dose_unif]))   # €/ha, per draw
+c(media = mean(guadagno), quantile(guadagno, c(0.05, 0.5, 0.95)),
+  P_positivo = mean(guadagno > 0), P_oltre_23 = mean(guadagno > 23))
+fr <- rowMeans(sapply(1:4, function(z) margine[, z, dosi == 180] - margine[, z, dosi == dose_unif]))
+c(FR_meno_uniforme = mean(fr), P_FR_peggio = mean(fr < 0))
+```
+
+La dose VR è 120 kg/ha nelle zone 1 e 2 e 130 nelle zone 3 e 4; la migliore dose uniforme è
+120 kg/ha. Le dosi economiche stanno 30–35 kg/ha sotto quelle di massima resa: l'ultimo chilo di azoto
+costa più della granella che produce.
+
+| | Media | Intervallo al 90% | P(> 0) | P(> 23 €/ha) |
+| --- | --- | --- | --- | --- |
+| Guadagno VR − migliore uniforme (€/ha) | 0,73 | −0,29 … 1,72 | 0,89 | 0,00 |
+| FR (180 kg/ha) − migliore uniforme (€/ha) | −56,4 | | 0,00 | |
+
+**Il guadagno atteso non è la prova.** La dose VR massimizza il margine atteso zona per zona; la dose
+uniforme è un caso particolare di VR (la stessa dose ovunque). Quindi il guadagno atteso della VR è
+maggiore o uguale a zero *per costruzione*, qualunque siano i dati. La quantità informativa è un'altra:
+per ogni draw confrontiamo il margine delle due scelte fissate e contiamo quante volte la VR vince.
+Succede nell'89% dei draw: nell'11% la prescrizione variabile, fatta con questi dati, perde.
+
+**Il guadagno è minuscolo.** In media la VR guadagna 0,73 €/ha, perché le
+risposte delle zone sono quasi uguali. Il costo operativo in più della VR (35 contro 12 €/ha, cioè 23
+€/ha) non viene mai coperto: in nessun draw il guadagno supera 23 €/ha. Con questi dati la VR non
+conviene. È un risultato, non un fallimento: l'eterogeneità di risposta va misurata prima di comprare
+la tecnologia per sfruttarla.
+
+**Il denaro sta nel livello della dose.** La dose fissa aziendale di 180 kg/ha perde 56 €/ha rispetto
+alla migliore dose uniforme, in tutti i draw. Correggere la dose media vale quasi ottanta volte più
+che differenziarla.
+
+## Il valore dell'informazione campionaria
+
+Torniamo alla mappa del SOC del capitolo 45 e facciamo una domanda diversa: **conviene prelevare un
+altro campione di suolo, e dove?** Una mappa più precisa vale qualcosa solo se può cambiare una
+decisione. Il valore atteso dell'informazione campionaria (EVSI) lo misura in euro.
+
+La decisione, per ogni cella da 0,2 ha, è correggere il suolo (48 €/ha) oppure no; se non si corregge
+e il SOC vero è sotto 15 g/kg si perdono 175 €/ha. Un nuovo campione costa 4,50 €. Sono parametri di
+esempio, dichiarati, diversi da quelli dell'azoto: servono a mostrare il metodo. In ogni cella si
+sceglie l'azione con la perdita attesa minore: $\min(48 \cdot 0{,}2;\ 175 \cdot 0{,}2 \cdot P(\text{SOC} < 15))$.
+
+Il calcolo è una *analisi preposteriore*, per un singolo nuovo punto. Per ogni cella candidata:
+(1) la misura che otterremmo è ancora incerta, ma sappiamo come è distribuita: normale, con la media e la
+varianza predittive del processo gaussiano; (2) per ciascuno dei 399 valori possibili (i quantili di
+quella normale) aggiorniamo la mappa intera con le formule del kriging e ricalcoliamo la perdita
+minima; (3) la media di queste perdite, tolta dalla perdita di oggi, è l'EVSI lordo. Togliendo il costo
+del campione si ottiene l'EVSI netto.
+
+Un'approssimazione va dichiarata: i parametri del processo gaussiano sono fissati alla loro media a
+posteriori (*plug-in*), invece di integrare la loro incertezza come nel capitolo 45. E si valuta un
+solo campione alla volta, non un piano di più campioni.
+
+```{r}
+campioni <- read.csv("dati/45_suolo_campioni.csv"); griglia <- read.csv("dati/45_griglia.csv")
+fit_gp <- cmdstan_model("stan/45_kriging_suolo.stan")$sample(
+  data = list(N = nrow(campioni), coord = as.matrix(campioni[, c("x_m", "y_m")]),
+              y = campioni$soc_g_kg),
+  chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+th <- colMeans(fit_gp$draws(c("mu", "eta", "rho", "sigma"), format = "matrix"))  # plug-in
+xo <- as.matrix(campioni[, c("x_m", "y_m")]); xg <- as.matrix(griglia[, c("x_m", "y_m")])
+distanze <- function(A, B) sqrt(outer(A[, 1], B[, 1], "-")^2 + outer(A[, 2], B[, 2], "-")^2)
+cov_exp <- function(D) th["eta"]^2 * exp(-D / th["rho"])
+K_oo <- cov_exp(distanze(xo, xo)) + diag(th["sigma"]^2, nrow(xo))
+K_go <- cov_exp(distanze(xg, xo))
+m0 <- drop(th["mu"] + K_go %*% solve(K_oo, campioni$soc_g_kg - th["mu"]))   # media a priori del campione
+C0 <- cov_exp(distanze(xg, xg)) - K_go %*% solve(K_oo, t(K_go))            # covarianza del SOC latente
+
+# decisione per cella (0,2 ha): correggere (48 €/ha) o non correggere (175 €/ha di perdita se SOC < 15)
+area <- 0.2; costo_corr <- 48; perdita <- 175; costo_campione <- 4.5
+perdita_attesa <- function(m, s) sum(pmin(costo_corr * area, perdita * area * pnorm((15 - m) / s)))
+base <- perdita_attesa(m0, sqrt(diag(C0)))                  # € sul campo, decidendo oggi
+nodi <- qnorm((1:399 - 0.5) / 399)                          # possibili esiti del nuovo campione
+evsi <- function(j) {
+  v_y <- C0[j, j] + th["sigma"]^2                           # varianza predittiva della nuova misura
+  s_dopo <- sqrt(pmax(diag(C0) - C0[, j]^2 / v_y, 1e-10))
+  dopo <- sapply(m0[j] + sqrt(v_y) * nodi, function(y_new)
+    perdita_attesa(m0 + C0[, j] / v_y * (y_new - m0[j]), s_dopo))
+  base - mean(dopo)                                         # EVSI lordo, €
+}
+candidate <- which(griglia$campionata == 0)
+griglia$evsi_lordo <- NA
+griglia$evsi_lordo[candidate] <- sapply(candidate, evsi)
+migliore <- candidate[which.max(griglia$evsi_lordo[candidate])]
+c(perdita_oggi = base, cella = griglia$cella[migliore],
+  EVSI_lordo = griglia$evsi_lordo[migliore], EVSI_netto = griglia$evsi_lordo[migliore] - costo_campione)
+p0 <- pnorm((15 - m0) / sqrt(diag(C0)))                     # P(SOC < 15) decidendo oggi
+head(data.frame(cella = griglia$cella, p0, evsi = griglia$evsi_lordo)[order(-griglia$evsi_lordo), ], 6)
+c(mediana = median(griglia$evsi_lordo[candidate]),
+  cor_con_sd = cor(griglia$evsi_lordo[candidate], sqrt(diag(C0))[candidate]))
+```
+
+Decidendo oggi, la perdita attesa sul campo è 202 €. Il miglior nuovo campione, nella cella 58
+(x = 375 m, y = 220 m), la riduce in media di 3,49 €: meno dei 4,50 € che costa. L'EVSI netto è
+−1,01 €, e nessuna delle 35 celle candidate ha EVSI netto positivo. **La decisione ottimale è non
+campionare.**
+
+Le celle con il valore più alto non sono quelle con la mappa più incerta, ma quelle al margine della
+zona con SOC basso, dove P(SOC < 15) è vicina al punto di pareggio tra correggere e non correggere
+(48/175 = 0,27): nelle sei celle migliori va da 0,10 a 0,69. Lontano dalla soglia anche una misura
+precisa non cambierebbe la scelta: in metà delle celle l'EVSI lordo è sotto 0,06 €. La correlazione tra
+EVSI e deviazione standard della cella è perfino negativa (−0,28). Ridurre l'incertezza e
+prendere decisioni migliori sono obiettivi diversi.
+
+## Bayesiano e frequentista a confronto
+
+Il capitolo non ha un riferimento frequentista. L'analisi più vicina è una regressione quadratica
+per zona con `lm` o `lmer`, da cui si ricava la dose economica sostituendo le stime nella formula,
+con un intervallo approssimato (metodo delta). Le curve medie stimate tendono a somigliarsi. Stan
+cambia la domanda: invece di una dose con il suo intervallo dà, draw per draw, il margine di ogni
+scelta, quindi la probabilità che la VR vinca e che copra i 23 €/ha di costo in più. L'EVSI
+richiede una distribuzione per ciò che non si conosce ancora, e senza posteriori non si calcola.
+Qui i dati sono simulati.
+
+## Il grafico
+
+![A sinistra: guadagno della dose variabile sulla migliore dose uniforme, draw per draw, con il costo operativo aggiuntivo della VR. A destra: EVSI netto di un nuovo campione di suolo nelle 35 celle non campionate. Ottenuto dai campioni a posteriori sui dati simulati.](grafici/cap47.png){width=100%}
+
+## Esercizio
+
+Ripeti la scelta della dose con prezzo della granella 200 e 350 €/t. Cambiano le dosi VR, la migliore
+dose uniforme e la probabilità che la VR vinca draw per draw?
+
+*Che cosa allena.* L'esercizio rilegge la stessa posteriori con prezzi diversi, senza ristimare il
+modello sui dati simulati. Serve a distinguere ciò che il prezzo sposta, cioè il livello delle
+dosi, da ciò che non tocca, cioè la differenza tra le zone. Guarda le dosi VR, la migliore dose
+uniforme, il guadagno medio della VR e la probabilità che sia positivo o superi 23 €/ha. Soluzione
+svolta: [Esercizio 47](esercizi/es47.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 47: "Dose variabile e valore dell'informazione".
+Idea del capitolo: curve di risposta all'azoto quadratiche gerarchiche per zona; dose che massimizza il margine atteso; confronto draw per draw con la migliore dose uniforme; valore atteso dell'informazione campionaria (EVSI) di un nuovo campione di suolo.
+</contesto>
+
+<dati>
+dati/47_prove_dose.csv: 96 parcelle di frumento duro in 4 zone (zona), 4 blocchi annidati in ogni zona (blocco), 6 dosi di azoto (n_kg_ha, 0–200) e resa_t_ha; per l'EVSI dati/45_suolo_campioni.csv e dati/45_griglia.csv (carbonio organico del suolo in 65 delle 100 celle di un campo di 20 ha). Prezzo 260 €/t, azoto 1,20 €/kg, costo operativo in più della dose variabile 23 €/ha. Dati simulati a partire da dati di campo: realistici, ma non sperimentali.
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/47_dose_variabile.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Ripeti la scelta della dose con prezzo della granella 200 e 350 €/t. Cambiano le dosi VR, la migliore dose uniforme e la probabilità che la VR vinca draw per draw?»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con le curve stimate per minimi quadrati zona per zona (lm con termine quadratico) e con la dose ottimale plug-in in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Guadagno della dose variabile draw per draw ed EVSI netto per cella") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 47 ("Dose variabile e valore dell'informazione") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+dati/47_prove_dose.csv: 96 parcelle di frumento duro in 4 zone (zona), 4 blocchi annidati in ogni zona (blocco), 6 dosi di azoto (n_kg_ha, 0–200) e resa_t_ha; per l'EVSI dati/45_suolo_campioni.csv e dati/45_griglia.csv (carbonio organico del suolo in 65 delle 100 celle di un campo di 20 ha). Prezzo 260 €/t, azoto 1,20 €/kg, costo operativo in più della dose variabile 23 €/ha. Dati simulati a partire da dati di campo: realistici, ma non sperimentali.
+
+## Passi
+1. Scrivi il modello Stan (stan/47_dose_variabile.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Ripeti la scelta della dose con prezzo della granella 200 e 350 €/t. Cambiano le dosi VR, la migliore dose uniforme e la probabilità che la VR vinca draw per draw?»
+5. Confronta il risultato con le curve stimate per minimi quadrati zona per zona (lm con termine quadratico) e con la dose ottimale plug-in .
+6. Grafico: rifai "Guadagno della dose variabile draw per draw ed EVSI netto per cella" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 47 ("Dose variabile e valore dell'informazione") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: curve di risposta all'azoto quadratiche gerarchiche per zona; dose che massimizza il margine atteso; confronto draw per draw con la migliore dose uniforme; valore atteso dell'informazione campionaria (EVSI) di un nuovo campione di suolo.
+
+Dati: dati/47_prove_dose.csv: 96 parcelle di frumento duro in 4 zone (zona), 4 blocchi annidati in ogni zona (blocco), 6 dosi di azoto (n_kg_ha, 0–200) e resa_t_ha; per l'EVSI dati/45_suolo_campioni.csv e dati/45_griglia.csv (carbonio organico del suolo in 65 delle 100 celle di un campo di 20 ha). Prezzo 260 €/t, azoto 1,20 €/kg, costo operativo in più della dose variabile 23 €/ha. Dati simulati a partire da dati di campo: realistici, ma non sperimentali.
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/47_dose_variabile.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Ripeti la scelta della dose con prezzo della granella 200 e 350 €/t. Cambiano le dosi VR, la migliore dose uniforme e la probabilità che la VR vinca draw per draw?»
+4. Confronta il risultato con le curve stimate per minimi quadrati zona per zona (lm con termine quadratico) e con la dose ottimale plug-in .
+5. Crea un grafico migliore di "Guadagno della dose variabile draw per draw ed EVSI netto per cella" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

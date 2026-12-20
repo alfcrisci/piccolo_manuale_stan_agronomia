@@ -1,0 +1,160 @@
+# Analisi di tendenza: trend lineare con errori AR(1)
+
+**Dati reali:** `agridat::nass.wheat`, resa media del frumento in Kansas dal 1970 al 2011
+(USDA-NASS), convertita da bushel/acro a t/ha (× 0,06725).
+
+**Idee nuove:** *serie temporali, autocorrelazione, verosimiglianza condizionata, previsione con `_rng` in `generated quantities`.*
+
+Le annate buone e cattive tendono a susseguirsi: gli errori sono autocorrelati. Ignorarlo rende
+l'intervallo sul trend troppo stretto.
+
+$$y_t = a + b\,(t - \bar t) + \eta_t, \qquad \eta_t = \phi\,\eta_{t-1} + \varepsilon_t, \qquad \varepsilon_t \sim \text{Normale}(0, \sigma)$$
+
+## Dati
+
+```{r}
+library(cmdstanr); library(posterior); library(nlme); library(agridat)
+data(nass.wheat)
+dat <- subset(nass.wheat, state == "Kansas" & year >= 1970)
+dat$y <- dat$yield * 0.06725                     # t/ha
+plot(dat$year, dat$y, type = "b", xlab = "Anno", ylab = "Resa (t/ha)")
+```
+
+## Riferimento frequentista
+
+```{r}
+summary(lm(y ~ year, data = dat))$coefficients["year", ]                                   # ignora l'autocorrelazione
+summary(gls(y ~ year, correlation = corAR1(form = ~ year), data = dat))$tTable["year", ]   # con AR(1)
+```
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/15_trend_ar1.stan"), sep = "\n")
+```
+
+## Stima
+
+```{r}
+fit <- cmdstan_model("stan/15_trend_ar1.stan")$sample(
+  data = list(T = nrow(dat), anno = dat$year, y = dat$y, H = 5),
+  chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+fit$summary(c("a", "b", "phi", "sigma", "p_trend_positivo"))
+```
+
+## Previsione 2012–2016
+
+```{r}
+prev <- fit$draws("y_prev", format = "matrix")
+anni_prev <- 2012:2016
+plot(dat$year, dat$y, type = "b", xlim = c(1970, 2016),
+     ylim = range(dat$y, apply(prev, 2, quantile, c(.05, .95))), ylab = "Resa (t/ha)")
+lines(anni_prev, colMeans(prev), lwd = 2, col = "blue")
+lines(anni_prev, apply(prev, 2, quantile, 0.05), lty = 2, col = "blue")
+lines(anni_prev, apply(prev, 2, quantile, 0.95), lty = 2, col = "blue")
+```
+
+## Bayesiano e frequentista a confronto
+
+`lm` ignora l'autocorrelazione; `gls` con `corAR1` la include e stima tutto per massima
+verosimiglianza. Le tre analisi danno lo stesso trend, circa 0,014 t/ha all'anno; con l'AR(1)
+l'errore standard cresce un po' (da 0,0047 con `lm` a 0,0057 con `gls`). Stan aggiunge la
+probabilità che il trend sia positivo (`p_trend_positivo`, circa 0,98) e soprattutto la previsione:
+`y_prev` porta con sé l'incertezza su `a`, `b`, `phi` e `sigma`, non solo il rumore dell'anno
+futuro. Qui `phi` è piccola e incerta (circa 0,18, intervallo al 90% da −0,09 a 0,46): su questi
+dati la differenza tra i due approcci sta più nella previsione che nel trend.
+
+## Il grafico
+
+![Trend con errori AR(1) e previsione. Ottenuto dai campioni a posteriori sui dati reali.](grafici/cap15.png){width=100%}
+
+## Esercizio
+
+Confronta con i dati reali del Kansas 2012–2016 (USDA): sono dentro l'intervallo di previsione?
+
+*Che cosa allena.* Controllare una previsione con dati che il modello non ha visto. Si prendono le
+rese reali del Kansas 2012–2016, si convertono in t/ha e si guarda se cadono nell'intervallo al 90%
+di `y_prev`. Conta quanti anni sono dentro e confrontalo con quanti te ne aspetti: con cinque anni e
+un intervallo al 90%, uno fuori è normale. Se qualche anno è fuori, chiediti se è un evento estremo
+che nessun trend può prevedere. Soluzione svolta: [Esercizio 15](esercizi/es15.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 15: "Analisi di tendenza: trend lineare con errori AR(1)".
+Idea del capitolo: serie temporali, autocorrelazione, verosimiglianza condizionata, previsione con _rng in generated quantities.
+</contesto>
+
+<dati>
+agridat::nass.wheat, resa media del frumento in Kansas dal 1970 al 2011 (USDA-NASS), convertita da bushel/acro a t/ha (× 0,06725), con previsione per 2012–2016.
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/15_trend_ar1.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Confronta la previsione con le rese reali del Kansas 2012–2016 (USDA): sono dentro l'intervallo?»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Trend con errori AR(1) e previsione") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 15 ("Analisi di tendenza: trend lineare con errori AR(1)") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+agridat::nass.wheat, resa media del frumento in Kansas dal 1970 al 2011 (USDA-NASS), convertita da bushel/acro a t/ha (× 0,06725), con previsione per 2012–2016.
+
+## Passi
+1. Scrivi il modello Stan (stan/15_trend_ar1.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Confronta la previsione con le rese reali del Kansas 2012–2016 (USDA): sono dentro l'intervallo?»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Trend con errori AR(1) e previsione" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 15 ("Analisi di tendenza: trend lineare con errori AR(1)") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: serie temporali, autocorrelazione, verosimiglianza condizionata, previsione con _rng in generated quantities.
+
+Dati: agridat::nass.wheat, resa media del frumento in Kansas dal 1970 al 2011 (USDA-NASS), convertita da bushel/acro a t/ha (× 0,06725), con previsione per 2012–2016.
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/15_trend_ar1.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Confronta la previsione con le rese reali del Kansas 2012–2016 (USDA): sono dentro l'intervallo?»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Trend con errori AR(1) e previsione" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

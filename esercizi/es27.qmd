@@ -1,0 +1,34 @@
+---
+title: "Esercizio 27 — Modelli spaziali"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [27](../27_spaziale.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
+verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni).
+:::
+
+**Testo.** Aggiungi un effetto fisso per colonne pari e dispari e guarda se migliora il LOO.
+
+**Soluzione.** `esercizi/stan/es27_pari_dispari.stan` aggiunge il dato `pari` (1 nelle colonne pari) e un coefficiente `effetto_pari`.
+
+```{r}
+lista$pari <- as.numeric(dat$col %% 2 == 0)
+f_pari <- cmdstan_model("esercizi/stan/es27_pari_dispari.stan")$sample(data = lista, seed = 123)
+loo::loo_compare(fit1$loo(), f_pari$loo())
+```
+
+**Risultato sui dati reali** (`agridat::gilmour.serpentine`)
+
+| Modello | LOO (elpd) | Effetto colonne pari |
+| --- | --- | --- |
+| Spaziale (capitolo) | −1836,4 | — |
+| Spaziale + pari/dispari | −1838,2 | +11 (−12 … +35) |
+
+H² 0,73 in entrambi i casi.
+
+![Grafico dell'esercizio 27](grafici/es27.png){width=100%}
+
+**Commento.** L'effetto pari/dispari non c'è (intervallo centrato sullo zero) e il LOO peggiora leggermente. Il modello spaziale assorbe già le differenze tra colonne vicine. Ci sono anche alcuni Pareto k sopra 1: con 330 parcelle e molti parametri locali conviene confermare con `kfold`.

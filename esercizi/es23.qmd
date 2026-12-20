@@ -1,0 +1,38 @@
+---
+title: "Esercizio 23 — Punto di cambiamento"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [23](../23_punto_cambiamento.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
+verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni).
+:::
+
+**Testo.** Permetti una `sigma` diversa prima e dopo `cp`. Cambia la stima dell'anno del cambiamento?
+
+**Soluzione.** In `esercizi/stan/es23_due_sigma.stan` il passaggio da `sigma1` a `sigma2` è graduale (una logistica di circa 2 anni). Con un salto netto il primo tentativo è fallito: R-hat 2,6 e ESS 5, perché la posteriori di `cp` diventa a gradini e le catene restano bloccate in modi diversi.
+
+```stan
+vector[T] w = inv_logit(2 * (anno - cp));
+y ~ normal(mu, (1 - w) * sigma1 + w * sigma2);
+```
+
+```{r}
+fit <- cmdstan_model("esercizi/stan/es23_due_sigma.stan")$sample(
+  data = list(T = nrow(dat), anno = dat$year, y = dat$y), seed = 123, adapt_delta = 0.99)
+```
+
+**Risultato sui dati reali** (mais in Iowa, `agridat::nass.corn`)
+
+| Modello | Anno del cambiamento | sd prima | sd dopo |
+| --- | --- | --- | --- |
+| Una sola sigma (capitolo) | 1947,5 (1943 … 1951) | — | — |
+| Due sigma | 1939,3 (1935 … 1947) | 0,38 t/ha | 0,89 t/ha |
+
+Rapporto tra le sd: 2,4 (1,8 … 3,1). Nessuna divergenza, R-hat 1,004.
+
+![Grafico dell'esercizio 23](grafici/es23.png){width=100%}
+
+**Commento.** Sì, cambia: con una variabilità più grande dopo il cambiamento il modello non deve più “spiegare” la dispersione crescente con la pendenza, e colloca l'inizio della crescita qualche anno prima, verso la fine degli anni Trenta (arrivo degli ibridi). Le rese moderne sono più variabili anche in termini assoluti: un risultato agronomicamente plausibile, perché la stessa siccità costa più tonnellate quando la resa è alta.

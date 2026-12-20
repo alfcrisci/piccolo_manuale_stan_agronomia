@@ -1,0 +1,36 @@
+---
+title: "Esercizio 6 — ANOVA a una via"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [6](../06_anova_una_via.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
+verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni).
+:::
+
+**Testo.** Permetti una varianza diversa per ogni trattamento. Con 3 repliche per gruppo, che cosa succede agli intervalli?
+
+**Soluzione.** In `esercizi/stan/es06_varianze.stan` cambiano due righe: `vector<lower=0>[J] sigma;` e `y ~ normal(mu[g], sigma[g]);`.
+
+```{r}
+data(sweetpotato, package = "agricolae")
+g <- as.integer(factor(sweetpotato$virus, levels = c("oo", "cc", "fc", "ff")))
+fit <- cmdstan_model("esercizi/stan/es06_varianze.stan")$sample(
+  data = list(N = 12, J = 4, g = g, y = sweetpotato$yield), seed = 123)
+fit$summary(c("sigma", "diff_vs_testimone"))
+```
+
+**Risultato sui dati reali** (t/ha)
+
+| Trattamento | sd stimata | Differenza dal testimone oo |
+| --- | --- | --- |
+| oo (testimone) | 5,6 (2,3 … 13,2) | — |
+| cc | 4,9 (1,9 … 12,2) | −12,1 (−21,2 … −2,4) |
+| fc | 3,4 (1,2 … 9,1) | −23,6 (−31,4 … −14,7) |
+| ff | 8,0 (3,6 … 17,0) | −0,7 (−12,6 … 11,3) |
+
+![Grafico dell'esercizio 6](grafici/es06.png){width=100%}
+
+**Commento.** Con 3 repliche ogni deviazione standard ha un intervallo che va da circa 1 a oltre 10 t/ha: i dati non bastano a stimare quattro varianze. Gli intervalli delle differenze si allargano rispetto al modello con varianza comune, che “presta” informazione tra i gruppi. Le conclusioni principali (fc e cc riducono la resa) restano. Con poche repliche conviene la varianza comune, oppure varianze gerarchiche.

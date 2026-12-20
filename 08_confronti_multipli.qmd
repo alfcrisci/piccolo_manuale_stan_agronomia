@@ -1,0 +1,196 @@
+# Confronti multipli bayesiani
+
+**Idee nuove:** *probabilità a posteriori delle differenze, ROPE, probabilità di essere il migliore, medie gerarchiche (shrinkage) al posto della correzione di Tukey, `sum_to_zero_vector`.*
+
+Nel frequentista si corregge il p-value perché si fanno molti test. Nel bayesiano
+si fanno due cose diverse:
+
+1. si calcolano direttamente le probabilità che interessano (A > B, A migliore di tutti);
+2. si mettono le medie dei genotipi in un modello gerarchico: le medie estreme, spesso frutto
+   del caso, vengono "tirate" verso la media generale. Questo protegge dai falsi positivi
+   in modo naturale (Gelman, Hill e Yajima, 2012).
+
+$$y_i = \mu_{g[i]} + \beta_{b[i]} + e_i, \qquad \mu_j \sim \text{Normale}(\mu_0, \tau)$$
+
+## Dati
+
+```{r}
+library(cmdstanr); library(posterior); library(emmeans); library(dplyr)
+library(statforbiology)
+dataset <- getAgroData("WinterWheat2002") |>
+  mutate(across(c(Block, Genotype), factor))
+gen <- levels(dataset$Genotype)
+```
+
+## Riferimento frequentista: Tukey
+
+```{r}
+mod <- lm(Yield ~ Genotype + Block, data = dataset)
+pairs(emmeans(mod, ~ Genotype), adjust = "tukey")
+multcomp::cld(emmeans(mod, ~ Genotype), Letters = letters)   # richiede multcomp
+```
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/08_confronti_multipli.stan"), sep = "\n")
+```
+
+`sum_to_zero_vector` (da Stan 2.36) impone che gli effetti di blocco sommino a zero, così
+`mu` sono direttamente le medie dei genotipi.
+
+## Stima
+
+```{r}
+m7 <- cmdstan_model("stan/08_confronti_multipli.stan")
+fit <- m7$sample(data = list(N = nrow(dataset), J = length(gen),
+                             B = nlevels(dataset$Block),
+                             g = as.integer(dataset$Genotype),
+                             blk = as.integer(dataset$Block),
+                             y = dataset$Yield),
+                 chains = 4, parallel_chains = 4, seed = 123, refresh = 0,
+                 adapt_delta = 0.95)
+fit$summary(c("mu0", "tau", "sigma"))
+```
+
+## Probabilità per ogni coppia
+
+```{r}
+mu <- fit$draws("mu", format = "matrix")
+colnames(mu) <- gen
+J <- length(gen)
+P <- matrix(NA, J, J, dimnames = list(gen, gen))
+for (i in 1:J) for (j in 1:J) if (i != j) P[i, j] <- mean(mu[, i] > mu[, j])
+round(P, 2)      # riga i, colonna j: P(genotipo i > genotipo j)
+```
+
+Regola pratica: una coppia è "diversa" se P > 0,95 o P < 0,05.
+
+## ROPE: differenze trascurabili
+
+Due genotipi sono praticamente equivalenti se la differenza è entro ±0,2 t/ha.
+
+```{r}
+rope <- 0.2
+coppie <- combn(J, 2)
+data.frame(
+  coppia     = paste(gen[coppie[1, ]], gen[coppie[2, ]], sep = " - "),
+  P_maggiore = apply(coppie, 2, \(k) mean(mu[, k[1]] - mu[, k[2]] >  rope)),
+  P_rope     = apply(coppie, 2, \(k) mean(abs(mu[, k[1]] - mu[, k[2]]) <= rope)),
+  P_minore   = apply(coppie, 2, \(k) mean(mu[, k[1]] - mu[, k[2]] < -rope))
+)
+```
+
+## Probabilità di essere il migliore e rango medio
+
+```{r}
+data.frame(genotipo   = gen,
+           P_migliore = colMeans(fit$draws("migliore", format = "matrix")),
+           rango_medio = colMeans(fit$draws("rango", format = "matrix"))) |>
+  arrange(rango_medio)
+```
+
+## Bayesiano e frequentista a confronto
+
+Tukey e `cld` dicono quali coppie di genotipi sono diverse, con p-value corretti per il numero di
+confronti, e riassumono il giudizio in lettere. Come spiega l'introduzione, Stan non corregge le
+soglie: rende prudenti le stime con la gerarchia sulle medie. L'effetto è simile nello spirito, ma
+passa per una via diversa: le medie estreme si avvicinano alla media generale, e le coppie al limite
+diventano più incerte. In più si ottengono quantità che Tukey non offre: la probabilità per ogni
+coppia, la quota di differenze trascurabili (ROPE), la probabilità di essere il migliore e il rango
+medio.
+
+## Il grafico
+
+![Matrice P(genotipo i > genotipo j). Ottenuto dai campioni a posteriori su dati simulati con la struttura del capitolo.](grafici/cap08.png){width=100%}
+
+## Esercizio
+
+Stima le medie con il modello del capitolo 7 (senza gerarchia) e confronta la matrice `P`:
+quale coppia cambia giudizio?
+
+*Che cosa allena.* Isola l'effetto della gerarchia: stessi dati, stesso calcolo delle probabilità,
+medie stimate con e senza shrinkage. Confronta le due matrici `P` e cerca le coppie che attraversano
+la soglia di 0,95. Guarda anche quanto si spostano le medie verso `mu0` e quanto vale `tau`, che
+regola la forza dello shrinkage. Soluzione svolta: [Esercizio 08](esercizi/es08.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 8: "Confronti multipli bayesiani".
+Idea del capitolo: probabilità a posteriori delle differenze, ROPE, probabilità di essere il migliore, medie gerarchiche (shrinkage) al posto della correzione di Tukey, sum_to_zero_vector.
+</contesto>
+
+<dati>
+statforbiology::WinterWheat (si scarica con getAgroData()), resa di 8 genotipi di frumento in 3 blocchi randomizzati
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/08_confronti_multipli.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Stima le medie con il modello del capitolo 7, senza gerarchia, e confronta la matrice P: quali coppie cambiano giudizio?»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Matrice P(genotipo i > genotipo j) (dati simulati)") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 8 ("Confronti multipli bayesiani") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+statforbiology::WinterWheat (si scarica con getAgroData()), resa di 8 genotipi di frumento in 3 blocchi randomizzati
+
+## Passi
+1. Scrivi il modello Stan (stan/08_confronti_multipli.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Stima le medie con il modello del capitolo 7, senza gerarchia, e confronta la matrice P: quali coppie cambiano giudizio?»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Matrice P(genotipo i > genotipo j) (dati simulati)" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 8 ("Confronti multipli bayesiani") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: probabilità a posteriori delle differenze, ROPE, probabilità di essere il migliore, medie gerarchiche (shrinkage) al posto della correzione di Tukey, sum_to_zero_vector.
+
+Dati: statforbiology::WinterWheat (si scarica con getAgroData()), resa di 8 genotipi di frumento in 3 blocchi randomizzati
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/08_confronti_multipli.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Stima le medie con il modello del capitolo 7, senza gerarchia, e confronta la matrice P: quali coppie cambiano giudizio?»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Matrice P(genotipo i > genotipo j) (dati simulati)" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

@@ -1,0 +1,85 @@
+---
+title: "Esercizio 44 — Effetti causali: randomizzare o aggiustare"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [44](../44_causalita.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
+verificati campionando con Stan sui dati simulati (4 catene, 1000 + 1000 iterazioni, seed 123).
+:::
+
+**Testo.** Ripeti le tre analisi sulla prova on-farm a strisce (`dati/44_strisce.csv`: 4 blocchi × 3
+strisce FR/VR/ZR × 10 segmenti), con la striscia come unità sperimentale. Confronta l'assegnazione
+randomizzata con quella legata alla posizione nel campo.
+
+I dati (simulati a partire da dati di campo di M. Napoli, DAGRI, Università di Firenze) hanno due
+schemi: `randomizzato` (ordine delle strisce sorteggiato in ogni blocco) e `confuso` (FR sempre
+nella striscia centrale, dove il suolo è diverso). `suolo_pre` è misurato prima della concimazione
+ed è costante nella striscia; `ndvi_post` dopo. Nella generazione l'effetto diretto è 0,32 t/ha per
+VR − FR e −0,12 per ZR − FR; con il piccolo contributo dell'NDVI gli effetti **totali** sono 0,341
+e −0,129 t/ha. Sono questi i valori con cui confrontare le stime senza NDVI.
+
+**Soluzione.** Il modello `esercizi/stan/es44_strisce.stan` ha tre trattamenti (FR riferimento), i
+blocchi come effetti fissi a somma zero e un effetto casuale di striscia: i 10 segmenti di una
+striscia condividono lo stesso trattamento e non sono repliche indipendenti.
+
+```{r}
+str <- read.csv("dati/44_strisce.csv")
+str$trattamento <- factor(str$trattamento, levels = c("FR", "VR", "ZR"))
+mod_s <- cmdstan_model("esercizi/stan/es44_strisce.stan")
+covariate_s <- list(naive = character(0), suolo = "suolo_pre",
+                    suolo_ndvi = c("suolo_pre", "ndvi_post"))
+for (sc in c("randomizzato", "confuso")) {
+  d <- subset(str, schema == sc)
+  print(coef(summary(lm(resa_t_ha ~ trattamento, data = d)))[2:3, 1:2])  # SBAGLIATO
+  for (an in names(covariate_s)) {
+    X <- scale(as.matrix(d[, covariate_s[[an]], drop = FALSE]), scale = FALSE)
+    f <- mod_s$sample(data = list(N = nrow(d), S = 12, B = 4, striscia = d$striscia,
+                                  blocco = d$blocco, tratt = as.integer(d$trattamento),
+                                  P = ncol(X), X = X, resa = d$resa_t_ha),
+                      chains = 4, parallel_chains = 4, seed = 123, refresh = 0,
+                      adapt_delta = 0.99)
+    print(f$diagnostic_summary())
+    print(f$summary(c("VR_FR", "ZR_FR"), median, ~quantile(.x, c(0.025, 0.975))))
+  }
+}
+```
+
+**Risultato sui dati simulati** (`dati/44_strisce.csv`, t/ha, mediana e intervallo al 95%; tutti i fit
+con 0 divergenze, R-hat ≤ 1,005, ESS ≥ 900)
+
+| Schema | Analisi | VR − FR | ZR − FR |
+| --- | --- | --- | --- |
+| randomizzato | nessun aggiustamento | 0,09 [−0,45; 0,58] | 0,01 [−0,54; 0,54] |
+| randomizzato | suolo | 0,26 [0,12; 0,41] | −0,18 [−0,33; −0,03] |
+| randomizzato | suolo + NDVI | 0,29 [0,11; 0,46] | −0,20 [−0,35; −0,04] |
+| confuso | nessun aggiustamento | 0,46 [0,18; 0,74] | −0,66 [−0,95; −0,35] |
+| confuso | suolo | 0,37 [0,21; 0,53] | −0,04 [−0,41; 0,34] |
+| confuso | suolo + NDVI | 0,34 [0,13; 0,52] | −0,03 [−0,42; 0,38] |
+| verità (effetto totale) | | 0,341 | −0,129 |
+
+![Effetti di VR e ZR rispetto a FR nei due schemi, con tre insiemi di covariate. Ottenuto dai campioni a posteriori sui dati simulati.](grafici/es44.png){width=100%}
+
+**Commento.** Nello schema confuso il confronto grezzo dà ZR − FR = −0,66 t/ha: cinque volte
+l'effetto vero. Non è ZR che rende poco, è FR che sta sempre nella striscia centrale, su un suolo
+migliore. Aggiustando per il suolo la stima torna a −0,04 con un intervallo che contiene −0,129, ma
+larghissimo (da −0,41 a 0,34): trattamento e suolo sono quasi la stessa variabile, e i dati hanno
+poca informazione per separarli. È il problema della sovrapposizione del capitolo: nessuna analisi
+recupera la precisione che il disegno ha perso.
+
+Nello schema randomizzato il confronto grezzo non è distorto, ma con sole 4 strisce per trattamento
+è molto incerto (intervallo largo più di 1 t/ha). Il suolo, misurato prima, spiega gran parte delle
+differenze tra strisce: l'intervallo di VR − FR si restringe a un'ampiezza di 0,30 t/ha e
+contiene 0,341.
+
+L'NDVI qui cambia poco le stime (0,29 contro 0,26), perché nella generazione la via mediata è
+piccola (0,02 t/ha su 0,341). Non per questo diventa una covariata lecita per l'effetto totale: il
+risultato dipende da quanto passa per l'NDVI, che in un dato reale non si conosce.
+
+Infine la pseudoreplicazione. La regressione `lm()` sui 120 segmenti, come se fossero repliche,
+dà per lo schema confuso ZR − FR = −0,68 con errore standard 0,08 t/ha: una distorsione grande
+presentata come una stima precisa. Nel randomizzato dà VR − FR = 0,11 con errore standard 0,10,
+mentre il modello con la striscia, senza covariate, ha un intervallo al 95% largo 1,03 t/ha. Le
+repliche sono le 12 strisce, non i 120 segmenti.

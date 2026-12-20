@@ -1,0 +1,262 @@
+# Più sensori, una misura: errore di misura
+
+**Dati simulati:** `dati/46_sensori.csv`, generati a partire da dati di campo di M. Napoli (DAGRI, Università di Firenze): realistici, ma non sono dati sperimentali reali.
+
+**Idee nuove:** *una variabile latente misurata da più strumenti; sensore di riferimento, scostamento e guadagno degli altri; deviazione standard di ogni sensore; prior informativa sull'errore dello strumento di riferimento per migliorare la geometria; l'errore di misura si propaga alla mappa e alle decisioni.*
+
+$$\text{NNI}_i = \mu + \tau z_i, \qquad r_{is} \sim N\!\left(\mu + d_s + k_s(\text{NNI}_i - \mu),\ \sigma_s\right), \qquad d_1 = 0,\ k_1 = 1$$
+
+## Dati
+
+Un campo di frumento duro diviso in 100 celle. In ogni cella si vuole conoscere l'indice di
+nutrizione azotata (NNI), che decide se serve un'altra dose di azoto. Tre strumenti lo stimano:
+il sensore 1 è quello tarato (il riferimento), i sensori 2 e 3 sono più economici e non tarati.
+Il sensore 3 manca in 30 celle: 270 letture in tutto, ma solo 100 stati nutrizionali veri.
+
+```{r}
+library(cmdstanr); library(posterior)
+letture <- read.csv("dati/46_sensori.csv")
+table(sensore = letture$sensore)
+round(tapply(letture$nni_letto, letture$sensore, mean), 3)
+celle <- unique(letture[, c("cella", "x_m", "y_m")])
+```
+
+Le medie dei tre sensori sono 0,816, 0,819 e 0,849. Il sensore 3 legge più alto, ma da questo
+non si capisce se misura male o se le sue 70 celle sono, per caso, più ricche di azoto. Serve un
+modello che separi la grandezza vera dallo strumento.
+
+## Riferimento frequentista
+
+La tentazione è calibrare il sensore 2 sul sensore 1 con una regressione.
+
+```{r}
+larghe <- reshape(letture[, c("cella", "sensore", "nni_letto")], idvar = "cella",
+                  timevar = "sensore", direction = "wide")
+coef(lm(nni_letto.2 ~ nni_letto.1, data = larghe))
+```
+
+La pendenza è 0,72: sembrerebbe che il sensore 2 "comprima" la scala del 28%. È un artefatto.
+La regressione tratta la lettura del sensore 1 come esatta, ma anche il sensore 1 sbaglia, e un
+errore nella variabile esplicativa schiaccia la pendenza verso zero (*attenuazione*). Il fattore di
+schiacciamento è la quota di varianza del sensore 1 che è segnale vero: lo stimeremo tra poco, ed è
+0,70; moltiplicato per il guadagno del sensore 2 (1,02) dà 0,71, la pendenza osservata. Il modello
+di misura, invece, mette l'errore dove sta: in tutte le letture.
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/46_fusione_sensori.stan"), sep = "\n")
+```
+
+## Stima
+
+```{r}
+dati_stan <- list(C = 100, S = 3, M = nrow(letture), cella = letture$cella,
+                  sensore = letture$sensore, lettura = letture$nni_letto, sigma_rif = 0.035)
+fit <- cmdstan_model("stan/46_fusione_sensori.stan")$sample(
+  data = dati_stan, chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+fit$diagnostic_summary()
+fit$summary(c("mu", "tau", "d", "k", "sigma"))
+```
+
+Nessuna transizione divergente; E-BFMI tra 0,45 e 0,48; R-hat massimo 1,005; ESS minimo 994
+(bulk) e 1.415 (coda), compresi i 100 valori di NNI.
+
+| Parametro | Media | Intervallo al 90% |
+| --- | --- | --- |
+| NNI medio $\mu$ | 0,816 | 0,805 … 0,827 |
+| variabilità vera tra celle $\tau$ | 0,054 | 0,045 … 0,064 |
+| scostamento sensore 2, $d_2$ | 0,003 | −0,009 … 0,015 |
+| scostamento sensore 3, $d_3$ | 0,029 | 0,015 … 0,044 |
+| guadagno sensore 2, $k_2$ | 1,02 | 0,83 … 1,22 |
+| guadagno sensore 3, $k_3$ | 1,04 | 0,85 … 1,25 |
+| errore sensore 1, $\sigma_1$ | 0,035 | 0,027 … 0,043 |
+| errore sensore 2, $\sigma_2$ | 0,061 | 0,052 … 0,071 |
+| errore sensore 3, $\sigma_3$ | 0,069 | 0,058 … 0,081 |
+
+Il sensore 3 legge 0,03 unità di NNI più del riferimento: lo scostamento è certo. Il sensore 2 no.
+I guadagni sono vicini a 1 ma incerti (±0,2): l'NNI vero varia poco nel campo (τ = 0,054) e
+con un intervallo così stretto è difficile misurare una pendenza. I due sensori economici sbagliano
+quasi il doppio del riferimento.
+
+**Due scelte per la geometria.** La prima è scrivere la taratura attorno alla media del campo,
+$\mu + d_s + k_s(\text{NNI} - \mu)$, invece che $a_s + k_s\,\text{NNI}$. Nella seconda forma
+scostamento e guadagno sono quasi collineari, perché l'NNI sta tutto attorno a 0,8: i dati stimano
+$a_3$ con deviazione standard 0,10, contro 0,009 per $d_3$. La seconda è la prior sull'errore del
+sensore di riferimento. Con una prior generica su $\sigma_1$ il campionatore fatica: $\sigma_1$, $\tau$
+e i 100 NNI possono scambiarsi varianza, e nella stessa esecuzione (seed 123) l'ESS di $\sigma_1$ scende a
+137 con R-hat 1,03. Un errore di misura dichiarato per lo strumento tarato, qui 0,035 con un margine
+del 20%, rompe lo scambio e porta l'E-BFMI sopra 0,45.[^taratura] È anche una scelta onesta: il
+sensore di riferimento è tale proprio perché qualcuno lo ha tarato.
+
+[^taratura]: In un caso reale il valore viene dalla scheda di taratura o da letture ripetute sullo
+stesso punto. Qui 0,035 coincide con quanto i dati stimano senza prior informativa (0,035): la prior
+migliora il campionamento senza spostare la stima. Se il valore dichiarato fosse sbagliato, sposterebbe
+$\tau$ e la mappa: va dichiarato e, se possibile, verificato.
+
+## Quanto pesa ogni sensore
+
+```{r}
+tau <- as.vector(fit$draws("tau", format = "matrix"))
+sig <- unclass(fit$draws("sigma", format = "matrix"))
+round(colMeans(tau^2 / (tau^2 + sig^2)), 2)          # quota della varianza letta che e' segnale vero
+```
+
+Del segnale letto dal sensore 1, il 70% è variabilità vera tra celle; per i sensori 2 e 3 solo il 44%
+e il 38%. Il modello pesa ogni lettura in proporzione a $k_s^2/\sigma_s^2$: una lettura del sensore 1
+vale circa tre letture del sensore 2 e tre e mezza del sensore 3. Mediare le tre letture, invece,
+dà a tutte lo stesso peso.
+
+## Non mediare le letture
+
+```{r}
+nni <- fit$draws("nni", format = "matrix")
+celle$stima <- colMeans(nni)
+celle$sd <- apply(nni, 2, sd)
+celle$media_semplice <- as.vector(tapply(letture$nni_letto, letture$cella, mean))
+celle$n_letture <- as.vector(table(letture$cella))
+celle$p_sotto <- colMeans(nni < 0.80)                      # P(NNI < 0,80)
+round(tapply(celle$media_semplice - celle$stima, celle$n_letture, mean), 3)
+round(c(sd_tra_celle = mean(fit$draws("tau")), sd_cella = mean(celle$sd)), 3)
+table(cut(celle$p_sotto, c(-0.01, 0.1, 0.9, 1), labels = c("sicura sopra", "incerta", "sicura sotto")))
+sum((celle$media_semplice < 0.80) != (celle$stima < 0.80))   # celle che cambiano classe
+```
+
+La media semplice delle letture è più alta della stima del modello di 0,011 nelle celle con tre
+letture e di 0,000 in quelle con due: lo scostamento del sensore 3 entra solo dove il sensore 3 c'è,
+e crea differenze tra celle che nel campo non esistono. È la prima ragione per non mediare letture di
+strumenti diversi.
+
+La seconda è che la media non porta con sé la propria incertezza. Il modello sì: la deviazione
+standard a posteriori dell'NNI di una cella è in media 0,025, quasi metà della variabilità vera tra
+celle (0,054). L'errore di misura si propaga alla mappa e alla decisione. Con la soglia NNI = 0,80
+(sotto la quale si interviene con altro azoto), 17 celle sono sicuramente sotto (P > 0,9), 37
+sicuramente sopra (P < 0,1) e 46 restano incerte. Nove celle cambiano classe se si usa la media
+semplice al posto della stima del modello. Per le celle incerte la risposta giusta non è scegliere
+una classe, ma un'altra misura o una decisione che tenga conto del rischio, come nel capitolo 42.
+
+## Il riferimento è un'ipotesi
+
+Fissare $d_1 = 0$ e $k_1 = 1$ serve a dare una scala all'NNI latente: senza un riferimento i dati
+direbbero solo come i sensori si muovono insieme, non quanto vale l'NNI. Ma che il sensore 1 sia
+corretto non è una conclusione dei dati: è una condizione del modello. Se il sensore tarato avesse
+a sua volta uno scostamento, tutta la mappa sarebbe spostata della stessa quantità, e nessun
+controllo interno potrebbe accorgersene. L'unico rimedio è esterno: qualche cella misurata con il
+metodo di laboratorio (l'NNI da analisi della pianta), da usare come ancora.
+
+Il modello presuppone anche che le tre letture si riferiscano alla stessa superficie e alla stessa
+fase. Un sensore da satellite legge un pixel che può contenere bordi o fallanze; uno portatile legge
+poche piante. Quando i supporti sono diversi, la differenza tra strumenti non è solo scostamento e
+guadagno, e il modello va esteso.
+
+## Bayesiano e frequentista a confronto
+
+Il confronto è già in "Riferimento frequentista": la calibrazione con `lm` tratta il sensore 1
+come esatto e schiaccia la pendenza verso zero, mentre il modello di misura mette l'errore in
+tutte le letture. Su questi dati simulati la differenza non è tra due filosofie ma tra due
+modelli; un modello a errore di misura si può stimare anche per massima verosimiglianza. Stan
+aggiunge la distribuzione dell'NNI di ogni cella, quindi la probabilità di stare sotto 0,80
+("Non mediare le letture"), e permette di usare una prior dichiarata sull'errore del sensore
+tarato.
+
+## Il grafico
+
+![NNI stimato dal modello contro la media semplice delle letture, separatamente per le celle con tre letture e con due; i segmenti sono gli intervalli al 50% e al 95%. Ottenuto dai campioni a posteriori sui dati simulati.](grafici/cap46.png){width=100%}
+
+Ogni punto è una cella. Nel pannello con tre letture la nuvola è spostata un poco sotto la
+diagonale (0,011 in media): la media semplice è più alta della stima per lo scostamento del sensore 3. In entrambi i
+pannelli le celle agli estremi vengono riportate verso la media del campo: con un errore di misura
+così grande una lettura estrema è in parte rumore. I punti rossi sono le celle che passano dall'altra
+parte della soglia; i segmenti mostrano che quasi tutte hanno intervalli a cavallo di 0,80.
+
+## Esercizio
+
+Rifai la mappa con un solo sensore: prima solo il sensore 1, poi solo il sensore 3 trattato come se
+fosse tarato. Quante celle restano incerte e quante cambiano classe rispetto alla fusione dei tre?
+
+*Che cosa allena.* L'esercizio misura quanto valgono i sensori in più e che cosa succede se si
+crede tarato uno strumento che non lo è. Con una lettura per cella i dati simulati non separano
+la variabilità vera dall'errore, e la prior decide la divisione. Guarda `tau`, la deviazione
+standard a posteriori delle celle, la quota di celle incerte e quante cambiano classe rispetto
+alla fusione dei tre sensori. Soluzione svolta: [Esercizio 46](esercizi/es46.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 46: "Più sensori, una misura: errore di misura".
+Idea del capitolo: una variabile latente (l'indice di nutrizione azotata, NNI) misurata da tre strumenti; sensore di riferimento, scostamento e guadagno degli altri; deviazione standard di ogni sensore; prior informativa sull'errore del sensore di riferimento; l'errore di misura si propaga alla mappa e alle decisioni.
+</contesto>
+
+<dati>
+dati/46_sensori.csv: 270 letture di NNI (nni_letto) in 100 celle di un campo di frumento duro (cella, x_m, y_m), da tre sensori (sensore = 1, 2, 3; il sensore 1 è tarato, il sensore 3 manca in 30 celle). Dati simulati a partire da dati di campo: realistici, ma non sperimentali.
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/46_fusione_sensori.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Rifai la mappa con un solo sensore: prima solo il sensore 1, poi solo il sensore 3 trattato come se fosse tarato. Quante celle restano incerte e quante cambiano classe rispetto alla fusione dei tre?»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con la regressione lineare di un sensore sull'altro e con la media semplice delle letture in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("NNI stimato dal modello contro la media semplice delle letture") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 46 ("Più sensori, una misura: errore di misura") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+dati/46_sensori.csv: 270 letture di NNI (nni_letto) in 100 celle di un campo di frumento duro (cella, x_m, y_m), da tre sensori (sensore = 1, 2, 3; il sensore 1 è tarato, il sensore 3 manca in 30 celle). Dati simulati a partire da dati di campo: realistici, ma non sperimentali.
+
+## Passi
+1. Scrivi il modello Stan (stan/46_fusione_sensori.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Rifai la mappa con un solo sensore: prima solo il sensore 1, poi solo il sensore 3 trattato come se fosse tarato. Quante celle restano incerte e quante cambiano classe rispetto alla fusione dei tre?»
+5. Confronta il risultato con la regressione lineare di un sensore sull'altro e con la media semplice delle letture .
+6. Grafico: rifai "NNI stimato dal modello contro la media semplice delle letture" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 46 ("Più sensori, una misura: errore di misura") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: una variabile latente (l'indice di nutrizione azotata, NNI) misurata da tre strumenti; sensore di riferimento, scostamento e guadagno degli altri; deviazione standard di ogni sensore; prior informativa sull'errore del sensore di riferimento; l'errore di misura si propaga alla mappa e alle decisioni.
+
+Dati: dati/46_sensori.csv: 270 letture di NNI (nni_letto) in 100 celle di un campo di frumento duro (cella, x_m, y_m), da tre sensori (sensore = 1, 2, 3; il sensore 1 è tarato, il sensore 3 manca in 30 celle). Dati simulati a partire da dati di campo: realistici, ma non sperimentali.
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/46_fusione_sensori.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Rifai la mappa con un solo sensore: prima solo il sensore 1, poi solo il sensore 3 trattato come se fosse tarato. Quante celle restano incerte e quante cambiano classe rispetto alla fusione dei tre?»
+4. Confronta il risultato con la regressione lineare di un sensore sull'altro e con la media semplice delle letture .
+5. Crea un grafico migliore di "NNI stimato dal modello contro la media semplice delle letture" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

@@ -1,0 +1,56 @@
+---
+title: "Esercizio 48 — Sensibilità alle priors"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [48](../48_sensibilita_priori.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
+verificati campionando con Stan sui dati simulati (4 catene, 1000 + 1000 iterazioni).
+:::
+
+**Testo.** Con `dati/48_conflitto_esteso.csv` (lo scenario C prolungato a 20 blocchi dallo stesso
+generatore, Δ vero −0,20 t/ha) stima la mistura w · N(+0,30; 0,15) + (1 − w) · N(0; 1) con peso
+w = 0,5, 0,8 e 0,95 su 4, 12 e 20 blocchi: con quale combinazione la conclusione si avvicina a
+quella della prior debole?
+
+**Soluzione.** I primi 4 blocchi sono quelli dello scenario C; gli altri 16 vengono dallo stesso
+generatore. La funzione `stima()` e la lista `priori` sono quelle del capitolo.
+
+```{r}
+est <- read.csv("dati/48_conflitto_esteso.csv")
+ris <- NULL
+for (n in c(4, 12, 20)) for (w in c(0.5, 0.8, 0.95)) {
+  pr <- priori[5, ]; pr$peso <- w
+  fit <- stima(est$differenza_t_ha[1:n], pr)
+  dr <- as_draws_df(fit$draws(c("delta", "peso_post")))
+  ris <- rbind(ris, data.frame(blocchi = n, peso = w, mediana = median(dr$delta),
+                               P_VR = mean(dr$delta > 0), peso_post = mean(dr$peso_post)))
+}
+ris
+# per confronto: la prior debole, stima(est$differenza_t_ha[1:n], priori[1, ])
+```
+
+**Risultato sui dati simulati** (P(VR migliore); tra parentesi `peso_post`, la probabilità a
+posteriori della componente favorevole)
+
+| Blocchi | Media osservata (t/ha) | w = 0,5 | w = 0,8 | w = 0,95 | Debole |
+| --- | --- | --- | --- | --- | --- |
+| 4 | −0,22 | 0,50 (0,43) | 0,71 (0,74) | 0,86 (0,94) | 0,19 |
+| 12 | −0,05 | 0,50 (0,45) | 0,64 (0,77) | 0,74 (0,94) | 0,28 |
+| 20 | −0,11 | 0,21 (0,27) | 0,33 (0,60) | 0,44 (0,88) | 0,10 |
+
+Tutti i 12 fit (compresa la debole): 0 divergenze, R-hat ≤ 1,01, ESS minimo 1122.
+
+![Grafico dell'esercizio 48](grafici/es48.png){width=100%}
+
+**Commento.** Nessuna combinazione raggiunge la prior debole. La più vicina è w = 0,5 con 20
+blocchi (0,21 contro 0,10). Con 12 blocchi la mistura peggiora invece di migliorare: i blocchi
+5–12 hanno media positiva e la media osservata risale a −0,05 t/ha, un valore che non è in
+conflitto con nessuna prior. Nel capitolo i blocchi erano copie di quelli di C, con la stessa
+media; qui sono nuovi, e la media vaga come succede negli esperimenti veri. Il peso iniziale
+conta molto più dei dati: con w = 0,95 la componente favorevole conserva l'88% della
+probabilità anche dopo 20 blocchi. Una mistura va quindi scelta prima di vedere i dati, con un
+peso sulla componente vaga non piccolo (0,3–0,5) e affiancata sempre al risultato con la prior
+debole.

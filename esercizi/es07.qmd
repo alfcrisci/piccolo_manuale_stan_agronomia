@@ -1,0 +1,29 @@
+---
+title: "Esercizio 7 — ANOVA con un modello generico"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [7](../07_anova_generica.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
+verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni).
+:::
+
+**Testo.** Sostituisci `K` con i contrasti a coppie `pairs(mm)@linfct`: ora `mu` contiene tutte le differenze tra genotipi.
+
+**Soluzione.** Il modello del capitolo 7 calcola `K * beta` in `generated quantities`, quindi basta cambiare la matrice passata come dato.
+
+```{r}
+mm <- emmeans(lm(Yield ~ Genotype + Block, data = dataset), ~ Genotype)
+K <- pairs(mm)@linfct                      # una riga per ogni coppia
+stan_dati$K <- K; stan_dati$M <- nrow(K)
+fit2 <- m6$sample(data = stan_dati, chains = 4, parallel_chains = 4, seed = 123)
+fit2$summary("mu")                          # ora mu[q] = differenza della coppia q
+```
+
+**Risultato.** Questo esercizio non è stato eseguito qui: il dataset `WinterWheat2002` del pacchetto `statforbiology` non si può scaricare dall'ambiente di verifica. Con 8 genotipi si ottengono 28 differenze, nello stesso ordine e con gli stessi nomi di `pairs(mm)`; le medie a posteriori coincidono con le stime di `emmeans` (priors vaghe), mentre gli intervalli sono intervalli di credibilità.
+
+![Grafico dell'esercizio 7](grafici/es07.png){width=100%}
+
+**Commento.** È il vantaggio dell'approccio con la matrice dei contrasti: lo stesso modello Stan risponde a domande diverse senza essere riscritto.

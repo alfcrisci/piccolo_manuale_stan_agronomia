@@ -1,0 +1,270 @@
+# Numerosità campionaria per simulazione
+
+**Dati reali per i valori di progetto:** la deviazione standard di parcella stimata nel
+capitolo 35 per l'avena di `agridat::john.alpha` (0,31 t/ha).
+
+**Idee nuove:** *progettare un esperimento simulando i dati che potrebbe produrre; probabilità di successo di un criterio bayesiano in funzione delle repliche; potenza (effetto fissato) e assurance (effetto incerto); copertura e calibrazione basata su simulazione (SBC).*
+
+Domanda: quante parcelle per varietà servono perché, se la nuova varietà rende davvero
+0,3 t/ha in più, l'esperimento concluda P(differenza > 0) > 0,95?
+
+## Il ciclo di simulazione
+
+```{r}
+library(cmdstanr); library(posterior)
+m05 <- cmdstan_model("stan/06_anova_una_via.stan")   # modello del capitolo 6 con J = 2
+sigma <- 0.31; delta <- 0.3
+successo <- function(r) {
+  y <- c(rnorm(r, 4, sigma), rnorm(r, 4 + delta, sigma))
+  fit <- m05$sample(data = list(N = 2 * r, J = 2, g = rep(1:2, each = r), y = y),
+                    chains = 2, iter_warmup = 500, iter_sampling = 1000, refresh = 0,
+                    show_messages = FALSE)
+  mean(fit$draws("diff_vs_testimone") > 0) > 0.95
+}
+set.seed(123)
+potenza <- sapply(c(3, 4, 6, 8, 10, 12), function(r) mean(replicate(100, successo(r))))
+data.frame(repliche = c(3, 4, 6, 8, 10, 12), potenza)
+```
+
+Il ciclo stima ogni volta il modello Stan: 600 fit in tutto, da qualche minuto a quasi un'ora
+secondo il computer (vedi "Il costo del calcolo").
+Le priors del capitolo 6 (pensate per t/ha di patata dolce) sono vaghe anche qui.
+
+La frequenza di successo con una differenza vera **fissata** (0,3 t/ha) è una **potenza**:
+bayesiana nel criterio, ma con l'effetto deciso in anticipo. Spesso la si chiama assurance; più
+avanti si vede perché non è la stessa cosa.
+
+## Una scorciatoia
+
+Con priors vaghe e due gruppi, la posteriori della differenza è una t di Student: si può
+simulare migliaia di esperimenti in un secondo e controllare il ciclo con Stan.
+
+```{r}
+successo_t <- function(r, delta, sigma) {        # un esperimento simulato
+  a <- rnorm(r, 0, sigma); b <- rnorm(r, delta, sigma)
+  se <- sqrt((var(a) + var(b)) / 2) * sqrt(2 / r)
+  pt((mean(b) - mean(a)) / se, df = 2 * r - 2) > 0.95
+}
+potenza_t <- function(r, delta, sigma, nsim = 20000)
+  mean(replicate(nsim, successo_t(r, delta, sigma)))
+sapply(c(3, 4, 6, 8, 10, 12), potenza_t, delta = 0.3, sigma = 0.31)
+```
+
+## Potenza o assurance?
+
+La potenza risponde a: "se la differenza vera è 0,3 t/ha, quanto spesso vinco?". Ma prima
+dell'esperimento la differenza non la conosciamo, e anche σ = 0,31 è una stima. L'**assurance**
+fa la media della potenza su una **prior di disegno**, che descrive questa incertezza: qui
+Δ ~ N(0,3; 0,15) e σ ~ lognormale centrata su 0,31 con deviazione standard logaritmica 0,2.
+In ogni esperimento simulato si estraggono prima Δ e σ, poi i dati.
+
+```{r}
+R <- c(3, 4, 6, 8, 10, 12, 16, 20, 30)
+set.seed(123)
+potenza <- sapply(R, function(r) mean(replicate(20000, successo_t(r, 0.3, 0.31))))
+assurance <- sapply(R, function(r) mean(replicate(20000,
+  successo_t(r, rnorm(1, 0.3, 0.15), rlnorm(1, log(0.31), 0.2)))))
+t_unilaterale <- power.t.test(n = R, delta = 0.3, sd = 0.31,
+                              alternative = "one.sided")$power
+round(data.frame(parcelle = R, potenza, t_unilaterale, assurance), 3)
+```
+
+| Parcelle per varietà | 4 | 8 | 12 | 20 | 30 |
+|---|---|---|---|---|---|
+| Potenza (Δ = 0,3) | 0,33 | 0,58 | 0,75 | 0,91 | 0,98 |
+| Assurance (Δ e σ incerti) | 0,36 | 0,55 | 0,65 | 0,77 | 0,83 |
+
+Con poche parcelle l'assurance è un po' più alta (gli esperimenti in cui Δ è grande vincono
+facilmente); con molte resta molto più bassa, e non arriva a 1: se la differenza vera è
+piccola o negativa, nessuna numerosità ragionevole porta a P > 0,95. Il 98% di potenza con 30
+parcelle diventa l'83% di assurance. Per decidere se l'esperimento vale la spesa conta
+l'assurance; la potenza descrive solo lo scenario su cui si è puntato.
+
+::: {.column-margin}
+Il confronto con il frequentista va fatto alla pari. Con priors vaghe il criterio
+P(Δ > 0 | dati) > 0,95 coincide con il test t **unilaterale** al 5%, con σ stimata in entrambi:
+`power.t.test(..., alternative = "one.sided")` dà gli stessi numeri (0,743 contro 0,745 con 12
+parcelle). Un test bilaterale ha una soglia più severa e una potenza più bassa: la differenza
+viene dalla soglia, non dal metodo.
+:::
+
+## Gli intervalli sono calibrati? Copertura e SBC
+
+Due controlli diversi, entrambi con Stan nel ciclo e un solo disegno (6 parcelle per varietà).
+
+La **copertura** fissa i valori veri (Δ = 0,3, σ = 0,31) e conta quante volte l'intervallo
+credibile al 95% di `diff_vs_testimone` contiene 0,3. È una proprietà frequentista: con priors
+vaghe deve essere vicina a 0,95; con priors informative può allontanarsene anche se il calcolo è
+giusto.
+
+La **calibrazione basata su simulazione** (SBC, Talts e coll. 2018) controlla invece il calcolo.
+Si estraggono i parametri dalle priors **del modello** (anche se pensate per un'altra coltura),
+si simulano i dati, si stima, e si guarda il rango del valore vero tra 200 draws a posteriori.
+Se modello e campionatore sono corretti, il rango è uniforme tra 0 e 200.
+
+```{r}
+m06 <- cmdstan_model("stan/06_anova_una_via.stan")     # compilato una volta sola
+replica <- function(r, mu, sigma) {
+  y <- c(rnorm(r, mu[1], sigma), rnorm(r, mu[2], sigma))
+  fit <- tryCatch(m06$sample(data = list(N = 2 * r, J = 2, g = rep(1:2, each = r), y = y),
+                             chains = 2, parallel_chains = 2, iter_warmup = 500,
+                             iter_sampling = 1000, refresh = 0, show_messages = FALSE),
+                  error = function(e) NULL)              # registra i fit falliti
+  if (is.null(fit)) return(c(ok = 0, diverg = NA, copre = NA, rango_diff = NA, rango_sigma = NA))
+  dd <- as.vector(fit$draws("diff_vs_testimone")); sg <- as.vector(fit$draws("sigma"))
+  vero <- mu[2] - mu[1]; tieni <- seq(10, 2000, by = 10)      # 200 draws diradati
+  c(ok = 1, diverg = sum(fit$diagnostic_summary(quiet = TRUE)$num_divergent),
+    copre = unname(quantile(dd, 0.025) < vero & vero < quantile(dd, 0.975)),
+    rango_diff = sum(dd[tieni] < vero), rango_sigma = sum(sg[tieni] < sigma))
+}
+set.seed(123)
+tempo <- system.time(
+  cop <- t(replicate(200, replica(6, mu = c(4, 4.3), sigma = 0.31))))
+c(riuscite = sum(cop[, "ok"]), divergenze = sum(cop[, "diverg"], na.rm = TRUE),
+  copertura = mean(cop[, "copre"], na.rm = TRUE),
+  errore_MC = sqrt(0.95 * 0.05 / 200), secondi = unname(tempo["elapsed"]))
+set.seed(123)
+sbc <- t(replicate(200, {
+  mu <- rnorm(2, 30, 20); sigma <- rexp(1, 0.2)       # le priors del modello
+  replica(6, mu, sigma)
+}))
+c(riuscite = sum(sbc[, "ok"]), divergenze = sum(sbc[, "diverg"], na.rm = TRUE))
+classi <- function(x) table(cut(x, seq(-0.5, 200.5, length.out = 11)))
+rbind(diff = classi(sbc[, "rango_diff"]), sigma = classi(sbc[, "rango_sigma"]))
+c(chi2_diff = chisq.test(classi(sbc[, "rango_diff"]))$p.value,
+  chi2_sigma = chisq.test(classi(sbc[, "rango_sigma"]))$p.value)
+```
+
+Copertura: 0,965 su 200 esperimenti. L'**errore Monte Carlo** di una proporzione stimata su
+$M$ repliche è $\sqrt{p(1-p)/M}$, qui 0,015: 0,965 è compatibile con 0,95. Con 200 repliche non
+si distingue 0,95 da 0,93; per farlo ne servono circa 2000. Ogni tabella di simulazione
+dovrebbe riportare questo errore.
+
+SBC: 200 fit riusciti su 200, nessuna divergenza. I ranghi divisi in 10 classi vanno da 12 a 27
+per la differenza e da 11 a 29 per σ, con 20 attesi per classe; il test χ² dà 0,14 e 0,18.
+Nessun segno di errore nel modello o nel campionatore. Un rango ammassato agli estremi
+indicherebbe posteriori troppo strette; uno ammassato al centro, troppo larghe.[^sbc]
+
+[^sbc]: Talts S., Betancourt M., Simpson D., Vehtari A., Gelman A. (2018). Validating Bayesian
+inference algorithms with simulation-based calibration. arXiv:1804.06788.
+
+## Il costo del calcolo
+
+I 200 fit della copertura hanno richiesto 993 secondi, circa 5 s l'uno, quasi
+tutti spesi ad avviare il programma e non a campionare. Tre regole pratiche:
+
+- **compilare una volta sola**, fuori dal ciclo (`cmdstan_model()`), e riusare l'oggetto;
+- **parallelizzare le repliche, non le catene**: due catene brevi bastano per una proporzione,
+  e su più core conviene lanciare più repliche insieme (per esempio con `parallel::parLapply`,
+  caricando `cmdstanr` in ogni processo) con semi diversi e registrati;
+- **registrare i fit falliti e le divergenze** invece di scartarli in silenzio: un disegno in
+  cui il modello fallisce spesso è già un'informazione. Qui 200 fit su 200 sono riusciti,
+  con 0 divergenze.
+
+La scorciatoia con la t serve a esplorare molti disegni in pochi secondi; Stan nel ciclo serve a
+confermare il disegno scelto e a controllare copertura e calcolo.
+
+## Bayesiano e frequentista a confronto
+
+Il capitolo non ha una sezione di riferimento frequentista, perché il confronto è già nel testo.
+La nota a margine di "Potenza o assurance?" mostra che, con priors vaghe, il criterio
+P(Δ > 0) > 0,95 dà la stessa potenza di `power.t.test(..., alternative = "one.sided")`: la
+differenza con un test bilaterale sta nella soglia, non nel metodo. Quello che il frequentista
+classico non fa è l'assurance, cioè la media della potenza su un effetto incerto; la copertura,
+invece, è una proprietà frequentista che serve anche a controllare un modello bayesiano.
+
+## Il grafico
+
+![Esperimenti simulati: quanto spesso si supera la soglia 0,95. Ogni curva riassume 20 000 esperimenti simulati.](grafici/cap40.png){width=100%}
+
+![Sopra: potenza con Δ fissato e assurance con prior di disegno (scorciatoia t). Sotto: ranghi SBC di 200 esperimenti stimati con Stan. Ottenuto dai campioni a posteriori sui dati simulati.](grafici/cap40_assurance.png){width=100%}
+
+## Esercizio
+
+Ripeti per una differenza di 0,5 t/ha: quante parcelle per varietà servono per una potenza di
+almeno 0,8? E per un'assurance di almeno 0,8, con prior di disegno Δ ~ N(0,5; 0,15)?
+
+*Che cosa allena.* L'esercizio rifà il calcolo della numerosità per un effetto più grande, con la
+scorciatoia t del capitolo e dati simulati. Serve a vedere quanto le repliche dipendano dalla
+differenza che si vuole riconoscere, e quanto costi ammettere che effetto e σ sono incerti.
+Confronta la prima numerosità che supera 0,8 di potenza con quella che supera 0,8 di assurance, e
+ricorda l'errore Monte Carlo. Soluzione svolta: [Esercizio 40](esercizi/es40.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 40: "Numerosità campionaria per simulazione".
+Idea del capitolo: progettare un esperimento simulando i dati che potrebbe produrre; probabilità di successo di un criterio bayesiano in funzione delle repliche; potenza (effetto fissato) e assurance (effetto incerto); copertura e calibrazione basata su simulazione (SBC).
+</contesto>
+
+<dati>
+la deviazione standard di parcella dell'avena di agridat::john.alpha stimata nel capitolo 35 (0,31 t/ha).
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/06_anova_una_via.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Ripeti per una differenza di 0,5 t/ha: quante parcelle per varietà servono per una potenza di almeno 0,8? E per un'assurance di almeno 0,8, con prior di disegno Δ ~ N(0,5; 0,15) e σ lognormale intorno a 0,31?»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Esperimenti simulati: quanto spesso si supera la soglia 0,95") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 40 ("Numerosità campionaria per simulazione") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+la deviazione standard di parcella dell'avena di agridat::john.alpha stimata nel capitolo 35 (0,31 t/ha).
+
+## Passi
+1. Scrivi il modello Stan (stan/06_anova_una_via.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Ripeti per una differenza di 0,5 t/ha: quante parcelle per varietà servono per una potenza di almeno 0,8? E per un'assurance di almeno 0,8, con prior di disegno Δ ~ N(0,5; 0,15) e σ lognormale intorno a 0,31?»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Esperimenti simulati: quanto spesso si supera la soglia 0,95" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 40 ("Numerosità campionaria per simulazione") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: progettare un esperimento simulando i dati che potrebbe produrre; probabilità di successo di un criterio bayesiano in funzione delle repliche; potenza (effetto fissato) e assurance (effetto incerto); copertura e calibrazione basata su simulazione (SBC).
+
+Dati: la deviazione standard di parcella dell'avena di agridat::john.alpha stimata nel capitolo 35 (0,31 t/ha).
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/06_anova_una_via.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Ripeti per una differenza di 0,5 t/ha: quante parcelle per varietà servono per una potenza di almeno 0,8? E per un'assurance di almeno 0,8, con prior di disegno Δ ~ N(0,5; 0,15) e σ lognormale intorno a 0,31?»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Esperimenti simulati: quanto spesso si supera la soglia 0,95" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

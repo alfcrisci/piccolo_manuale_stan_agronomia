@@ -1,0 +1,153 @@
+# Conteggi con molti zeri: Poisson zero-inflazionata
+
+**Dati reali:** `agridat::beall.webworms`, larve di *Loxostege* (webworm) contate in 1300
+unità di un campo di bietola, 4 trattamenti insetticidi (nessuno, contatto, arseniato di
+piombo, entrambi) in blocchi (Beall, 1940). Più della metà dei conteggi è zero.
+
+**Idee nuove:** *modello di mistura scritto con `target +=` e `log_sum_exp`; zeri "strutturali" contro zeri "per caso"; un interruttore nei dati per stimare due modelli con lo stesso file.*
+
+$$P(y = 0) = \theta + (1-\theta)\,e^{-\lambda}, \qquad P(y = k) = (1-\theta)\,\text{Poisson}(k \mid \lambda),\ k > 0$$
+
+## Dati
+
+```{r}
+library(cmdstanr); library(posterior); library(agridat)
+data(beall.webworms)
+dat <- beall.webworms
+mean(dat$y == 0)
+with(dat, tapply(y, trt, function(v) c(media = mean(v), varianza = var(v), zeri = mean(v == 0))))
+```
+
+## Riferimento frequentista
+
+```{r}
+library(pscl)
+mf <- zeroinfl(y ~ trt | trt, data = dat, dist = "poisson")
+summary(mf)
+```
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/31_zero_inflazionata.stan"), sep = "\n")
+```
+
+## Stima: Poisson contro ZIP
+
+```{r}
+lista <- list(N = nrow(dat), J = 4, B = nlevels(dat$block),
+              trt = as.integer(dat$trt), blk = as.integer(dat$block), y = dat$y)
+m30 <- cmdstan_model("stan/31_zero_inflazionata.stan")
+fit_p   <- m30$sample(data = c(lista, zi = 0), chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+fit_zip <- m30$sample(data = c(lista, zi = 1), chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+fit_zip$summary(c("theta", "media_attesa", "p_zero"))
+loo::loo_compare(fit_p$loo(), fit_zip$loo())
+```
+
+Confronta `p_zero` (zeri previsti) con la quota di zeri osservata per trattamento:
+il modello migliore li riproduce entrambi.
+
+## Bayesiano e frequentista a confronto
+
+`zeroinfl` del pacchetto `pscl` stima la stessa mistura per massima verosimiglianza, con il
+trattamento sia nella parte di conteggio sia in quella degli zeri; il confronto con la Poisson si fa
+di solito con AIC o test di Vuong. La struttura del modello è la stessa. Stan aggiunge gli effetti
+dei blocchi, che il modello `mf` non contiene. Dà la quota di zeri strutturali `theta`, la media
+attesa e la probabilità di zero prevista `p_zero` con il loro intervallo. Il LOO confronta Poisson e
+ZIP sulla capacità di prevedere nuovi conteggi.
+
+## Il grafico
+
+![Poisson con zeri in eccesso per trattamento (beall.webworms). Ottenuto dai campioni a posteriori sui dati reali.](grafici/cap31.png){width=100%}
+
+## Esercizio
+
+Prova la binomiale negativa (capitolo 13) con gli effetti di blocco: è meglio della ZIP?
+Le larve si spostano poco e le uova sono deposte a gruppi: quale modello ha più senso biologico?
+
+*Che cosa allena.* Gli zeri in eccesso hanno due spiegazioni possibili: zeri strutturali oppure
+conteggi aggregati. L'esercizio mette a confronto la ZIP con una binomiale negativa che ha gli
+effetti di blocco. Guarda la differenza di `elpd` e il suo errore standard nel confronto LOO, le
+probabilità di zero previste e quale modello ha più senso biologico. Soluzione svolta: [Esercizio
+31](esercizi/es31.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 31: "Conteggi con molti zeri: Poisson zero-inflazionata".
+Idea del capitolo: modello di mistura scritto con target += e log_sum_exp; zeri "strutturali" contro zeri "per caso"; un interruttore nei dati per stimare due modelli con lo stesso file.
+</contesto>
+
+<dati>
+agridat::beall.webworms, larve di nottua (webworm) contate in 1300 unità di un campo di bietola. I 4 trattamenti sono: nessuno, insetticida di contatto, arseniato di piombo, entrambi; le unità sono in blocchi (Beall, 1940). Più della metà dei conteggi è zero.
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/31_zero_inflazionata.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Prova la binomiale negativa del capitolo 13 con gli effetti di blocco: è migliore della ZIP?»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Poisson con zeri in eccesso per trattamento (beall.webworms)") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 31 ("Conteggi con molti zeri: Poisson zero-inflazionata") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+agridat::beall.webworms, larve di nottua (webworm) contate in 1300 unità di un campo di bietola. I 4 trattamenti sono: nessuno, insetticida di contatto, arseniato di piombo, entrambi; le unità sono in blocchi (Beall, 1940). Più della metà dei conteggi è zero.
+
+## Passi
+1. Scrivi il modello Stan (stan/31_zero_inflazionata.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Prova la binomiale negativa del capitolo 13 con gli effetti di blocco: è migliore della ZIP?»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Poisson con zeri in eccesso per trattamento (beall.webworms)" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 31 ("Conteggi con molti zeri: Poisson zero-inflazionata") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: modello di mistura scritto con target += e log_sum_exp; zeri "strutturali" contro zeri "per caso"; un interruttore nei dati per stimare due modelli con lo stesso file.
+
+Dati: agridat::beall.webworms, larve di nottua (webworm) contate in 1300 unità di un campo di bietola. I 4 trattamenti sono: nessuno, insetticida di contatto, arseniato di piombo, entrambi; le unità sono in blocchi (Beall, 1940). Più della metà dei conteggi è zero.
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/31_zero_inflazionata.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Prova la binomiale negativa del capitolo 13 con gli effetti di blocco: è migliore della ZIP?»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Poisson con zeri in eccesso per trattamento (beall.webworms)" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

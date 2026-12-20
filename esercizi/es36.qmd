@@ -1,0 +1,33 @@
+---
+title: "Esercizio 36 — Disegni aumentati"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [36](../36_augmented.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
+verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni).
+:::
+
+**Testo.** Stima le linee come effetti fissi indipendenti (senza gerarchia): come cambiano le linee in testa alla classifica e le loro probabilità di battere i testimoni?
+
+**Soluzione.** `esercizi/stan/es36_fissi.stan`: ogni genotipo ha una media con prior vaga, senza `m0` e `s_g`.
+
+```{r}
+f_fix <- cmdstan_model("esercizi/stan/es36_fissi.stan")$sample(data = lista, seed = 123)
+```
+
+**Risultato sui dati reali** (`agridat::scott.augmented`, kg/ha)
+
+| Linea | Resa gerarchica | P(batte i testimoni) | Resa con effetti fissi | P(batte i testimoni) |
+| --- | --- | --- | --- | --- |
+| Bert | 4323 | 0,66 | 4587 | 0,88 |
+| Hark | 4168 | 0,49 | 4348 | 0,66 |
+| BSR101 | 4078 | 0,36 | 4216 | 0,49 |
+| Hodgson78 | 4052 | 0,32 | 4188 | 0,45 |
+| Coles | 4020 | 0,28 | 4121 | 0,36 |
+
+![Grafico dell'esercizio 36](grafici/es36.png){width=100%}
+
+**Commento.** Senza gerarchia le linee in testa sembrano migliori e più sicure. È la “maledizione del vincitore”: una linea vista una sola volta e finita prima deve parte del suo vantaggio al caso. La gerarchia corregge questo ottimismo, ed è per questo che i programmi di selezione usano i BLUP.

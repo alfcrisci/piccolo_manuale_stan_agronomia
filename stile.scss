@@ -1,0 +1,23 @@
+/*-- scss:defaults --*/
+// Impaginazione ispirata a E. R. Tufte: carta avorio, serif leggibile, testo in colonna stretta,
+// note e didascalie a margine (vedi _quarto.yml: reference-location, fig-cap-location).
+$body-bg: #fffff8;
+$body-color: #111111;
+$font-family-sans-serif: "ETBembo", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+$headings-font-weight: 400;
+$link-color: #8b1a1a;
+$code-block-bg: #f4f4ec;
+
+/*-- scss:rules --*/
+body { font-size: 1.08rem; line-height: 1.6; }
+h1, h2, h3 { font-style: italic; }
+h1 { font-size: 2rem; }
+h2 { font-size: 1.45rem; margin-top: 2.2rem; }
+p { hyphens: auto; }
+// tabelle sobrie: solo righe orizzontali essenziali
+table { border-top: 1.5px solid #333; border-bottom: 1.5px solid #333; }
+thead th { border-bottom: 1px solid #333 !important; font-weight: 400; font-style: italic; }
+td, th { border: none !important; padding: 0.25rem 0.8rem !important; }
+// note a margine e didascalie in corpo minore
+.column-margin, .margin-caption, figcaption, .footnotes { font-size: 0.85rem; color: #333; line-height: 1.4; }
+img { background: #fffff8; }

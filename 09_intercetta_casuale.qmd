@@ -1,0 +1,173 @@
+# Modello misto: blocchi come effetto casuale
+
+**Dati reali:** `agridat::omer.sorghum`, 18 genotipi di sorgo in blocchi randomizzati con
+4 repliche; usiamo l'ambiente `E6` del Sudan (Omer et al., 2015). Resa convertita in t/ha.
+
+**Idee nuove:** *effetti casuali, varianze come parametri, parametrizzazione centrata e non centrata, diagnostica delle divergenze.*
+
+$$y_i = \mu_{g[i]} + u_{b[i]} + e_i, \qquad u_b \sim \text{Normale}(0, \sigma_b), \qquad e_i \sim \text{Normale}(0, \sigma)$$
+
+## Dati
+
+```{r}
+library(cmdstanr); library(posterior); library(lme4); library(agridat)
+data(omer.sorghum)
+dat <- droplevels(subset(omer.sorghum, env == "E6"))
+dat$y <- dat$yield / 1000                     # da kg/ha a t/ha
+with(dat, tapply(y, rep, mean))               # medie dei blocchi
+```
+
+## Riferimento frequentista
+
+```{r}
+mf <- lmer(y ~ 0 + gen + (1 | rep), data = dat)
+VarCorr(mf)
+```
+
+## Due versioni dello stesso modello
+
+Versione **centrata** (`stan/09_intercetta_casuale_centrata.stan`): `u ~ normal(0, sigma_b)`.
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/09_intercetta_casuale_centrata.stan"), sep = "\n")
+```
+
+Versione **non centrata** (`stan/09_intercetta_casuale.stan`): `u = sigma_b * z`, `z ~ std_normal()`.
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/09_intercetta_casuale.stan"), sep = "\n")
+```
+
+## Stima e confronto
+
+```{r}
+lista <- list(N = nrow(dat), J = nlevels(dat$gen), B = nlevels(dat$rep),
+              g = as.integer(dat$gen), blk = as.integer(dat$rep), y = dat$y)
+m_c  <- cmdstan_model("stan/09_intercetta_casuale_centrata.stan")
+m_nc <- cmdstan_model("stan/09_intercetta_casuale.stan")
+fit_c  <- m_c$sample(data = lista, chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+fit_nc <- m_nc$sample(data = lista, chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+fit_c$diagnostic_summary()
+fit_nc$diagnostic_summary()
+fit_nc$summary(c("sigma_b", "sigma", "icc"))
+```
+
+Con soli 4 blocchi i dati dicono poco su `sigma_b`. Nella versione centrata, quando
+`sigma_b` è piccola anche gli `u` devono essere piccolissimi: la posteriori ha la forma
+di un imbuto che il campionatore fatica a esplorare. La versione non centrata separa
+`z` da `sigma_b`. Se restano divergenze si alza `adapt_delta` a 0,99.
+
+Regola pratica: versione non centrata quando i gruppi sono pochi o con pochi dati;
+versione centrata quando ogni gruppo ha molti dati. Nel dubbio si provano entrambe.
+
+```{r}
+bayesplot::mcmc_scatter(fit_c$draws(c("u[1]", "sigma_b")),
+                        transformations = list(sigma_b = "log"),
+                        np = bayesplot::nuts_params(fit_c))
+```
+
+## Bayesiano e frequentista a confronto
+
+`lmer` stima lo stesso modello misto con la massima verosimiglianza ristretta (REML) e dà un solo
+numero per ciascuna varianza. I due approcci stimano gli stessi parametri: medie dei genotipi,
+varianza dei blocchi e varianza residua. La differenza sta nella varianza dei blocchi: Stan restituisce per `sigma_b` una
+distribuzione intera, che mostra quanto poco quattro blocchi dicano su quella varianza. Con molti
+blocchi le due stime si avvicinano; con pochi blocchi una stima puntuale può finire a zero, mentre
+la prior debole su `sigma_b` rende onesta l'incertezza, che si propaga a medie, confronti e `icc`.
+Il prezzo è il campionamento: servono la versione non centrata e il controllo delle divergenze.
+
+## Il grafico
+
+![Sorgo, ambiente E6: medie dei 18 genotipi. Ottenuto dai campioni a posteriori sui dati reali.](grafici/cap09.png){width=100%}
+
+## Esercizio
+
+Ripeti con l'ambiente `E3`: le conclusioni su `sigma_b` cambiano?
+
+*Che cosa allena.* Ristimare lo stesso modello su un altro ambiente mostra quanto la stima di una
+varianza dipenda dai dati quando i livelli sono pochi. Guarda l'ampiezza dell'intervallo di
+`sigma_b` e dell'`icc`, e controlla le divergenze nella versione non centrata. Soluzione svolta:
+[Esercizio 09](esercizi/es09.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 9: "Modello misto: blocchi come effetto casuale".
+Idea del capitolo: effetti casuali, varianze come parametri, parametrizzazione centrata e non centrata, diagnostica delle divergenze.
+</contesto>
+
+<dati>
+agridat::omer.sorghum, 18 genotipi di sorgo in blocchi randomizzati con 4 repliche, ambiente E6 del Sudan (Omer et al., 2015, un lavoro anch'esso bayesiano); resa convertita da kg/ha a t/ha.
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/09_intercetta_casuale.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Ripeti con l'ambiente E3: le conclusioni su sigma_b cambiano?»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Sorgo, ambiente E6: medie dei 18 genotipi") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 9 ("Modello misto: blocchi come effetto casuale") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+agridat::omer.sorghum, 18 genotipi di sorgo in blocchi randomizzati con 4 repliche, ambiente E6 del Sudan (Omer et al., 2015, un lavoro anch'esso bayesiano); resa convertita da kg/ha a t/ha.
+
+## Passi
+1. Scrivi il modello Stan (stan/09_intercetta_casuale.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Ripeti con l'ambiente E3: le conclusioni su sigma_b cambiano?»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Sorgo, ambiente E6: medie dei 18 genotipi" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 9 ("Modello misto: blocchi come effetto casuale") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: effetti casuali, varianze come parametri, parametrizzazione centrata e non centrata, diagnostica delle divergenze.
+
+Dati: agridat::omer.sorghum, 18 genotipi di sorgo in blocchi randomizzati con 4 repliche, ambiente E6 del Sudan (Omer et al., 2015, un lavoro anch'esso bayesiano); resa convertita da kg/ha a t/ha.
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/09_intercetta_casuale.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Ripeti con l'ambiente E3: le conclusioni su sigma_b cambiano?»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Sorgo, ambiente E6: medie dei 18 genotipi" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

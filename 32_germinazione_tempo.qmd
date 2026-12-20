@@ -1,0 +1,162 @@
+# Tempo alla germinazione con dati censurati
+
+**Dati reali:** `drc::chickweed`, germinazione di *Stellaria media*: 200 semi controllati a
+intervalli; per ogni intervallo si conta quanti semi hanno germinato. Chi non ha germinato a
+fine prova è un dato censurato.
+
+**Idee nuove:** *verosimiglianza scritta "a mano" con `target +=`; dati censurati per intervallo e a destra; frazione non germinabile (modello con quota di "immuni").*
+
+Un seme contato tra 30 e 36 ore ha germinato *in qualche momento* di quell'intervallo: la sua
+probabilità è $F(36) - F(30)$. Un seme non germinato a fine prova contribuisce con
+$1 - p\,F(t_{fine})$: forse germinerebbe dopo, forse non è germinabile.
+
+$$F(t) = \frac{1}{1 + (t/t_{50})^{-b}}, \qquad P(\text{germina in } (t_0, t_1]) = p\,[F(t_1) - F(t_0)]$$
+
+## Dati
+
+```{r}
+library(cmdstanr); library(posterior); library(drc)
+data(chickweed)
+chickweed
+sum(chickweed$count)
+```
+
+## Riferimento frequentista
+
+```{r}
+mf <- drm(count ~ start + end, data = chickweed, fct = LL.3(), type = "event")
+summary(mf)   # d = frazione germinata, e = tempo mediano
+```
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/32_germinazione_tempo.stan"), sep = "\n")
+```
+
+## Stima
+
+```{r}
+fine <- chickweed$end; fine[is.infinite(fine)] <- 0
+fit <- cmdstan_model("stan/32_germinazione_tempo.stan")$sample(
+  data = list(K = nrow(chickweed), inizio = chickweed$start, fine = fine,
+              conteggio = chickweed$count, ultimo_aperto = 1),
+  chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+fit$summary(c("p", "t50", "b", "t10", "t90"))
+```
+
+## Curva di germinazione
+
+```{r}
+dr <- as_draws_df(fit); tt <- seq(1, 300, 2)
+cur <- sapply(tt, \(t) dr$p / (1 + (t / dr$t50)^(-dr$b)))
+plot(tt, colMeans(cur), type = "l", lwd = 2, ylim = c(0, max(cur)),
+     xlab = "Ore", ylab = "Frazione germinata")
+lines(tt, apply(cur, 2, quantile, 0.025), lty = 2)
+lines(tt, apply(cur, 2, quantile, 0.975), lty = 2)
+points(chickweed$end, cumsum(chickweed$count) / 200, pch = 16)
+```
+
+## Bayesiano e frequentista a confronto
+
+`drm` con `LL.3()` e `type = "event"` usa la stessa logica: conteggi per intervallo, ultimo
+intervallo aperto, una frazione `d` che germina e un tempo mediano `e`. Sulla curva log-logistica i
+due approcci coincidono. Stan rende esplicita la verosimiglianza con `target +=` e restituisce
+`t10`, `t50` e `t90` come quantità derivate con il loro intervallo, più la banda attorno alla curva.
+Quando pochi semi germinano, la distribuzione a posteriori di `p` e `t50` mostra un'incertezza
+asimmetrica che un errore standard simmetrico non descrive.
+
+## Il grafico
+
+![Germinazione di Stellaria media nel tempo (chickweed). Ottenuto dai campioni a posteriori sui dati reali.](grafici/cap32.png){width=100%}
+
+## Esercizio
+
+Con più lotti o temperature (ad esempio `drc::germination`), rendi `p`, `t50` e `b` specifici
+per gruppo e confronta i `t50`.
+
+*Che cosa allena.* L'esercizio applica lo stesso modello a più gruppi di semi, specie per
+temperatura, con parametri propri per ogni gruppo. È il caso tipico di una prova di germinazione.
+Confronta i `t50` e le quote germinate `p` tra temperature, e guarda l'ampiezza degli intervalli nei
+gruppi con pochi semi germinati. Soluzione svolta: [Esercizio 32](esercizi/es32.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 32: "Tempo alla germinazione con dati censurati".
+Idea del capitolo: verosimiglianza scritta "a mano" con target +=; dati censurati per intervallo e a destra; frazione non germinabile (modello con quota di "immuni").
+</contesto>
+
+<dati>
+drc::chickweed, germinazione di Stellaria media, 200 semi controllati a intervalli fino a circa 280 ore.
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/32_germinazione_tempo.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Con più lotti o temperature (ad esempio drc::germination) rendi p, t50 e b specifici per gruppo e confronta i t50.»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Germinazione di Stellaria media nel tempo (chickweed)") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 32 ("Tempo alla germinazione con dati censurati") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+drc::chickweed, germinazione di Stellaria media, 200 semi controllati a intervalli fino a circa 280 ore.
+
+## Passi
+1. Scrivi il modello Stan (stan/32_germinazione_tempo.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Con più lotti o temperature (ad esempio drc::germination) rendi p, t50 e b specifici per gruppo e confronta i t50.»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Germinazione di Stellaria media nel tempo (chickweed)" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 32 ("Tempo alla germinazione con dati censurati") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: verosimiglianza scritta "a mano" con target +=; dati censurati per intervallo e a destra; frazione non germinabile (modello con quota di "immuni").
+
+Dati: drc::chickweed, germinazione di Stellaria media, 200 semi controllati a intervalli fino a circa 280 ore.
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/32_germinazione_tempo.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Con più lotti o temperature (ad esempio drc::germination) rendi p, t50 e b specifici per gruppo e confronta i t50.»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Germinazione di Stellaria media nel tempo (chickweed)" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

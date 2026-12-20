@@ -1,0 +1,152 @@
+# Poisson misto: quadrato latino con conteggi
+
+**Dati reali:** `agridat::cochran.wireworms`, larve di elateridi (*wireworms*) contate in 25 parcelle
+disposte a quadrato latino 5 × 5, dopo 5 fumiganti del suolo (Cochran, 1938).
+
+**Idee nuove:** *due effetti casuali incrociati (righe e colonne) in un modello di conteggio; effetto casuale di osservazione per la sovradispersione.*
+
+$$y_i \sim \text{Poisson}\big(\exp(\log\lambda_{g[i]} + u_{riga} + u_{colonna} + e_i)\big)$$
+
+## Dati
+
+```{r}
+library(cmdstanr); library(posterior); library(lme4); library(agridat)
+data(cochran.wireworms)
+dat <- cochran.wireworms
+xtabs(worms ~ row + col, dat)
+tapply(dat$worms, dat$trt, mean)
+```
+
+## Riferimento frequentista
+
+```{r}
+dat$oss <- factor(1:nrow(dat))
+mf <- glmer(worms ~ 0 + trt + (1 | row) + (1 | col) + (1 | oss), family = poisson, data = dat)
+fixef(mf); VarCorr(mf)
+```
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/19_poisson_misto.stan"), sep = "\n")
+```
+
+## Stima
+
+```{r}
+fit <- cmdstan_model("stan/19_poisson_misto.stan")$sample(
+  data = list(N = nrow(dat), J = nlevels(dat$trt), R = 5, C = 5, g = as.integer(dat$trt),
+              riga = dat$row, colonna = dat$col, y = dat$worms),
+  chains = 4, parallel_chains = 4, seed = 123, refresh = 0, adapt_delta = 0.99)
+fit$diagnostic_summary()
+fit$summary(c("lambda_tipico", "rapporto_vs_1", "sigma_r", "sigma_c", "sigma_e"))
+```
+
+Con 25 parcelle le tre deviazioni standard sono molto incerte: le priors `normal(0, 0.5)`
+evitano valori assurdi. `rapporto_vs_1` è l'effetto moltiplicativo di ogni fumigante rispetto
+al primo livello.
+
+## Bayesiano e frequentista a confronto
+
+`glmer` con tre effetti casuali (riga, colonna, osservazione) stima lo stesso modello. Sui fumiganti
+le due analisi concordano: tutti lasciano circa da 4 a 6 volte le larve di K, il primo livello. Le
+varianze invece divergono. Con 25 parcelle `glmer` segnala un fit singolare e stima per le colonne
+una deviazione standard praticamente nulla; Stan dà per `sigma_c` una distribuzione con mediana 0,13
+e intervallo al 90% da 0,01 a 0,44. Le priors non inventano variabilità: tengono aperta la
+possibilità che esista. Quell'incertezza entra negli intervalli dei rapporti, che sono larghi e
+asimmetrici (per N, da 2,6 a 12 al 90%).
+
+## Il grafico
+
+![Quadrato latino con conteggi (cochran.wireworms). Ottenuto dai campioni a posteriori sui dati reali.](grafici/cap19.png){width=100%}
+
+## Esercizio
+
+Togli l'effetto di osservazione (`sigma_e`) e confronta i due modelli con LOO.
+
+*Che cosa allena.* Decidere se un termine per la sovradispersione serve davvero. Si stima il modello
+con e senza l'effetto di osservazione e si confrontano i due con LOO. Guarda la differenza di `elpd`
+rispetto al suo errore standard, ma anche i valori di Pareto k: un k alto indica parcelle che il
+modello trova "sorprendenti". Pensa a che cosa ti aspetti per conteggi di insetti. Soluzione svolta:
+[Esercizio 19](esercizi/es19.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 19: "Poisson misto: quadrato latino con conteggi".
+Idea del capitolo: due effetti casuali incrociati (righe e colonne) in un modello di conteggio; effetto casuale di osservazione per la sovradispersione.
+</contesto>
+
+<dati>
+agridat::cochran.wireworms, larve di elateridi (ferretti) contate in 25 parcelle disposte a quadrato latino 5 × 5, dopo 5 fumiganti del suolo (K, M, N, O, P) (Cochran, 1938).
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/19_poisson_misto.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Togli l'effetto di osservazione e confronta i due modelli con LOO.»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Quadrato latino con conteggi (cochran.wireworms)") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 19 ("Poisson misto: quadrato latino con conteggi") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+agridat::cochran.wireworms, larve di elateridi (ferretti) contate in 25 parcelle disposte a quadrato latino 5 × 5, dopo 5 fumiganti del suolo (K, M, N, O, P) (Cochran, 1938).
+
+## Passi
+1. Scrivi il modello Stan (stan/19_poisson_misto.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Togli l'effetto di osservazione e confronta i due modelli con LOO.»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Quadrato latino con conteggi (cochran.wireworms)" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 19 ("Poisson misto: quadrato latino con conteggi") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: due effetti casuali incrociati (righe e colonne) in un modello di conteggio; effetto casuale di osservazione per la sovradispersione.
+
+Dati: agridat::cochran.wireworms, larve di elateridi (ferretti) contate in 25 parcelle disposte a quadrato latino 5 × 5, dopo 5 fumiganti del suolo (K, M, N, O, P) (Cochran, 1938).
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/19_poisson_misto.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Togli l'effetto di osservazione e confronta i due modelli con LOO.»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Quadrato latino con conteggi (cochran.wireworms)" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

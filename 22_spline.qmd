@@ -1,0 +1,166 @@
+# Trend non lineare con spline penalizzate
+
+**Dati reali:** `agridat::nass.wheat`, resa media del frumento in Kansas dal 1866 al 2011
+(USDA-NASS), in t/ha. Per 70 anni la resa è quasi ferma, poi cresce con le varietà
+semi-nane e i concimi.
+
+**Idee nuove:** *base di funzioni calcolata in R e passata come matrice; penalizzazione bayesiana con una passeggiata aleatoria sui coefficienti (P-spline).*
+
+$$\mu_t = \sum_k B_k(t)\,\beta_k, \qquad \beta_k = \beta_{k-1} + \tau z_k$$
+
+## Dati
+
+```{r}
+library(cmdstanr); library(posterior); library(splines); library(agridat)
+data(nass.wheat)
+dat <- subset(nass.wheat, state == "Kansas")
+dat$y <- dat$yield * 0.06725
+plot(dat$year, dat$y, pch = 16, cex = 0.6, xlab = "Anno", ylab = "Resa (t/ha)")
+```
+
+## Base B-spline
+
+```{r}
+Bmat <- bs(dat$year, df = 15, degree = 3, intercept = TRUE)   # 15 funzioni base
+matplot(dat$year, Bmat, type = "l", lty = 1, ylab = "Funzioni base")
+```
+
+## Riferimento frequentista
+
+```{r}
+mf <- mgcv::gam(y ~ s(year, k = 15), data = dat)
+```
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/22_spline.stan"), sep = "\n")
+```
+
+## Stima
+
+```{r}
+fit <- cmdstan_model("stan/22_spline.stan")$sample(
+  data = list(T = nrow(dat), K = ncol(Bmat), Bmat = unclass(Bmat), y = dat$y),
+  chains = 4, parallel_chains = 4, seed = 123, refresh = 0, adapt_delta = 0.95)
+fit$summary(c("tau", "sigma"))
+
+mu <- fit$draws("mu", format = "matrix")
+plot(dat$year, dat$y, pch = 16, cex = 0.6)
+lines(dat$year, colMeans(mu), lwd = 2)
+lines(dat$year, apply(mu, 2, quantile, 0.025), lty = 2)
+lines(dat$year, apply(mu, 2, quantile, 0.975), lty = 2)
+lines(dat$year, predict(mf), col = "red")
+```
+
+## Quando è cominciata la crescita?
+
+```{r}
+inc <- fit$draws("incremento", format = "matrix")
+p_crescita <- colMeans(inc > 0.01)          # P(aumento > 0,01 t/ha all'anno)
+plot(dat$year[-1], p_crescita, type = "l", ylab = "P(crescita > 0,01 t/ha/anno)")
+```
+
+## Bayesiano e frequentista a confronto
+
+`mgcv::gam` stima una spline penalizzata e sceglie il grado di lisciatura con un criterio
+automatico; poi, di norma, lo tratta come noto. Le due analisi vedono la stessa dispersione intorno
+alla curva: deviazione standard residua 0,27 t/ha con `gam`, 0,28 con Stan, e il codice disegna le
+due curve insieme per confrontarle. Stan stima la penalizzazione `tau` insieme alla curva, quindi
+l'incertezza sulla lisciatura entra nella banda. E risponde a domande sulla forma: la probabilità
+che la resa cresca più di 0,01 t/ha all'anno, anno per anno, si calcola dagli stessi campioni.
+
+## Il grafico
+
+![Trend non lineare del frumento in Kansas, 1866–2011. Ottenuto dai campioni a posteriori sui dati reali.](grafici/cap22.png){width=100%}
+
+## Esercizio
+
+Prova con `df = 30`: grazie alla penalizzazione la curva resta liscia.
+
+*Che cosa allena.* Capire che in una P-spline conta la penalizzazione più del numero di basi. Si
+raddoppiano le funzioni base, da 15 a 30, e si ristima. Guarda `tau`, `sigma` e la forma della
+curva: se la curva resta liscia, la passeggiata aleatoria sui coefficienti sta facendo il suo
+lavoro. Controlla anche le divergenze, perché con più coefficienti la geometria si complica.
+Soluzione svolta: [Esercizio 22](esercizi/es22.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 22: "Trend non lineare con spline penalizzate".
+Idea del capitolo: base di funzioni calcolata in R e passata come matrice; penalizzazione bayesiana con una passeggiata aleatoria sui coefficienti (P-spline).
+</contesto>
+
+<dati>
+agridat::nass.wheat, resa media del frumento in Kansas dal 1866 al 2011 (USDA-NASS), in t/ha.
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/22_spline.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Prova con df = 30: grazie alla penalizzazione la curva resta liscia.»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Trend non lineare del frumento in Kansas, 1866–2011") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 22 ("Trend non lineare con spline penalizzate") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+agridat::nass.wheat, resa media del frumento in Kansas dal 1866 al 2011 (USDA-NASS), in t/ha.
+
+## Passi
+1. Scrivi il modello Stan (stan/22_spline.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Prova con df = 30: grazie alla penalizzazione la curva resta liscia.»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Trend non lineare del frumento in Kansas, 1866–2011" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 22 ("Trend non lineare con spline penalizzate") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: base di funzioni calcolata in R e passata come matrice; penalizzazione bayesiana con una passeggiata aleatoria sui coefficienti (P-spline).
+
+Dati: agridat::nass.wheat, resa media del frumento in Kansas dal 1866 al 2011 (USDA-NASS), in t/ha.
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/22_spline.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Prova con df = 30: grazie alla penalizzazione la curva resta liscia.»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Trend non lineare del frumento in Kansas, 1866–2011" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

@@ -1,0 +1,26 @@
+---
+title: "Esercizio 11 — Pendenze casuali"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [11](../11_pendenze_casuali.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
+verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni).
+:::
+
+**Testo.** Qual è la probabilità che la risposta all'azoto a Knoxville nel 1966 sia inferiore a 5 q/ha per 100 kg di N?
+
+**Soluzione.**
+
+```{r}
+p <- fit$draws("pendenza_campo[10]", format = "matrix")   # Knoxville 1966
+mean(p < 5)
+```
+
+**Risultato sui dati reali.** La pendenza di Knoxville 1966 è 7,3 q/ha per 100 kg N (da −4,4 a 21,5); la probabilità che sia sotto 5 è **0,41**. Per confronto, gli altri campi vanno da 12 (Knoxville 1965) a 30 q/ha (Jackson 1963).
+
+![Grafico dell'esercizio 11](grafici/es11.png){width=100%}
+
+**Commento.** Knoxville 1966 è il campo che risponde meno, ma l'incertezza è ampia. Il modello gerarchico avvicina la sua pendenza a quella media: senza gerarchia la stima sarebbe ancora più bassa e più incerta.

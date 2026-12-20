@@ -1,0 +1,60 @@
+---
+title: "Esercizio 46 — Più sensori, una misura: errore di misura"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [46](../46_fusione_sensori.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti: `letture`, `celle`, `nni`) e usa percorsi relativi alla cartella del progetto.
+I risultati sono stati verificati campionando con Stan sui dati simulati (4 catene, 1000 + 1000
+iterazioni, seed 123). Script completo: `esercizi/grafici/script/es46.R`.
+:::
+
+**Testo.** Rifai la mappa con un solo sensore: prima solo il sensore 1, poi solo il sensore 3 trattato
+come se fosse tarato. Quante celle restano incerte e quante cambiano classe rispetto alla fusione dei tre?
+
+**Soluzione.** Con una sola lettura per cella il modello diventa `esercizi/stan/es46_un_sensore.stan`.
+L'NNI latente è integrato analiticamente (lettura ~ N(μ, √(τ² + σ²))) e poi estratto nelle generated
+quantities: tenerlo come parametro, con un solo dato per cella, produce un imbuto tra τ, σ e i 100
+valori (E-BFMI sotto 0,3 in tutte le catene). Per il sensore 3 dichiariamo lo stesso errore del
+riferimento (0,035), come farebbe chi lo crede tarato.
+
+```{r}
+m1 <- cmdstan_model("esercizi/stan/es46_un_sensore.stan")
+un_sensore <- function(s) {
+  l <- letture[letture$sensore == s, ]
+  f <- m1$sample(data = list(C = nrow(l), lettura = l$nni_letto, sigma_dich = 0.035),
+                 chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+  print(f$summary(c("mu", "tau", "sigma")))
+  list(celle = l$cella, nni = f$draws("nni", format = "matrix"))
+}
+s1 <- un_sensore(1); s3 <- un_sensore(3)
+confronta <- function(x, idx) {
+  p <- colMeans(x < 0.80)
+  c(sd_cella = mean(apply(x, 2, sd)), incerte_pct = 100 * mean(p > 0.1 & p < 0.9),
+    sicure_sotto = sum(p > 0.9),
+    cambiano_classe = sum((colMeans(x) < 0.80) != (colMeans(nni[, idx]) < 0.80)),
+    spostamento = mean(colMeans(x) - colMeans(nni[, idx])))
+}
+rbind(solo_1 = confronta(s1$nni, s1$celle), solo_3 = confronta(s3$nni, s3$celle))
+```
+
+**Risultato sui dati simulati** (0 divergenze; R-hat massimo 1,004 e 1,002; ESS minimo 854 e 2.388)
+
+| Scenario | Celle | $\tau$ stimato | sd a posteriori per cella | Celle incerte | Sicuramente sotto 0,80 | Cambiano classe | Spostamento medio |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Tre sensori (capitolo) | 100 | 0,054 | 0,025 | 46% | 17 | — | — |
+| Solo sensore 1 | 100 | 0,050 | 0,030 | 60% | 10 | 12 | 0,000 |
+| Solo sensore 3 | 70 | 0,082 | 0,034 | 44% | 5 (11 con la fusione) | 13 | +0,030 |
+
+![Grafico dell'esercizio 46](grafici/es46.png){width=100%}
+
+**Commento.** Con il solo sensore tarato la mappa resta centrata, ma è più incerta: le celle incerte
+salgono dal 46% al 60% e quelle sicuramente carenti scendono da 17 a 10. Gli altri due sensori,
+pur peggiori, aggiungono informazione, a patto di pesarli e tararli. Con il solo sensore 3 gli errori
+sono due e non si vedono dall'interno. Lo scostamento di +0,03 passa tutto nella mappa: le celle
+sicuramente carenti, tra le 70 lette, scendono da 11 a 5. E l'errore vero del sensore (0,069) non è
+quello dichiarato (0,035): la parte in più finisce nella variabilità "vera" tra celle, che sale a
+0,082. Con un solo strumento i dati identificano solo τ² + σ², e la divisione tra le due la decide la
+prior. Un errore di misura sottostimato fa sembrare il campo più variabile di quanto è.

@@ -1,0 +1,165 @@
+# Percentuali di malattia: regressione beta
+
+**Dati reali:** `agridat::acorsi.grayleafspot`, 36 genotipi di mais in 9 ambienti del Brasile,
+2 repliche; quota di area fogliare colpita da cercosporiosi (*gray leaf spot*) (Acorsi et al., 2016).
+
+**Idee nuove:** *distribuzione beta per proporzioni tra 0 e 1, parametrizzata con media e precisione (`beta_proportion`); trattamento degli 0 e degli 1; classifica di resistenza.*
+
+$$y \sim \text{Beta}(\mu, \phi), \qquad \text{logit}(\mu) = \alpha + u_g + u_e$$
+
+## Dati
+
+```{r}
+library(cmdstanr); library(posterior); library(agridat)
+data(acorsi.grayleafspot)
+dat <- acorsi.grayleafspot
+summary(dat$y); mean(dat$y == 0)
+hist(dat$y, breaks = 30)       # molto asimmetrica, tanti valori vicini a zero
+```
+
+La beta non ammette valori esattamente 0 o 1. La correzione più usata
+(Smithson e Verkuilen, 2006) li sposta di poco verso l'interno:
+
+```{r}
+n <- nrow(dat)
+dat$y2 <- (dat$y * (n - 1) + 0.5) / n
+```
+
+## Riferimento frequentista
+
+```{r}
+library(betareg)
+mf <- betareg(y2 ~ gen + env, data = dat)
+summary(mf)$coefficients$precision
+```
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/29_beta.stan"), sep = "\n")
+```
+
+## Stima
+
+```{r}
+fit <- cmdstan_model("stan/29_beta.stan")$sample(
+  data = list(N = n, G = nlevels(dat$gen), E = nlevels(dat$env),
+              gen = as.integer(dat$gen), amb = as.integer(dat$env), y = dat$y2),
+  chains = 4, parallel_chains = 4, seed = 123, refresh = 0, adapt_delta = 0.95)
+fit$summary(c("alfa", "s_g", "s_e", "phi"))
+
+ris <- data.frame(genotipo = levels(dat$gen),
+                  severita = fit$summary("severita_gen")$mean,
+                  rango = fit$summary("rango")$mean)
+head(ris[order(ris$rango), ], 10)     # i più resistenti
+```
+
+## Il modello riproduce i dati?
+
+Prova `y_rep` aggiungendo in `generated quantities`
+`array[N] real y_rep = beta_proportion_rng(inv_logit(alfa + u_g[gen] + u_e[amb]), phi);`
+e confronta con `bayesplot::ppc_dens_overlay`.
+
+## Bayesiano e frequentista a confronto
+
+`betareg` usa la stessa verosimiglianza beta, con media sulla scala logit e una precisione `phi`, ma
+tratta genotipi e ambienti come effetti fissi: dà un coefficiente per livello e un errore standard.
+Stan li tratta come effetti casuali, quindi stima anche le deviazioni standard `s_g` e `s_e`. Dai
+campioni a posteriori ottiene la severità di ogni genotipo in percentuale e il suo rango con
+intervallo: si vede subito quanto è sicuro che un ibrido stia davvero tra i più resistenti. Il
+controllo con `y_rep` verifica infine che il modello riproduca la forma asimmetrica dei dati.
+
+## Il grafico
+
+![Severità della maculatura grigia per ibrido (regressione beta). Ottenuto dai campioni a posteriori sui dati reali.](grafici/cap29.png){width=100%}
+
+## Esercizio
+
+Aggiungi l'interazione genotipo × ambiente come effetto casuale (`matrix[G, E] z_ge`):
+la classifica cambia?
+
+*Che cosa allena.* L'esercizio chiede se la classifica di resistenza regge quando un ibrido può
+comportarsi in modo diverso da un ambiente all'altro. Si aggiunge l'interazione genotipo × ambiente
+come effetto casuale. Guarda `s_ge`, come cambia `phi`, la correlazione tra le due classifiche e
+l'ampiezza degli intervalli dei ranghi. Soluzione svolta: [Esercizio 29](esercizi/es29.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 29: "Percentuali di malattia: regressione beta".
+Idea del capitolo: distribuzione beta per proporzioni tra 0 e 1, parametrizzata con media e precisione (beta_proportion); trattamento degli 0 e degli 1; classifica di resistenza.
+</contesto>
+
+<dati>
+agridat::acorsi.grayleafspot, 36 genotipi di mais in 9 ambienti del Brasile, 2 repliche, quota di foglia colpita da cercosporiosi (Acorsi et al., 2016).
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/29_beta.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Aggiungi l'interazione genotipo × ambiente come effetto casuale (matrix[G, E] z_ge): la classifica di resistenza cambia?»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Severità della maculatura grigia per ibrido (regressione beta)") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 29 ("Percentuali di malattia: regressione beta") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+agridat::acorsi.grayleafspot, 36 genotipi di mais in 9 ambienti del Brasile, 2 repliche, quota di foglia colpita da cercosporiosi (Acorsi et al., 2016).
+
+## Passi
+1. Scrivi il modello Stan (stan/29_beta.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Aggiungi l'interazione genotipo × ambiente come effetto casuale (matrix[G, E] z_ge): la classifica di resistenza cambia?»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Severità della maculatura grigia per ibrido (regressione beta)" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 29 ("Percentuali di malattia: regressione beta") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: distribuzione beta per proporzioni tra 0 e 1, parametrizzata con media e precisione (beta_proportion); trattamento degli 0 e degli 1; classifica di resistenza.
+
+Dati: agridat::acorsi.grayleafspot, 36 genotipi di mais in 9 ambienti del Brasile, 2 repliche, quota di foglia colpita da cercosporiosi (Acorsi et al., 2016).
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/29_beta.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Aggiungi l'interazione genotipo × ambiente come effetto casuale (matrix[G, E] z_ge): la classifica di resistenza cambia?»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Severità della maculatura grigia per ibrido (regressione beta)" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

@@ -1,0 +1,122 @@
+# Introduzione {.unnumbered}
+
+**Scopo del manuale:** Sembra che le cose cambino in fretta in questi anni frenetici. In questo fine 2026 dove congetture e teoremi destinati a durare secoli cadono come birilli sotto i colpi dei modelli linguistici più avanzati tante cose vanno fissate e riviste. Se per un attimo prestiamo attenzione alle parole dei nostri colleghi più avvezzi all'informatica spesso ricorre la frase: “È un anno che non scrivo codice e faccio 10 volte le cose di prima”. Questo prima era semplicemente uno o due anni fa. Ora mettere ricercatori, tecnici e studenti di agronomia in grado di analizzare i propri esperimenti con Stan, che è lo stato dell'arte della computazione bayesiana, è una delle condivisioni prioritarie da fare per dare ordine alla capacità di fare reale inferenza nel campo delle scienze agronomiche. Significa saper scrivere il modello adatto al disegno sperimentale e al tipo di dato, stimarlo in una piattaforma di analisi come R-stat, controllarne l'affidabilità e tradurre i risultati in risposte agronomiche: probabilità, soglie di convenienza, dosi ottimali, previsioni. Il percorso di questo manuale è fatto di 48 esempi brevi: i primi 40 su dati reali della sperimentazione, gli ultimi 8 (parte *Dalla stima alla decisione*) su dati simulati a partire da dati di campo, realistici ma non sperimentali. Ogni capitolo aggiunge una sola idea nuova e confronta il risultato ottenuto con gli strumenti classici della statistica bayesiana rispetto a quelli ottenuti con l'analisi frequentista che diamo per scontato di conoscere. Il manuale ha anche un altro obiettivo: quello di avviare una prassi di utilizzo delle piattaforme di “intelligenza artificiale” che diventano un ausilio oggi sempre più indispensabile. Sperando di fare cosa utile abbiamo fatto questo piccolo contributo.
+
+**Licenza:** © 2026 Alfonso Crisci e Marco Napoli. Quest'opera è distribuita con licenza Creative Commons Attribuzione 4.0 Internazionale (CC BY 4.0): si può copiarla, ridistribuirla e adattarla per qualsiasi scopo, anche commerciale, a condizione di citare gli autori, indicare la licenza e segnalare le eventuali modifiche. Testo completo: <https://creativecommons.org/licenses/by/4.0/deed.it>.
+
+Ogni capitolo termina con un esercizio; la parte finale *Esercizi svolti* ne riporta la
+soluzione, il risultato sui dati (reali o simulati) e un commento.
+
+## Una piccola storia di Stan
+
+Stan porta il nome di Stanislaw Ulam, il matematico che negli anni Quaranta, a Los Alamos, inventò con Nicholas Metropolis il metodo Monte Carlo: risolvere un problema difficile simulando molte volte un esperimento casuale (Metropolis e Ulam, 1949). Tutti i campionatori bayesiani, compreso quello di Stan, discendono da quell'idea.
+
+Per vent'anni la statistica bayesiana applicata ha usato soprattutto BUGS e poi JAGS, che campionano un parametro alla volta (Gibbs sampling). Funzionano bene sui modelli semplici, ma con i modelli gerarchici, dove molti parametri sono correlati tra loro, le catene avanzano a piccoli passi e possono non convergere mai. Verso il 2010 il gruppo di Andrew Gelman alla Columbia University di New York, con Bob Carpenter, Matthew Hoffman, Daniel Lee e altri, si scontrava proprio con questo limite e decise di scrivere un programma nuovo, costruito su tre ingredienti:
+
+- l'**Hamiltonian Monte Carlo**, che usa il gradiente della posteriori per fare grandi passi in tutte le direzioni insieme;
+- la **differenziazione automatica** in C++, che calcola quel gradiente senza scriverlo a mano;
+- il **No-U-Turn Sampler (NUTS)** di Hoffman e Gelman (2014), che regola da solo la lunghezza dei passi e libera l'utente dalla taratura più delicata.
+
+La versione 1.0 uscì il 30 agosto 2012 e la descrizione di riferimento fu pubblicata nel *Journal of Statistical Software* (Carpenter e colleghi, 2017). Da allora Stan è cresciuto come progetto open source (licenza BSD) curato dallo Stan Development Team, con decine di sviluppatori, interfacce per R (rstan, cmdstanr), Python, Julia e altri linguaggi, e pacchetti costruiti sopra di esso come brms e rstanarm, che scrivono il codice Stan a partire da una formula in stile `lme4`. La conferenza degli utenti, StanCon, si tiene ogni anno; l'edizione 2026 si è svolta a Uppsala, in Svezia. Il linguaggio continua a evolvere: la versione 2.40 è uscita nel settembre 2026, e le ultime versioni hanno aggiunto, per esempio, l'approssimazione di Laplace incorporata. Il codice di questo manuale usa solo costrutti stabili da anni e funziona con tutte le versioni recenti.
+
+## Come compilare il libro
+
+1. Installa i pacchetti (una volta sola):
+
+```{r}
+#| eval: false
+install.packages(c("cmdstanr", "posterior", "bayesplot", "loo"),
+                 repos = c("https://stan-dev.r-universe.dev", getOption("repos")))
+cmdstanr::check_cmdstan_toolchain(fix = TRUE)
+cmdstanr::install_cmdstan()
+install.packages(c("dplyr", "emmeans", "lme4", "drc", "MASS", "nlme",
+                   "multcomp", "mgcv", "statforbiology",
+                   "agricolae", "agridat", "betareg", "ordinal", "pscl", "desplot", "metafor"))   # statforbiology: dati dei capitoli 7 e 8
+```
+
+2. Apri la cartella in RStudio e lancia `quarto render`, oppure il pulsante *Render Book*.
+   La prima compilazione richiede qualche minuto perché ogni modello Stan va compilato in C++.
+
+## Struttura
+
+- `stan/`: un file `.stan` per capitolo
+- `NN_nome.qmd`: testo e codice R di ogni capitolo
+
+Tutti i capitoli usano lo stesso flusso:
+
+```{r}
+#| eval: false
+library(cmdstanr)
+mod <- cmdstan_model("stan/01_media.stan")
+fit <- mod$sample(data = lista_dati, chains = 4, parallel_chains = 4,
+                  iter_warmup = 1000, iter_sampling = 1000, seed = 123)
+fit$summary()
+fit$diagnostic_summary()
+```
+
+Convergenza: `rhat` < 1,01; `ess_bulk` e `ess_tail` > 400; nessuna transizione divergente.
+
+## Scrivere un buon prompt
+
+Un buon prompt è come la descrizione di un esperimento a un collega che non era in campo: dice che cosa si vuole sapere, con quali dati, con quali vincoli e in che forma si vuole la risposta. Queste regole valgono per tutti gli assistenti.
+
+1. **Ruolo e obiettivo in apertura.** "Sei uno statistico esperto di Stan e di sperimentazione agronomica" e subito dopo la domanda agronomica in una frase: "voglio sapere se la varietà nuova rende più del testimone e con quale probabilità".
+2. **Il disegno sperimentale per esteso.** Blocchi, repliche, parcelle principali e sub-parcelle, anni e località, misure ripetute: è l'informazione che manca più spesso ed è quella che cambia il modello.
+3. **La risposta e le sue unità.** Resa in t/ha, conteggi, proporzioni, punteggi ordinali: dal tipo di dato dipende la distribuzione (capitoli 12–13 e 29–32).
+4. **Gli strumenti.** R con cmdstanr e i pacchetti ammessi; chiedi codice completo ed eseguibile, con commenti in italiano.
+5. **I controlli.** Chiedi esplicitamente R-hat < 1,01, ESS > 400, zero transizioni divergenti, controllo predittivo e confronto frequentista: l'assistente li include solo se li chiedi.
+6. **Il formato della risposta.** Per esempio: prima il file .stan, poi lo script R, poi cinque righe di interpretazione per un agronomo.
+7. **Un passo alla volta.** Prima il modello base, poi le estensioni (effetti casuali, covariate, previsione). Un prompt che chiede tutto insieme produce codice più difficile da controllare.
+8. **Itera con gli errori veri.** Se il codice non compila o il campionatore segnala problemi, incolla il messaggio di errore completo e l'output di `fit$diagnostic_summary()`: è il modo più rapido per correggere.
+9. **Vieta le invenzioni.** Aggiungi "se ti manca un'informazione chiedimela, non inventare dati o risultati".
+
+Ogni assistente ha le sue preferenze di forma. Con Claude funzionano bene le sezioni delimitate da etichette (`<contesto>`, `<dati>`, `<compito>`). Con ChatGPT un ruolo iniziale e titoli in stile markdown (`## Obiettivo`, `## Passi`). Con DeepSeek conviene mettere tutte le istruzioni nel messaggio, senza prompt di sistema, chiedere di ragionare passo per passo e indicare con precisione il formato finale. I tre prompt di ogni capitolo seguono queste convenzioni e sono un modello da adattare ai tuoi dati.
+
+## Inserire i dati nel prompt
+
+Il modello sarà buono quanto la descrizione dei dati che l'assistente riceve. Ci sono quattro situazioni tipiche.
+
+- **Dati di un pacchetto R**, come in questo manuale: basta il nome, per esempio `agridat::lasrosas.corn`. Conviene comunque incollare l'output di `str()`, per evitare nomi di colonna sbagliati.
+- **Pochi dati tuoi** (fino a qualche centinaio di righe): incollali con `dput()`, che li rende ricostruibili esattamente in R, oppure allega un file CSV.
+- **Molti dati**: allega il file CSV o Excel e incolla nel prompt solo `str()`, `head()` e `summary()`. Chiedi il codice che legge il file sul tuo computer: la stima si fa in R, non nella chat.
+- **Dati riservati**: invia solo la struttura (`str()`) e chiedi codice che funzioni con quella struttura, oppure simula dati con le stesse colonne.
+
+In R, prima di scrivere il prompt:
+
+```{r}
+#| eval: false
+str(dati)                       # nomi, tipi e livelli delle colonne
+head(dati, 10)                  # prime righe
+summary(dati)                   # intervalli e valori mancanti
+dput(head(dati, 30))            # 30 righe ricostruibili esattamente
+write.csv(dati, "dati_prova.csv", row.names = FALSE)   # file da allegare
+```
+
+Poi descrivi ogni colonna con unità e significato, il disegno e i dati mancanti. Un modello da copiare:
+
+```text
+<dati>
+File allegato: dati_prova.csv (240 righe)
+Colonne:
+- blocco: fattore, 4 livelli (B1–B4)
+- varieta: fattore, 12 livelli; "Testimone" è il controllo
+- azoto: dose di N in kg/ha (0, 60, 120, 180)
+- resa: granella al 13% di umidità, t/ha
+Disegno: split-plot in 4 blocchi, varietà sulle parcelle principali, azoto sulle sub-parcelle.
+Dati mancanti: 3 parcelle perse per grandine (NA in resa).
+Domanda: quale dose di azoto massimizza il margine per ogni varietà?
+</dati>
+```
+
+Regole pratiche: nomi di colonna brevi, senza spazi né accenti; fattori codificati come testo, non come 1, 2, 3; valori mancanti come `NA`, mai come 0; unità di misura e conversioni dichiarate (bushel/acro, q/ha, t/ha). Se il file è grande, controlla i limiti di dimensione dell'assistente e, se serve, invia un campione rappresentativo.
+
+## Gli assistenti AI: Claude, OpenAI, DeepSeek e Mistral
+
+Quattro famiglie di assistenti sono oggi le più usate per scrivere e controllare codice statistico. Tutte scrivono modelli Stan e script R corretti nei casi standard e tutte possono sbagliare nei dettagli: le differenze stanno più nel modo di lavorare che nella qualità di base. Il quadro che segue descrive la situazione di dicembre 2026; modelli e nomi cambiano ogni pochi mesi.
+
+- **Claude (Anthropic).** Assistente disponibile sul web, come app e dentro gli strumenti di lavoro; i modelli attuali sono le famiglie Opus, Sonnet e Haiku. È forte nel ragionamento su testi lunghi e nella scrittura di codice: legge un intero script o un articolo allegato e lo commenta riga per riga, rispetta istruzioni strutturate (le etichette come `<contesto>` dei nostri prompt) e può lavorare su più file. Per i progetti di codice c'è anche Claude Code, che lavora direttamente nella cartella del progetto.
+- **ChatGPT (OpenAI).** L'assistente più diffuso; i modelli attuali appartengono alla famiglia GPT-6. Ha un ambiente in cui esegue codice Python sui file caricati, utile per esplorare i dati prima di passare a R, oltre a ricerca sul web e generazione di immagini. Per lo sviluppo di software OpenAI offre Codex.
+- **DeepSeek.** Laboratorio cinese che pubblica i pesi dei suoi modelli (open weights): l'ultima generazione, DeepSeek-V4 (aprile 2026), ha una versione Pro e una più economica Flash, con modalità di ragionamento esteso. È molto competitivo su matematica e codice e ha un'API a basso costo; i modelli possono anche essere installati su server propri, ma il servizio web elabora i dati in Cina: per dati non pubblicati valgono le cautele della premessa.
+- **Mistral AI.** Azienda francese che sviluppa modelli in parte open weights; il suo assistente, prima chiamato Le Chat, dal 2026 si chiama Vibe e unisce chat, automazione del lavoro e strumenti di programmazione. È l'opzione europea, soggetta alle regole dell'Unione, con la possibilità di installare l'assistente sui server di enti e aziende. Nei capitoli il prompt per Mistral è quello indicato come DeepSeek/Mistral: testo semplice con passi numerati, che i modelli Mistral seguono bene. Conviene chiedere esplicitamente codice R con cmdstanr, perché a una richiesta generica l'assistente tende a rispondere in Python.
+
+Qualunque assistente si scelga, la regola non cambia: il codice si esegue in R, si controllano R-hat, ESS e divergenze, e il risultato si confronta con l'analisi frequentista. È lo stesso percorso di ogni capitolo di questo manuale.

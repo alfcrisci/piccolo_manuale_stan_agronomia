@@ -1,0 +1,38 @@
+---
+title: "Esercizio 15 — Trend con errori AR(1)"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [15](../15_trend_ar1.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
+verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni).
+:::
+
+**Testo.** Confronta con i dati reali del Kansas 2012–2016: sono dentro l'intervallo di previsione?
+
+**Soluzione.**
+
+```{r}
+reali <- c(42, 38, 28, 37, 57) * 0.06725          # bu/acro -> t/ha (NASS)
+yp <- fit$draws("y_prev", format = "matrix")
+data.frame(anno = 2012:2016, reale = reali,
+           q05 = apply(yp, 2, quantile, 0.05), q95 = apply(yp, 2, quantile, 0.95))
+```
+
+**Risultato sui dati reali** (t/ha)
+
+| Anno | Reale | Previsione | Intervallo 90% | Dentro? |
+| --- | --- | --- | --- | --- |
+| 2012 | 2,82 | 2,64 | 1,97 … 3,31 | sì |
+| 2013 | 2,56 | 2,70 | 2,00 … 3,41 | sì |
+| 2014 | 1,88 | 2,72 | 2,02 … 3,41 | no (siccità e gelate) |
+| 2015 | 2,49 | 2,74 | 2,04 … 3,45 | sì |
+| 2016 | 3,83 | 2,76 | 2,07 … 3,45 | no (record storico) |
+
+Fonte dei valori reali: USDA NASS, tramite la tabella delle statistiche del frumento del Kansas.
+
+![Grafico dell'esercizio 15](grafici/es15.png){width=100%}
+
+**Commento.** Tre anni su cinque cadono dentro l'intervallo al 90%: per cinque anni ce ne aspetteremmo circa quattro e mezzo. Gli anni fuori sono eventi estremi (2014 siccità, 2016 record), che un trend con errori normali non prevede. Un modello con errori a code più pesanti (Student t) o con covariate meteo farebbe meglio.

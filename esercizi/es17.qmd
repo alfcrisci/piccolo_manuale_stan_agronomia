@@ -1,0 +1,41 @@
+---
+title: "Esercizio 17 — Misure ripetute"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [17](../17_misure_ripetute.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
+verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni).
+:::
+
+**Testo.** Sostituisci le medie per data con una curva logistica di crescita per trattamento.
+
+**Soluzione.** `esercizi/stan/es17_logistica_crescita.stan`: per ogni trattamento un peso finale `A`, un giorno di crescita più rapida `m` e una scala `s`, con un peso iniziale `L` comune; resta la correlazione tra rilievi della stessa pianta.
+
+```stan
+row_vector[T] mu = to_row_vector(L + (A[k] - L) ./ (1 + exp(-(giorno - m[k]) / s[k])));
+```
+
+```{r}
+Y <- tidyr::pivot_wider(pederson.lettuce.repeated, id_cols = plant, names_from = day, values_from = weight)
+trt <- pederson.lettuce.repeated$trt[match(Y$plant, pederson.lettuce.repeated$plant)]
+fit <- cmdstan_model("esercizi/stan/es17_logistica_crescita.stan")$sample(
+  data = list(P = nrow(Y), T = ncol(Y) - 1, K = 3, trt = as.integer(trt),
+              giorno = as.numeric(names(Y)[-1]), Y = as.matrix(Y[, -1])), seed = 123)
+```
+
+**Risultato sui dati reali** (`agridat::pederson.lettuce.repeated`, peso in g)
+
+| Trattamento | Peso finale A | Giorno di crescita più rapida m | Scala s (giorni) |
+| --- | --- | --- | --- |
+| T1 | 114 (104 … 130) | 35 | 10,6 |
+| T2 | 114 (101 … 133) | 37 | 11,1 |
+| T3 | 89 (84 … 95) | 28 | 7,7 |
+
+Differenza di peso finale T3 − T1: −25 g (−42 … −14). Nessuna divergenza.
+
+![Grafico dell'esercizio 17](grafici/es17.png){width=100%}
+
+**Commento.** Tre parametri con un significato biologico al posto di undici medie: T3 accelera prima e resta più basso, T1 e T2 sono indistinguibili. Attenzione però: al giorno 40 le piante crescono ancora (si vede nel grafico), quindi il peso finale `A` è un'estrapolazione oltre i dati, e i suoi intervalli larghi lo dicono. Per stimare bene un plateau servono rilievi che lo raggiungano.

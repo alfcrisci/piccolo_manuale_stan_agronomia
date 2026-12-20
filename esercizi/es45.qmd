@@ -1,0 +1,133 @@
+---
+title: "Esercizio 45 — Mappare il suolo: processo gaussiano e validazione a blocchi"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [45](../45_kriging_suolo.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti, in particolare la funzione `predici_gp()`) e usa percorsi relativi alla
+cartella del progetto. I risultati sono stati verificati campionando con Stan sui dati simulati
+(4 catene, 1000 + 1000 iterazioni, seed 123). Script completo: `esercizi/grafici/script/es45.R`.
+:::
+
+**Testo.** Sostituisci il kernel esponenziale con un Matérn 3/2 (`gp_matern32_cov`) e confronta i due
+modelli sulla stessa validazione a blocchi (x > 350 m): RMSE, copertura e ampiezza degli intervalli.
+
+**Soluzione.** Il modello `esercizi/stan/es45_matern32.stan` cambia una sola riga: `gp_matern32_cov`
+al posto di `gp_exponential_cov`, con le stesse prior. Nella predizione in R il kernel diventa un
+argomento della funzione.
+
+```{r}
+k_exp <- function(D, eta, rho) eta^2 * exp(-D / rho)
+k_m32 <- function(D, eta, rho) eta^2 * (1 + sqrt(3) * D / rho) * exp(-sqrt(3) * D / rho)
+# in predici_gp() sostituire eta^2 * exp(-D / rho) con kernel(D, eta, rho)
+
+dati_b <- list(N = nrow(stima), coord = as.matrix(stima[, c("x_m", "y_m")]), y = stima$soc_g_kg)
+fit_m32 <- cmdstan_model("esercizi/stan/es45_matern32.stan")$sample(
+  data = dati_b, chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+fit_m32$diagnostic_summary()
+set.seed(123)
+sim_m32 <- predici_gp(fit_m32, stima, verifica, k_m32, rumore = TRUE)
+inf <- apply(sim_m32, 2, quantile, 0.025); sup <- apply(sim_m32, 2, quantile, 0.975)
+c(RMSE = sqrt(mean((apply(sim_m32, 2, median) - verifica$soc_g_kg)^2)),
+  copertura95 = mean(verifica$soc_g_kg >= inf & verifica$soc_g_kg <= sup),
+  ampiezza95 = mean(sup - inf))
+```
+
+**Risultato sui dati simulati** (44 campioni per la stima, 21 nel blocco escluso; 0 divergenze per entrambi i modelli)
+
+| Kernel | $\eta$ (g/kg) | $\rho$ (m) | $\sigma$ (g/kg) | RMSE (g/kg) | Copertura 95% | Ampiezza (g/kg) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Esponenziale (Matérn ½) | 1,88 | 314 | 0,28 | 0,92 | 0,95 | 5,37 |
+| Matérn 3/2 | 2,22 | 279 | 0,63 | 0,88 | 0,95 | 5,47 |
+
+![Grafico dell'esercizio 45](grafici/es45.png){width=100%}
+
+**Commento.** I due kernel prevedono quasi allo stesso modo: il Matérn 3/2 riduce l'RMSE del 5% con la
+stessa copertura (20 misure su 21). Cambia invece il modo in cui spiegano i dati. Il Matérn 3/2
+descrive un campo più liscio e attribuisce più variabilità al termine non spaziale ($\sigma$ sale da
+0,28 a 0,63 g/kg): la variazione a corto raggio che l'esponenziale mette nel campo, il Matérn 3/2 la
+chiama rumore. In entrambi i pannelli le previsioni sono "appiattite" verso la media: il blocco
+escluso è lontano dai dati e il modello, correttamente, non si sbilancia. Con 21 punti di verifica
+una differenza di 0,05 g/kg nell'RMSE non basta per scegliere: servono altri blocchi o un confronto
+LOO sui dati di stima.
+
+## Esercizi aggiuntivi
+
+### a) Stabilità pluriennale della resa per cella
+
+**Testo.** Il file `dati/45_rese_pluriennali.csv` contiene la resa delle stesse 100 celle per sei anni.
+Stima lo scostamento permanente di ogni cella dalla media del campo e classifica le celle in
+"stabilmente sopra" (P(scostamento > 0) > 0,8), "stabilmente sotto" (< 0,2) e "incerte". Il concetto di
+stabilità è quello del capitolo 26, applicato alle celle invece che ai genotipi.
+
+**Soluzione.** Modello `esercizi/stan/es45_stabilita.stan`: resa = μ + cella + anno + errore, con
+effetti di cella casuali e a somma zero (`sum_to_zero_vector`), effetti d'anno fissi a somma zero.
+
+```{r}
+rese <- read.csv("dati/45_rese_pluriennali.csv")
+fit_st <- cmdstan_model("esercizi/stan/es45_stabilita.stan")$sample(
+  data = list(N = nrow(rese), C = 100, A = 6, cella = rese$cella, anno = rese$anno,
+              y = rese$resa_t_ha),
+  chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+fit_st$summary(c("tau_cella", "sigma", "u_anno"))
+p_sopra <- colMeans(fit_st$draws("u_cella", format = "matrix") > 0)
+table(cut(p_sopra, c(-0.01, 0.2, 0.8, 1),
+          labels = c("stabilmente sotto", "incerta", "stabilmente sopra")))
+```
+
+**Risultato sui dati simulati** (0 divergenze, R-hat massimo 1,006, ESS minimo 1.355)
+
+| Quantità | Valore |
+| --- | --- |
+| deviazione standard tra celle $\tau_{cella}$ | 0,25 t/ha (0,22 … 0,29) |
+| errore residuo $\sigma$ | 0,24 t/ha |
+| effetti d'anno | da −0,71 a +0,44 t/ha |
+| celle stabilmente sopra / incerte / stabilmente sotto | 37 / 18 / 45 |
+
+**Commento.** Gli anni pesano più delle celle (fino a 1,2 t/ha tra l'anno peggiore e il migliore,
+contro 0,25 t/ha di deviazione standard tra celle), ma con sei anni lo scostamento permanente di
+82 celle su 100 è chiaro. Una prima versione con una scala gerarchica anche sugli anni dava 109
+transizioni divergenti: con sei soli livelli la loro deviazione standard è quasi non identificata, e
+gli effetti d'anno, che qui sono di disturbo, sono meglio trattati come fissi. Attenzione: "stabilmente
+sopra" significa che la cella produce di più, non che risponde di più all'azoto (capitolo 47).
+
+### b) Suolo × clima: un effetto che non si può stimare
+
+**Testo.** Il file `dati/45_suolo_clima.csv` contiene la resa delle 100 celle in tre anni, con l'indice
+topografico di umidità (TWI), l'argilla e un indice di siccità dell'anno. Si vuole sapere se la
+relazione tra suolo e resa cambia negli anni secchi. Prima di scrivere il modello, controlla come
+varia l'indice di siccità.
+
+**Soluzione.**
+
+```{r}
+sc <- read.csv("dati/45_suolo_clima.csv")
+table(anno = sc$anno, siccita = sc$indice_siccita)     # un solo valore per anno
+fit_sc <- cmdstan_model("esercizi/stan/es45_suolo_clima.stan")$sample(
+  data = list(N = nrow(sc), C = 100, A = 3, cella = sc$cella, anno = sc$anno,
+              siccita = sc$indice_siccita, twi_c = sc$twi - mean(sc$twi),
+              argilla_c = (sc$argilla_pct - mean(sc$argilla_pct)) / 5, y = sc$resa_t_ha),
+  chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+fit_sc$summary(c("b_twi", "b_argilla", "b_sicc_twi", "b_sicc_argilla", "u_anno"),
+               mean, ~quantile(.x, c(0.05, 0.95)))
+```
+
+**Risultato sui dati simulati** (0 divergenze, R-hat massimo 1,003, ESS minimo 763; siccità: anno 1 = 1,0, anno 2 = −0,3, anno 3 = 0,2)
+
+| Effetto | Media | Intervallo al 90% |
+| --- | --- | --- |
+| TWI (t/ha per unità) | 0,048 | −0,010 … 0,107 |
+| argilla (t/ha per 5 punti %) | −0,024 | −0,108 … 0,067 |
+| siccità × TWI | 0,128 | 0,082 … 0,173 |
+| siccità × argilla | −0,401 | −0,467 … −0,333 |
+
+**Commento.** L'indice di siccità ha un solo valore per anno: il suo effetto principale coincide con
+l'effetto d'anno e non si può stimare insieme a esso. Con un parametro per la siccità *e* tre effetti
+d'anno, il primo sarebbe determinato solo dalla prior, e il campionatore lo segnala con molte
+transizioni divergenti. Il modello corretto stima effetti d'anno liberi (che contengono la siccità e
+tutto il resto dell'annata) e solo le **interazioni**, che variano da cella a cella entro l'anno.
+Nell'anno secco (indice 1) la pendenza del TWI sale a 0,18 t/ha per unità e quella dell'argilla scende
+a −0,43 t/ha ogni 5 punti: le celle umide reggono, quelle argillose soffrono. Per stimare l'effetto
+del clima in sé servono molti ambienti, come nel capitolo 34; tre anni ne danno al massimo tre punti.

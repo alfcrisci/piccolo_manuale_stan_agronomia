@@ -1,0 +1,166 @@
+# AMMI bayesiano
+
+**Dati reali:** `agricolae::plrv`, medie di 28 cloni di patata in 6 ambienti del Perù
+(gli stessi dei capitoli 21 e 26).
+
+**Idee nuove:** *termini moltiplicativi (genotipo × ambiente = prodotto di due punteggi); identificabilità con vincoli di somma zero, lunghezza unitaria e segno; biplot con incertezza.*
+
+Il modello AMMI scompone l'interazione genotipo × ambiente in un prodotto: un punteggio del
+genotipo per un punteggio dell'ambiente. Genotipi e ambienti con punteggi dello stesso segno
+"vanno d'accordo".
+
+$$y_{ge} = \mu + a_g + b_e + \lambda\,\alpha_g\,\gamma_e + e_{ge}$$
+
+## Dati e riferimento classico
+
+```{r}
+library(cmdstanr); library(posterior); library(agricolae); library(dplyr)
+data(plrv)
+medie <- plrv |> group_by(Genotype, Locality) |> summarise(y = mean(Yield), .groups = "drop")
+classico <- with(plrv, AMMI(Locality, Genotype, Rep, Yield, console = FALSE))
+classico$analysis          # quota di interazione spiegata da PC1, PC2, ...
+```
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/33_ammi.stan"), sep = "\n")
+```
+
+Senza vincoli il termine $\lambda \alpha_g \gamma_e$ non è identificabile: si può moltiplicare
+$\alpha$ per 2 e dividere $\gamma$ per 2, oppure cambiare segno a entrambi. Per questo
+$\alpha$ e $\gamma$ sommano a zero, hanno lunghezza 1, e il primo elemento di $\gamma$ è positivo.
+
+## Stima
+
+```{r}
+fit <- cmdstan_model("stan/33_ammi.stan")$sample(
+  data = list(N = nrow(medie), G = 28, E = 6, gen = as.integer(medie$Genotype),
+              amb = as.integer(medie$Locality), y = medie$y),
+  chains = 4, parallel_chains = 4, seed = 123, refresh = 0, adapt_delta = 0.95)
+fit$diagnostic_summary()
+fit$summary(c("lambda", "sigma", "pc1_amb"))
+```
+
+## Biplot con incertezza
+
+```{r}
+pg <- fit$draws("pc1_gen", format = "matrix"); pa <- fit$draws("pc1_amb", format = "matrix")
+a  <- fit$draws("a", format = "matrix")
+mu <- mean(fit$draws("mu"))
+plot(mu + colMeans(a), colMeans(pg), pch = 16, xlab = "Resa media del clone (t/ha)",
+     ylab = "Punteggio PC1", ylim = range(apply(pg, 2, quantile, c(.05, .95))))
+segments(mu + colMeans(a), apply(pg, 2, quantile, 0.05), mu + colMeans(a), apply(pg, 2, quantile, 0.95),
+         col = "grey")
+text(mu + colMeans(a), colMeans(pg), levels(medie$Genotype), pos = 4, cex = 0.6)
+abline(h = 0, lty = 2)
+```
+
+Un clone con punteggio PC1 vicino a zero (intervallo che contiene lo zero) è stabile rispetto
+all'interazione principale; un clone con punteggio grande va bene negli ambienti con punteggio
+dello stesso segno.
+
+## Bayesiano e frequentista a confronto
+
+`AMMI()` di `agricolae` scompone l'interazione con la decomposizione in valori singolari e dà la
+quota spiegata da ogni asse; i punteggi dei cloni e degli ambienti sono numeri senza incertezza.
+Stan stima lo stesso termine moltiplicativo sul primo asse. Aggiunge un intervallo per ogni
+punteggio PC1 e per `lambda`: dire che un clone è "stabile" diventa una verifica, perché si guarda
+se il suo intervallo contiene lo zero. Il prezzo sono i vincoli di identificabilità e un
+campionamento più delicato. Per un'esplorazione rapida basta l'AMMI classico.
+
+## Il grafico
+
+![Biplot AMMI1 bayesiano (plrv). Ottenuto dai campioni a posteriori sui dati reali.](grafici/cap33.png){width=100%}
+
+## Esercizio
+
+Confronta la stabilità AMMI (`stabilita = |pc1_gen|`) con la deviazione standard di stabilità
+`s_g` del capitolo 26: i due criteri danno la stessa classifica?
+
+*Che cosa allena.* Stabilità è una parola con più significati. L'esercizio mette a confronto due
+misure calcolate sugli stessi 28 cloni: il punteggio AMMI `|pc1_gen|` e la deviazione standard di
+stabilità `s_g` del capitolo 26. Guarda la correlazione di Spearman tra le due classifiche e quali
+cloni cambiano posizione, e chiediti che cosa misura ciascun criterio. Soluzione svolta: [Esercizio
+33](esercizi/es33.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 33: "AMMI bayesiano".
+Idea del capitolo: termini moltiplicativi (genotipo × ambiente = prodotto di due punteggi); identificabilità con vincoli di somma zero, lunghezza unitaria e segno; biplot con incertezza.
+</contesto>
+
+<dati>
+agricolae::plrv, medie di 28 cloni di patata in 6 ambienti del Perù (gli stessi dei capitoli 21 e 26).
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/33_ammi.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Confronta la stabilità AMMI (|pc1_gen|) con la deviazione standard di stabilità s_g del capitolo 26: i due criteri danno la stessa classifica?»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Biplot AMMI1 bayesiano (plrv)") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 33 ("AMMI bayesiano") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+agricolae::plrv, medie di 28 cloni di patata in 6 ambienti del Perù (gli stessi dei capitoli 21 e 26).
+
+## Passi
+1. Scrivi il modello Stan (stan/33_ammi.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Confronta la stabilità AMMI (|pc1_gen|) con la deviazione standard di stabilità s_g del capitolo 26: i due criteri danno la stessa classifica?»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Biplot AMMI1 bayesiano (plrv)" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 33 ("AMMI bayesiano") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: termini moltiplicativi (genotipo × ambiente = prodotto di due punteggi); identificabilità con vincoli di somma zero, lunghezza unitaria e segno; biplot con incertezza.
+
+Dati: agricolae::plrv, medie di 28 cloni di patata in 6 ambienti del Perù (gli stessi dei capitoli 21 e 26).
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/33_ammi.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Confronta la stabilità AMMI (|pc1_gen|) con la deviazione standard di stabilità s_g del capitolo 26: i due criteri danno la stessa classifica?»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Biplot AMMI1 bayesiano (plrv)" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

@@ -1,0 +1,163 @@
+# Prove multi-ambiente
+
+**Dati reali:** `agricolae::plrv`, 28 cloni di patata in 6 ambienti del Perù, 3 repliche per ambiente
+(International Potato Center). Gli stessi dati del capitolo 26, qui con il modello misto completo.
+
+**Idee nuove:** *molti effetti casuali incrociati e annidati; varianze residue diverse per ambiente con un modello gerarchico sulle log-deviazioni standard.*
+
+$$y = \mu_g + u_a + u_{ga} + u_{b(a)} + e, \qquad e \sim N(0, \sigma_a), \qquad \log \sigma_a \sim N(\mu_{ls}, \tau_{ls})$$
+
+## Dati
+
+```{r}
+library(cmdstanr); library(posterior); library(lme4); library(agricolae)
+data(plrv)
+dat <- plrv
+tapply(dat$Yield, dat$Locality, sd)       # variabilità molto diversa tra ambienti
+```
+
+## Riferimento frequentista
+
+```{r}
+mf <- lmer(Yield ~ 0 + Genotype + (1 | Locality) + (1 | Genotype:Locality) + (1 | Locality:Rep),
+           data = dat)
+VarCorr(mf)
+# varianze per ambiente: nlme::lme(..., weights = varIdent(form = ~ 1 | Locality))
+```
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/21_multi_ambiente.stan"), sep = "\n")
+```
+
+## Stima
+
+```{r}
+fit <- cmdstan_model("stan/21_multi_ambiente.stan")$sample(
+  data = list(N = nrow(dat), G = 28, A = 6, R = 3, gen = as.integer(dat$Genotype),
+              anno = as.integer(dat$Locality), blk = dat$Rep, y = dat$Yield),
+  chains = 4, parallel_chains = 4, seed = 123, refresh = 0, adapt_delta = 0.99,
+  max_treedepth = 12)
+fit$diagnostic_summary()
+fit$summary(c("s_a", "s_ga", "s_b", "sigma", "rapporto_GA_G"))
+data.frame(ambiente = levels(dat$Locality), sd_residua = fit$summary("sigma")$mean)
+```
+
+Un dettaglio di parametrizzazione fa molta differenza. Se si stimano direttamente le 28 medie
+`mu` più un effetto per ambiente, la loro somma è ben determinata ma le singole parti no: tutte le
+medie possono salire insieme mentre gli effetti d'ambiente scendono. Il campionatore percorre
+questa "valle" a piccoli passi, tocca il limite di profondità dell'albero e le `mu` mescolano male
+(ESS di poche centinaia). Nel file Stan le medie d'ambiente `m_a` sono invece stimate in forma
+centrata, perché ogni ambiente ha 84 dati, e i cloni sono scarti a somma zero `eff_g` da una media
+generale `mu0`; `mu = mu0 + eff_g` si ricava dopo. Il modello è lo stesso, il campionamento è
+tre volte più veloce e senza avvisi.
+
+Le medie `mu` dei cloni hanno intervalli larghi: con 6 ambienti la variabilità tra ambienti
+pesa su tutte le medie. Le **differenze** tra cloni invece sono precise, perché l'effetto
+ambiente si cancella. Calcolale dai campioni come nel capitolo 8.
+
+## Bayesiano e frequentista a confronto
+
+`lmer` stima le stesse componenti di varianza con REML, ma con una sola varianza residua per tutti
+gli ambienti. Sulle deviazioni standard comuni le due analisi sono vicine: tra ambienti 17,0 t/ha con `lmer` e
+17,9 (mediana) con Stan, interazione clone × ambiente 6,8 e 5,9. La differenza è nei residui:
+Stan stima una `sigma` per ambiente, da circa 3 a 10 t/ha, e le lega con una gerarchia sulle
+log-deviazioni standard, così le sei stime si sostengono a vicenda. `varIdent` di `nlme` stima
+invece rapporti separati, senza questo legame. Stan dà poi quantità derivate con il loro intervallo,
+come `rapporto_GA_G` o la probabilità che un clone sia il migliore.
+
+## Il grafico
+
+![I 28 cloni di patata ordinati per resa (plrv). Ottenuto dai campioni a posteriori sui dati reali.](grafici/cap21.png){width=100%}
+
+## Esercizio
+
+Calcola per ogni clone la probabilità di essere il migliore, come nel capitolo 8.
+
+*Che cosa allena.* Passare da una classifica di medie a una probabilità. Per ogni campione si cerca
+il clone con la media più alta e si conta quante volte vince ciascuno. Guarda quanto è concentrata
+la probabilità: se si divide tra più cloni, la classifica delle medie dice meno di quanto sembri. È
+l'informazione utile per scegliere quali cloni portare all'anno successivo. Soluzione svolta:
+[Esercizio 21](esercizi/es21.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 21: "Prove multi-ambiente".
+Idea del capitolo: molti effetti casuali incrociati e annidati; varianze residue diverse per ambiente con un modello gerarchico sulle log-deviazioni standard.
+</contesto>
+
+<dati>
+agricolae::plrv, 28 cloni di patata in 6 ambienti del Perù, 3 repliche per ambiente (International Potato Center): gli stessi dati del capitolo 26, qui con il modello misto completo.
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/21_multi_ambiente.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Calcola per ogni clone la probabilità di essere il migliore, come nel capitolo 8.»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("I 28 cloni di patata ordinati per resa (plrv)") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 21 ("Prove multi-ambiente") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+agricolae::plrv, 28 cloni di patata in 6 ambienti del Perù, 3 repliche per ambiente (International Potato Center): gli stessi dati del capitolo 26, qui con il modello misto completo.
+
+## Passi
+1. Scrivi il modello Stan (stan/21_multi_ambiente.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Calcola per ogni clone la probabilità di essere il migliore, come nel capitolo 8.»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "I 28 cloni di patata ordinati per resa (plrv)" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 21 ("Prove multi-ambiente") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: molti effetti casuali incrociati e annidati; varianze residue diverse per ambiente con un modello gerarchico sulle log-deviazioni standard.
+
+Dati: agricolae::plrv, 28 cloni di patata in 6 ambienti del Perù, 3 repliche per ambiente (International Potato Center): gli stessi dati del capitolo 26, qui con il modello misto completo.
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/21_multi_ambiente.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Calcola per ogni clone la probabilità di essere il migliore, come nel capitolo 8.»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "I 28 cloni di patata ordinati per resa (plrv)" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

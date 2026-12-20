@@ -1,0 +1,29 @@
+# Output di Quarto (il sito si pubblica sul ramo gh-pages)
+/_book/
+/.quarto/
+*_cache/
+*_files/
+*.knit.md
+*.rdx
+*.rdb
+*.RData
+Rplots.pdf
+
+# Modelli Stan compilati
+*.exe
+*.hpp
+*.o
+
+# Versioni vecchie e materiale interno (restano nella cartella di lavoro)
+Manuale_Stan_agronomia.docx
+Manuale_Stan_agronomia.pdf
+manuale_stan.zip
+contributo_napoli/
+revisione_contributo_napoli.md
+
+# Sistema
+.Rhistory
+.RData
+.Rproj.user/
+Thumbs.db
+desktop.ini

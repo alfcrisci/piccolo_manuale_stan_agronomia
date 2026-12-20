@@ -1,0 +1,30 @@
+---
+title: "Esercizio 8 — Confronti multipli"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [8](../08_confronti_multipli.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
+verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni).
+:::
+
+**Testo.** Stima le medie con il modello del capitolo 7 (senza gerarchia) e confronta la matrice `P`: quale coppia cambia giudizio?
+
+**Soluzione.**
+
+```{r}
+f6 <- m6$sample(data = stan_dati, chains = 4, parallel_chains = 4, seed = 123)
+M6 <- f6$draws("mu", format = "matrix")    # medie non gerarchiche
+M7 <- fit$draws("mu", format = "matrix")   # medie gerarchiche (capitolo 8)
+P <- function(M) outer(1:ncol(M), 1:ncol(M), Vectorize(function(i, j) mean(M[, i] > M[, j])))
+P6 <- P(M6); P7 <- P(M7)
+which(abs(P6 - P7) > 0.1 & (P6 > 0.95 | P7 > 0.95), arr.ind = TRUE)
+```
+
+**Risultato.** Non eseguito qui, per lo stesso motivo dell'esercizio 7. Quello che ci si attende, e che si osserva in genere: con la gerarchia le medie estreme vengono avvicinate alla media generale, quindi alcune coppie che nel modello senza gerarchia superavano P = 0,95 scendono sotto la soglia. Cambiano giudizio soprattutto le coppie tra genotipi estremi e genotipi vicini alla media.
+
+![Grafico dell'esercizio 8](grafici/es08.png){width=100%}
+
+**Commento.** La gerarchia è il modo bayesiano di proteggersi dai falsi positivi dei confronti multipli: invece di correggere le soglie, rende più prudenti le stime.

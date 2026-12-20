@@ -1,0 +1,158 @@
+# Regressione logistica: germinazione di Orobanche
+
+**Dati reali:** `agridat::crowder.seeds`, 2 genotipi di *Orobanche aegyptiaca* (O73, O75)
+× 2 estratti stimolanti (fagiolo, cetriolo), 21 capsule (Crowder, 1978).
+
+**Idee nuove:** *funzione di legame logit, `binomial_logit`, odds ratio, interazione con colonne 0/1.*
+
+$$y_i \sim \text{Binomiale}\big(n_i, \text{logit}^{-1}(\alpha + \beta_1 G_i + \beta_2 E_i + \beta_3 G_i E_i)\big)$$
+
+## Dati
+
+```{r}
+library(cmdstanr); library(posterior); library(agridat)
+data(crowder.seeds)
+dat <- crowder.seeds
+with(dat, tapply(germ, list(gen, extract), sum) / tapply(n, list(gen, extract), sum))
+```
+
+## Riferimento frequentista
+
+```{r}
+mf <- glm(cbind(germ, n - germ) ~ gen * extract, family = binomial, data = dat)
+summary(mf)$coefficients
+```
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/12_logistica.stan"), sep = "\n")
+```
+
+## Stima
+
+```{r}
+X <- model.matrix(~ gen * extract, dat)[, -1]      # O75, cetriolo, interazione
+fit <- cmdstan_model("stan/12_logistica.stan")$sample(
+  data = list(N = nrow(dat), K = ncol(X), X = X, n = dat$n, y = dat$germ),
+  chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+fit$summary(c("alpha", "beta", "odds_ratio", "p_base"))
+```
+
+## Germinazione attesa nelle 4 combinazioni
+
+```{r}
+dr <- as_draws_df(fit)
+comb <- cbind(O73_fagiolo  = plogis(dr$alpha),
+              O75_fagiolo  = plogis(dr$alpha + dr$`beta[1]`),
+              O73_cetriolo = plogis(dr$alpha + dr$`beta[2]`),
+              O75_cetriolo = plogis(dr$alpha + dr$`beta[1]` + dr$`beta[2]` + dr$`beta[3]`))
+round(apply(comb, 2, quantile, c(0.025, 0.5, 0.975)), 2)
+mean(dr$`beta[3]` > 0)     # P(interazione positiva)
+```
+
+## Bayesiano e frequentista a confronto
+
+`glm` con famiglia binomiale stima gli stessi coefficienti sulla scala logit, con errori standard e
+test di Wald. In Stan la prior `normal(0, 1)` sui `beta` tira gli effetti verso zero: le stime
+possono differire un poco da quelle del `glm`, tanto meno quanti più semi ci sono. Il vantaggio di
+Stan è sulla scala che interessa: la germinazione attesa nelle quattro combinazioni si ottiene
+trasformando i campioni con `plogis`, con il suo intervallo e senza approssimazioni, e la
+probabilità che l'interazione sia positiva è un numero diretto. Entrambi, però, assumono la
+binomiale e ignorano la variabilità tra capsule.
+
+## Il grafico
+
+![Regressione logistica: le capsule variano più degli intervalli. Ottenuto dai campioni a posteriori sui dati reali.](grafici/cap12.png){width=100%}
+
+## Esercizio
+
+Confronta la devianza residua del `glm` con i gradi di libertà: c'è sovradispersione?
+Il capitolo 18 aggiunge un effetto casuale della capsula.
+
+*Che cosa allena.* Insegna un controllo rapido da fare dopo ogni regressione binomiale: se la
+devianza residua supera di molto i gradi di libertà, i dati variano più di quanto preveda il modello
+e gli intervalli sono troppo stretti. Calcola il rapporto tra le due quantità dal `glm` del
+capitolo, confrontalo con 1 e poi con il risultato dell'esercizio 2. Soluzione svolta:
+[Esercizio 12](esercizi/es12.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 12: "Regressione logistica: germinazione di Orobanche".
+Idea del capitolo: funzione di legame logit, binomial_logit, odds ratio, interazione con colonne 0/1.
+</contesto>
+
+<dati>
+agridat::crowder.seeds, come nel capitolo 2 ma ora con il disegno completo: 2 genotipi di Orobanche aegyptiaca (O73, O75) × 2 estratti (fagiolo, cetriolo), 21 capsule (Crowder, 1978).
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/12_logistica.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Calcola dai campioni la probabilità che O75 con cetriolo superi il 60% di germinazione.»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Regressione logistica: le capsule variano più degli intervalli") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 12 ("Regressione logistica: germinazione di Orobanche") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+agridat::crowder.seeds, come nel capitolo 2 ma ora con il disegno completo: 2 genotipi di Orobanche aegyptiaca (O73, O75) × 2 estratti (fagiolo, cetriolo), 21 capsule (Crowder, 1978).
+
+## Passi
+1. Scrivi il modello Stan (stan/12_logistica.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Calcola dai campioni la probabilità che O75 con cetriolo superi il 60% di germinazione.»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Regressione logistica: le capsule variano più degli intervalli" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 12 ("Regressione logistica: germinazione di Orobanche") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: funzione di legame logit, binomial_logit, odds ratio, interazione con colonne 0/1.
+
+Dati: agridat::crowder.seeds, come nel capitolo 2 ma ora con il disegno completo: 2 genotipi di Orobanche aegyptiaca (O73, O75) × 2 estratti (fagiolo, cetriolo), 21 capsule (Crowder, 1978).
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/12_logistica.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Calcola dai campioni la probabilità che O75 con cetriolo superi il 60% di germinazione.»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Regressione logistica: le capsule variano più degli intervalli" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

@@ -1,0 +1,282 @@
+# Effetti causali: randomizzare o aggiustare
+
+**Dati simulati:** `dati/44_causalita.csv`, generati a partire da dati di campo di M. Napoli (DAGRI, Università di Firenze): realistici, ma non sono dati sperimentali reali.
+Frumento duro, 120 parcelle in 6 blocchi; due trattamenti di concimazione azotata: **FR** dose fissa
+aziendale (riferimento) e **VR** dose variabile. Le stesse 120 parcelle compaiono due volte: con il
+trattamento assegnato a sorte (`schema = "randomizzato"`) e scelto dall'agricoltore
+(`schema = "osservazionale"`).
+
+**Idee nuove:** *l'effetto causale come confronto tra mondi possibili; il DAG per decidere cosa aggiustare; confondenti pre-trattamento (suolo, pendenza); l'errore di aggiustare per un mediatore post-trattamento (NDVI); una previsione migliore non indica l'analisi giusta.*
+
+$$y_i = \alpha + \tau\, \text{VR}_i + \mathbf{x}_i^\top \boldsymbol\beta + u_{b(i)} + e_i, \qquad e_i \sim N(0, \sigma)$$
+
+Il modello è sempre lo stesso; cambia solo cosa entra in $\mathbf{x}_i$. E con $\mathbf{x}_i$ cambia
+il significato di $\tau$.
+
+## Dati
+
+```{r}
+library(cmdstanr); library(posterior); library(loo); library(lme4)
+dat <- read.csv("dati/44_causalita.csv")
+table(dat$schema, dat$trattamento)
+aggregate(cbind(suolo_pre, pendenza_pre, ndvi_post, resa_t_ha) ~ schema + trattamento,
+          data = dat, FUN = mean)
+```
+
+`suolo_pre` è un indice di fertilità del suolo e `pendenza_pre` la pendenza, entrambi misurati prima
+della concimazione e standardizzati (media 0, deviazione standard 1). `ndvi_post` è l'NDVI
+rilevato a levata, dopo la concimazione, anch'esso standardizzato.
+
+Nel disegno randomizzato le parcelle VR e FR hanno suolo simile (0,03 contro −0,08). Nel disegno
+osservazionale l'agricoltore ha messo VR dove il suolo era migliore (0,55 contro −0,41) e la
+pendenza minore (−0,12 contro 0,25). Il confronto grezzo delle medie (6,29 − 5,18 = 1,11 t/ha)
+mescola l'effetto di VR con quello del suolo.
+
+## Il DAG
+
+Un DAG[^dag] disegna le ipotesi causali: chi influenza chi, e in che ordine nel tempo.
+
+[^dag]: *Directed acyclic graph*: grafo con frecce orientate e senza cicli. Ogni freccia è
+un'ipotesi agronomica, non un risultato statistico. Il riferimento classico è Pearl, *Causality*
+(2009); per un'introduzione pratica, McElreath, *Statistical Rethinking*, cap. 5–6.
+
+- Suolo e pendenza → resa (prima della semina, influenzano la produttività).
+- Suolo → NDVI (un suolo migliore dà una coltura più verde).
+- Trattamento → NDVI → resa (l'azoto aumenta il vigore, e il vigore la resa).
+- Trattamento → resa (via diretta: per esempio meno perdite di azoto a fine ciclo).
+- Suolo e pendenza → trattamento: **solo nel disegno osservazionale**.
+
+La regola si legge dal grafo. Per l'**effetto totale** di VR:
+
+1. **aggiustare** per le cause comuni di trattamento e resa (suolo, pendenza): chiudono i percorsi
+   non causali VR ← suolo → resa;
+2. **non aggiustare** per ciò che il trattamento modifica (NDVI): bloccherebbe parte dell'effetto
+   che si vuole stimare.
+
+Nella simulazione l'effetto totale di VR è **0,36 t/ha**: 0,20 per la via diretta e 0,16 attraverso
+l'NDVI. Sono le "verità" con cui confrontare le stime.
+
+## Riferimento frequentista
+
+```{r}
+for (sc in c("randomizzato", "osservazionale")) {
+  d <- subset(dat, schema == sc)
+  print(fixef(lmer(resa_t_ha ~ trattamento + suolo_pre + pendenza_pre + (1 | blocco), data = d))[2])
+}
+```
+
+L'aggiustamento per suolo e pendenza dà 0,30 (randomizzato) e 0,44 t/ha (osservazionale).
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/44_causalita.stan"), sep = "\n")
+```
+
+Il parametro si chiama `effetto_vr` e non "effetto totale": diventa l'effetto totale solo quando
+`X` contiene le giuste covariate pre-trattamento. Le covariate sono centrate, così `alpha` resta la
+resa media FR.
+
+## Stima
+
+```{r}
+mod <- cmdstan_model("stan/44_causalita.stan")
+covariate <- list(naive    = character(0),
+                  pre      = c("suolo_pre", "pendenza_pre"),
+                  con_ndvi = c("suolo_pre", "pendenza_pre", "ndvi_post"))
+tab <- NULL; fits <- list()
+for (sc in c("randomizzato", "osservazionale")) for (an in names(covariate)) {
+  d <- subset(dat, schema == sc)
+  X <- scale(as.matrix(d[, covariate[[an]], drop = FALSE]), scale = FALSE)
+  fit <- mod$sample(data = list(N = nrow(d), B = 6, blocco = d$blocco,
+                                vr = as.numeric(d$trattamento == "VR"),
+                                P = ncol(X), X = X, resa = d$resa_t_ha),
+                    chains = 4, parallel_chains = 4, seed = 123, refresh = 0, adapt_delta = 0.99,
+                    iter_sampling = 2000)
+  s <- fit$summary(); e <- as.numeric(fit$draws("effetto_vr", format = "matrix"))
+  tab <- rbind(tab, data.frame(schema = sc, analisi = an, effetto_vr = median(e),
+    q2.5 = quantile(e, 0.025), q97.5 = quantile(e, 0.975),
+    divergenze = sum(fit$diagnostic_summary()$num_divergent),
+    rhat_max = max(s$rhat, na.rm = TRUE), ess_min = min(s$ess_bulk, na.rm = TRUE)))
+  fits[[paste(sc, an)]] <- fit
+}
+tab
+```
+
+Con 6 blocchi la varianza tra blocchi è poco informata: `adapt_delta = 0.99` elimina le poche
+divergenze della scelta predefinita e 2000 iterazioni portano R-hat sotto 1,01. Tutti i sei fit
+hanno 0 divergenze, R-hat ≤ 1,004 e ESS ≥ 1850.
+
+## Tre analisi, due disegni
+
+| Analisi | Randomizzato | Osservazionale | Cosa stima |
+|---|---|---|---|
+| nessun aggiustamento | 0,41 [0,13; 0,69] | **1,07** [0,82; 1,31] | totale, solo se randomizzato |
+| suolo + pendenza | **0,30** [0,16; 0,44] | **0,43** [0,27; 0,58] | effetto totale (0,36) |
+| suolo + pendenza + NDVI | 0,11 [−0,10; 0,31] | 0,31 [0,09; 0,53] | al più l'effetto diretto (0,20) |
+
+Mediana a posteriori e intervallo al 95%, t/ha.
+
+**Il confronto grezzo osservazionale triplica l'effetto** (1,07 contro 0,36): VR sta sui suoli
+migliori. Aggiustando per suolo e pendenza scende a 0,43, con un intervallo che contiene il valore
+vero.
+
+**Nel disegno randomizzato anche il confronto grezzo è corretto** (0,41, intervallo che contiene
+0,36): la randomizzazione chiude da sola le frecce suolo → trattamento. Le covariate pre-trattamento
+servono comunque: l'intervallo si dimezza (ampiezza 0,28 contro 0,56 t/ha), perché il suolo spiega
+una parte della variabilità della resa.
+
+**Aggiungere l'NDVI cambia la domanda.** Con l'NDVI nel modello, $\tau$ è l'effetto di VR *a parità
+di NDVI*: tolto il percorso VR → NDVI → resa, resta al più la via diretta (0,20). Nel randomizzato la
+stima scende a 0,11, sotto la stessa via diretta (che resta nell'intervallo). Nell'osservazionale 0,31 sembra vicino al totale,
+ma è una coincidenza: l'intervallo [0,09; 0,53] contiene sia 0,20 sia 0,36, e il parametro non
+stima più l'effetto totale. Di più: se qualche fattore non misurato (una falda superficiale, un
+attacco di septoria) influenza sia NDVI sia resa, condizionare sull'NDVI apre un percorso spurio
+tra trattamento e resa.[^collider] Allora $\tau$ non è nemmeno l'effetto diretto.
+
+[^collider]: L'NDVI è un *collider* sul percorso VR → NDVI ← fattore non misurato → resa.
+Condizionare su un collider crea un'associazione tra le sue cause anche quando non c'era.
+
+## Le ipotesi che restano
+
+Aggiustare per suolo e pendenza funziona qui perché il DAG è giusto per costruzione. Con dati
+reali tre ipotesi restano da difendere a parole.
+
+- **Nessun confondente non misurato.** Se l'agricoltore ha scelto VR anche guardando la resa
+  dell'anno prima, e la resa dell'anno prima non è nel modello, la stima resta distorta. Come
+  $\gamma_1$ nel capitolo 43, il confondimento residuo non si stima dai dati: si esplora con
+  scenari.
+- **Sovrapposizione.** Servono parcelle VR e FR su tutti i tipi di suolo. Se VR stesse solo sui
+  suoli migliori, il modello estrapolerebbe la retta del suolo dove non ci sono dati FR.
+- **Un trattamento ben definito, senza interferenze.** "VR" deve essere lo stesso protocollo
+  in tutte le parcelle, e la concimazione di una parcella non deve arrivare alla vicina.
+
+La randomizzazione garantisce la prima ipotesi senza bisogno di elencare i confondenti, anche
+quelli che non si conoscono. Non garantisce l'equilibrio in un singolo esperimento: qui il sorteggio
+ha dato 65 parcelle VR e 55 FR, con suolo leggermente migliore nelle VR. Per questo 0,41 non è
+esattamente 0,36. Aggiustare per le covariate pre-trattamento corregge anche questo squilibrio
+casuale.
+
+E l'NDVI? Misurato **prima** della concimazione è una covariata pre-trattamento come il suolo, e
+si può usare. Misurato dopo è un mediatore: serve per chiedersi *come* agisce VR (quanto passa per
+il vigore della coltura), che è un'altra domanda e richiede un'analisi di mediazione con ipotesi
+proprie.
+
+## Previsione e causalità sono domande diverse
+
+```{r}
+for (sc in c("randomizzato", "osservazionale"))
+  print(loo_compare(lapply(names(covariate), function(a) fits[[paste(sc, a)]]$loo())))
+```
+
+Il modello con NDVI prevede la resa bene quanto quello con suolo e pendenza (differenza di ELPD
+1,6 ± 2,4 nel randomizzato, 0,1 ± 1,5 nell'osservazionale), ed entrambi molto meglio del modello
+senza covariate (oltre 70 punti). LOO non vede differenze; la stima dell'effetto invece scende
+da 0,30 a 0,11 t/ha nel randomizzato. La scelta delle covariate per una domanda causale si fa sul DAG, prima di
+guardare i dati, non con LOO.
+
+## Bayesiano e frequentista a confronto
+
+Il confronto è già in "Riferimento frequentista": `lmer` con suolo e pendenza dà su questi dati
+simulati quasi le stesse stime del modello Stan corrispondente (0,30 e 0,44 contro 0,30 e 0,43 t/ha).
+Qui la differenza tra i due approcci conta poco. Quello che decide se la stima è un effetto
+causale è il DAG, cioè la scelta delle covariate, e vale allo stesso modo per `lmer` e per Stan.
+Stan aggiunge l'intervallo credibile dell'effetto e il confronto LOO, che mostra perché la bontà
+di previsione non basta a scegliere le covariate ("Previsione e causalità sono domande diverse").
+
+## Il grafico
+
+![A sinistra il DAG: le frecce tratteggiate esistono solo nei dati osservazionali. A destra l'effetto di VR stimato con tre insiemi di covariate; linea tratteggiata: effetto totale (0,36 t/ha), punteggiata: effetto diretto (0,20). Ottenuto dai campioni a posteriori sui dati simulati.](grafici/cap44.png){width=100%}
+
+## Esercizio
+
+Ripeti le tre analisi sulla prova on-farm a strisce (`dati/44_strisce.csv`: 4 blocchi × 3 strisce
+FR/VR/ZR × 10 segmenti), con la striscia come unità sperimentale. Confronta l'assegnazione
+randomizzata con quella legata alla posizione nel campo.
+
+*Che cosa allena.* L'esercizio porta le idee del capitolo su una prova a strisce, il disegno
+tipico delle prove in azienda, con dati simulati. Due lezioni: l'unità sperimentale è la
+striscia, non il segmento, e una posizione fissa nel campo confonde trattamento e suolo.
+Confronta VR − FR e ZR − FR nelle tre analisi e nei due schemi con gli effetti totali veri, e
+guarda quanto si allargano gli intervalli. Soluzione svolta: [Esercizio 44](esercizi/es44.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 44: "Effetti causali: randomizzare o aggiustare".
+Idea del capitolo: l'effetto causale come confronto tra mondi possibili; il DAG per decidere cosa aggiustare; confondenti pre-trattamento (suolo, pendenza); l'errore di aggiustare per un mediatore post-trattamento (NDVI); una previsione migliore non indica l'analisi giusta.
+</contesto>
+
+<dati>
+dati/44_causalita.csv: frumento duro, 120 parcelle in 6 blocchi, FR (dose fissa) contro VR (dose variabile); colonne schema (randomizzato / osservazionale), blocco, parcella, trattamento, suolo_pre, pendenza_pre, ndvi_post (standardizzati), resa_t_ha. Effetto totale di generazione 0,36 t/ha = 0,20 diretto + 0,16 via NDVI. Dati simulati a partire da dati di campo.
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/44_causalita.stan, covariate passate come matrice X) e lo script R che stima le tre analisi (nessun aggiustamento; suolo + pendenza; suolo + pendenza + NDVI) nei due schemi.
+2. Risolvi l'esercizio: «Ripeti le tre analisi sulla prova on-farm a strisce (dati/44_strisce.csv: 4 blocchi x 3 strisce FR/VR/ZR x 10 segmenti), con la striscia come unità sperimentale. Confronta l'assegnazione randomizzata con quella legata alla posizione nel campo.»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R (lme4).
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo (DAG ed effetto di VR con tre insiemi di covariate) con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, linee per l'effetto totale e diretto, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 44 ("Effetti causali: randomizzare o aggiustare") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+dati/44_causalita.csv: frumento duro, 120 parcelle in 6 blocchi, FR (dose fissa) contro VR (dose variabile); colonne schema (randomizzato / osservazionale), blocco, parcella, trattamento, suolo_pre, pendenza_pre, ndvi_post (standardizzati), resa_t_ha. Effetto totale di generazione 0,36 t/ha = 0,20 diretto + 0,16 via NDVI. Dati simulati a partire da dati di campo.
+
+## Passi
+1. Scrivi il modello Stan (stan/44_causalita.stan) con covariate passate come matrice X e priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr (4 catene, seed = 123) per le tre analisi: nessun aggiustamento; suolo + pendenza; suolo + pendenza + NDVI, nei due schemi.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Ripeti le tre analisi sulla prova on-farm a strisce (dati/44_strisce.csv: 4 blocchi x 3 strisce FR/VR/ZR x 10 segmenti), con la striscia come unità sperimentale. Confronta l'assegnazione randomizzata con quella legata alla posizione nel campo.»
+5. Confronta con l'analisi frequentista equivalente (lme4).
+6. Grafico: rifai il DAG e il confronto delle stime con ggplot2 + ggdist (intervalli al 50% e 95%, effetto totale e diretto di riferimento, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 44 ("Effetti causali: randomizzare o aggiustare") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: l'effetto causale come confronto tra mondi possibili; il DAG per decidere cosa aggiustare; confondenti pre-trattamento (suolo, pendenza); l'errore di aggiustare per un mediatore post-trattamento (NDVI); una previsione migliore non indica l'analisi giusta.
+
+Dati: dati/44_causalita.csv: frumento duro, 120 parcelle in 6 blocchi, FR (dose fissa) contro VR (dose variabile); colonne schema (randomizzato / osservazionale), blocco, parcella, trattamento, suolo_pre, pendenza_pre, ndvi_post (standardizzati), resa_t_ha. Effetto totale di generazione 0,36 t/ha = 0,20 diretto + 0,16 via NDVI. Dati simulati a partire da dati di campo.
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/44_causalita.stan) con covariate passate come matrice X e priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima le tre analisi nei due schemi con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Ripeti le tre analisi sulla prova on-farm a strisce (dati/44_strisce.csv: 4 blocchi x 3 strisce FR/VR/ZR x 10 segmenti), con la striscia come unità sperimentale. Confronta l'assegnazione randomizzata con quella legata alla posizione nel campo.»
+4. Confronta il risultato con l'analisi frequentista equivalente (lme4).
+5. Crea un grafico migliore del DAG e del confronto delle stime con ggplot2 e ggdist: intervalli al 50% e al 95%, effetto totale e diretto di riferimento, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

@@ -1,0 +1,36 @@
+---
+title: "Esercizio 3 — Regressione robusta con errori Student t"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [3](../03_regressione_robusta.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
+verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni).
+:::
+
+**Testo.** Togli dai dati gli anni di siccità 1983, 1988 e 1993 e stima il modello normale: come si confrontano trend e `sigma` con quelli del modello t stimato su tutti gli anni?
+
+**Soluzione.** Basta filtrare i dati e usare lo stesso file con `robusta = 0`.
+
+```{r}
+dat2 <- subset(dat, !year %in% c(1983, 1988, 1993))
+lista2 <- list(N = nrow(dat2), anno = dat2$year, y = dat2$y, H = 5, anno_prev = 2012:2016)
+fit_n2 <- m03$sample(data = c(lista2, robusta = 0), chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+fit_n2$summary(c("b", "sigma"))
+```
+
+**Risultato sui dati reali** (mais in Iowa, 1960–2011)
+
+| Modello | Anni | Trend (t/ha per anno) | sigma (t/ha) |
+| --- | --- | --- | --- |
+| Normale | tutti (52) | 0,124 (0,107 … 0,141) | 0,93 (0,77 … 1,14) |
+| Student t | tutti (52) | 0,125 (0,111 … 0,139) | 0,71 (0,49 … 0,97) |
+| Normale | senza 1983, 1988, 1993 (49) | 0,127 (0,115 … 0,138) | 0,65 (0,53 … 0,80) |
+
+Nessuna divergenza in nessuno dei tre modelli.
+
+![Grafico dell'esercizio 3](grafici/es03.png){width=100%}
+
+**Commento.** Il modello t su tutti i dati dà quasi lo stesso risultato del modello normale da cui gli anni anomali sono stati tolti a mano: trend praticamente identico e `sigma` vicino. È il vantaggio della regressione robusta: invece di decidere noi quali anni scartare, scelta soggettiva e difficile da giustificare, li lascia nei dati con un peso ridotto e lo dichiara. Con la normale su tutti gli anni, invece, `sigma` è gonfiata del 30% e tutti gli intervalli di previsione sono troppo larghi negli anni normali.

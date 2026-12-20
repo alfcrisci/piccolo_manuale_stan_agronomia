@@ -1,0 +1,158 @@
+# Pendenze casuali: la risposta all'azoto varia tra luoghi e anni
+
+**Dati reali:** `agridat::engelstad.nitro`, mais in Tennessee, 2 località × 5 anni (1962–1966),
+dosi di azoto da 0 a 335 kg/ha; resa in q/ha (media di 9 repliche) (Engelstad e Parks, 1971).
+
+**Idee nuove:** *effetti casuali correlati, prior LKJ, fattore di Cholesky, versione non centrata multivariata.*
+
+La risposta all'azoto è circa lineare fino a 134 kg/ha e poi si appiattisce: qui usiamo la parte
+lineare (0, 67, 134 kg/ha) e stimiamo una pendenza per ogni località × anno. La curva completa
+con il plateau è nel capitolo 28.
+
+$$y = (a + u_{a,f}) + (b + u_{b,f})\,x + e, \qquad (u_a, u_b) \sim \text{Normale}_2(\mathbf 0, \Sigma)$$
+
+## Dati
+
+```{r}
+library(cmdstanr); library(posterior); library(lme4); library(agridat)
+data(engelstad.nitro)
+dat <- subset(engelstad.nitro, nitro <= 134)
+dat$campo <- factor(paste(dat$loc, dat$year))
+dat$x <- dat$nitro / 100                       # centinaia di kg/ha
+```
+
+## Riferimento frequentista
+
+```{r}
+mf <- lmer(yield ~ x + (x | campo), data = dat)
+fixef(mf); VarCorr(mf)
+```
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/11_pendenze_casuali.stan"), sep = "\n")
+```
+
+`diag_pre_multiply(tau, L) * z` trasforma effetti indipendenti `z` in effetti con sd `tau`
+e correlazione `L * L'`: è la versione multivariata del trucco non centrato del capitolo 9.
+
+## Stima
+
+```{r}
+fit <- cmdstan_model("stan/11_pendenze_casuali.stan")$sample(
+  data = list(N = nrow(dat), F = nlevels(dat$campo), campo = as.integer(dat$campo),
+              x = dat$x, y = dat$yield),
+  chains = 4, parallel_chains = 4, seed = 123, refresh = 0, adapt_delta = 0.95)
+fit$summary(c("a", "b", "tau", "rho", "sigma"))
+data.frame(campo = levels(dat$campo), pendenza = fit$summary("pendenza_campo")$mean)
+```
+
+`rho` è la correlazione tra resa senza azoto e risposta all'azoto: un valore negativo
+vuol dire che dove il suolo è già fertile il concime rende meno.
+
+## Bayesiano e frequentista a confronto
+
+`lmer` stima la pendenza media, le deviazioni standard di intercette e pendenze e la loro
+correlazione, tutte come numeri singoli. Sugli effetti fissi i due approcci, con priors deboli,
+tendono a concordare. Con 10 campi, però, i dati dicono poco sulle varianze e ancora meno su una
+correlazione. In Stan la prior LKJ e le priors su `tau` tengono questi parametri in un intervallo
+plausibile, e la posteriori di `rho` mostra quanto i dati dicano davvero sul legame tra fertilità di
+base e risposta all'azoto. Ogni pendenza per campo arriva con il suo intervallo e permette domande
+dirette, come la probabilità che un campo risponda poco.
+
+## Il grafico
+
+![Pendenze casuali: le stime per campo si avvicinano alla media. Ottenuto dai campioni a posteriori sui dati reali.](grafici/cap11.png){width=100%}
+
+## Esercizio
+
+Qual è la probabilità che la risposta all'azoto a Knoxville nel 1966 sia inferiore a 5 q/ha
+per 100 kg di N?
+
+*Che cosa allena.* Mostra come usare i campioni per rispondere a una domanda pratica su un singolo
+campo: la probabilità che la risposta all'azoto stia sotto una soglia utile. Individua la colonna di
+`pendenza_campo` che corrisponde a Knoxville 1966 nell'ordine dei livelli di `campo` e calcola la
+quota di campioni sotto 5. Poi confronta la sua pendenza e il suo intervallo con quelli degli altri
+campi. Soluzione svolta: [Esercizio 11](esercizi/es11.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 11: "Pendenze casuali: la risposta all'azoto varia tra luoghi e anni".
+Idea del capitolo: effetti casuali correlati, prior LKJ, fattore di Cholesky, versione non centrata multivariata.
+</contesto>
+
+<dati>
+agridat::engelstad.nitro, mais in Tennessee, 2 località × 5 anni (1962–1966), resa in q/ha come media di 9 repliche (Engelstad e Parks, 1971). La risposta è circa lineare fino a 134 kg N/ha e poi si appiattisce: qui usiamo le dosi 0, 67 e 134; la curva completa con plateau è nel capitolo 28.
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/11_pendenze_casuali.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Qual è la probabilità che a Knoxville nel 1966 la risposta all'azoto sia inferiore a 5 q/ha per 100 kg di N?»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Pendenze casuali: le stime per campo si avvicinano alla media") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 11 ("Pendenze casuali: la risposta all'azoto varia tra luoghi e anni") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+agridat::engelstad.nitro, mais in Tennessee, 2 località × 5 anni (1962–1966), resa in q/ha come media di 9 repliche (Engelstad e Parks, 1971). La risposta è circa lineare fino a 134 kg N/ha e poi si appiattisce: qui usiamo le dosi 0, 67 e 134; la curva completa con plateau è nel capitolo 28.
+
+## Passi
+1. Scrivi il modello Stan (stan/11_pendenze_casuali.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Qual è la probabilità che a Knoxville nel 1966 la risposta all'azoto sia inferiore a 5 q/ha per 100 kg di N?»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Pendenze casuali: le stime per campo si avvicinano alla media" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 11 ("Pendenze casuali: la risposta all'azoto varia tra luoghi e anni") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: effetti casuali correlati, prior LKJ, fattore di Cholesky, versione non centrata multivariata.
+
+Dati: agridat::engelstad.nitro, mais in Tennessee, 2 località × 5 anni (1962–1966), resa in q/ha come media di 9 repliche (Engelstad e Parks, 1971). La risposta è circa lineare fino a 134 kg N/ha e poi si appiattisce: qui usiamo le dosi 0, 67 e 134; la curva completa con plateau è nel capitolo 28.
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/11_pendenze_casuali.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Qual è la probabilità che a Knoxville nel 1966 la risposta all'azoto sia inferiore a 5 q/ha per 100 kg di N?»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Pendenze casuali: le stime per campo si avvicinano alla media" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

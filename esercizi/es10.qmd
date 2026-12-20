@@ -1,0 +1,34 @@
+---
+title: "Esercizio 10 — Split-plot"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [10](../10_split_plot.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
+verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni).
+:::
+
+**Testo.** Calcola in `generated quantities` l'effetto dell'azoto per ogni varietà: `mu[, 4] - mu[, 1]`.
+
+**Soluzione.** Si può aggiungere la riga al file Stan oppure, più semplicemente, calcolarla dai campioni in R.
+
+```{r}
+mu <- fit$draws("mu", format = "matrix")    # colonne mu[a, v]
+effetto <- sapply(1:3, function(a) mu[, sprintf("mu[%d,4]", a)] - mu[, sprintf("mu[%d,1]", a)])
+colnames(effetto) <- c("Golden Rain", "Marvellous", "Victory")
+posterior::summarise_draws(posterior::as_draws_matrix(effetto))
+```
+
+**Risultato sui dati reali** (`nlme::Oats`, t/ha, da 0 a 0,6 cwt di N)
+
+| Varietà | Effetto dell'azoto | Intervallo 95% |
+| --- | --- | --- |
+| Golden Rain | 1,00 | 0,64 … 1,36 |
+| Marvellous | 0,90 | 0,56 … 1,26 |
+| Victory | 1,05 | 0,69 … 1,41 |
+
+![Grafico dell'esercizio 10](grafici/es10.png){width=100%}
+
+**Commento.** L'azoto aumenta la resa di circa 1 t/ha in tutte e tre le varietà, con intervalli molto sovrapposti: nessuna interazione varietà × azoto rilevante, come nell'ANOVA classica.

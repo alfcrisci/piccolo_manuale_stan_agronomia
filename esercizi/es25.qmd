@@ -1,0 +1,29 @@
+---
+title: "Esercizio 25 — Trend gerarchico"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [25](../25_trend_gerarchico.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
+verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni).
+:::
+
+**Testo.** Aggiungi gli errori AR(1) del capitolo 15 dentro ogni stato: gli intervalli dei trend si allargano?
+
+**Soluzione.** `esercizi/stan/es25_ar1.stan`: un `phi` comune; per ogni stato la verosimiglianza del primo anno usa la varianza stazionaria `sigma / sqrt(1 - phi^2)`, quella degli altri anni è condizionata all'anno precedente.
+
+```{r}
+Y <- with(subset(nass.wheat, state %in% stati & year >= 1980),
+          tapply(yield * 0.06725, list(state, year), mean))
+fit <- cmdstan_model("esercizi/stan/es25_ar1.stan")$sample(
+  data = list(L = 6, T = ncol(Y), anno = as.numeric(colnames(Y)), Y = Y), seed = 123)
+fit$summary(c("b0", "tau_b", "phi", "b"))
+```
+
+**Risultato sui dati reali** (frumento, 6 stati delle Grandi Pianure dal 1980). `phi` = 0,24 (0,08 … 0,40): gli scarti di anni vicini sono debolmente correlati. Trend medio `b0` = 0,015 t/ha per anno (−0,003 … 0,033); i trend dei singoli stati vanno da 0,002 (Oklahoma) a 0,034 t/ha per anno (South Dakota).
+
+![Grafico dell'esercizio 25](grafici/es25.png){width=100%}
+
+**Commento.** Gli intervalli dei trend si allargano di circa il 20–30% rispetto al capitolo 25 (South Dakota: da 0,022 … 0,052 a 0,014 … 0,054), perché con errori correlati ogni anno porta un po' meno informazione indipendente. Con `phi` = 0,24 l'effetto è modesto; con serie più autocorrelate ignorare l'AR(1) darebbe trend falsamente precisi.

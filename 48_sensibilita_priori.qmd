@@ -1,0 +1,342 @@
+# Sensibilità alle priors e robustezza
+
+**Dati simulati:** `dati/48_differenze_appaiate.csv`, generati a partire da dati di campo di M. Napoli (DAGRI, Università di Firenze): realistici, ma non sono dati sperimentali reali.
+
+**Idee nuove:** *stessa verosimiglianza, cinque priors; predittiva a priori e conflitto tra prior e dati; la prior a mistura "robusta" e perché con pochi blocchi non basta; effetto medio e nuova parcella nella decisione.*
+
+$$d_b = y_{VR,b} - y_{FR,b} \sim N(\Delta, \sigma_d), \qquad \Delta \sim w\,N(m_1, s_1) + (1-w)\,N(m_2, s_2), \qquad \sigma_d \sim N^+(0;\,0{,}6)$$
+
+Due strategie di concimazione azotata del frumento duro: **FR**, dose fissa uniforme aziendale
+(riferimento), e **VR**, dose variabile. In ogni blocco ci sono le due parcelle; la differenza
+$d_b$ toglie l'effetto del blocco e lascia l'effetto medio $\Delta$.
+
+Il capitolo 39 costruisce una prior da un esperimento precedente; il capitolo 40 sceglie i
+blocchi prima dell'esperimento. Qui la domanda è un'altra: **la conclusione resta la stessa se
+cambio una prior ragionevole con un'altra?**
+
+## Dati
+
+Tre scenari con lo stesso generatore (blocco con ds 0,35 t/ha, errore di parcella 0,25 t/ha).
+
+| Scenario | Blocchi | Δ vero (t/ha) | Media osservata | ds |
+|---|---|---|---|---|
+| A | 4 | +0,30 | −0,004 | 0,23 |
+| B | 20 | +0,30 | +0,280 | 0,27 |
+| C | 4 | −0,20 | −0,224 | 0,45 |
+
+```{r}
+library(cmdstanr); library(posterior)
+dat <- read.csv("dati/48_differenze_appaiate.csv")
+aggregate(differenza_t_ha ~ scenario, dat,
+          function(x) round(c(blocchi = length(x), media = mean(x), ds = sd(x)), 3))
+```
+
+Lo scenario A è istruttivo: l'effetto vero è +0,30, ma i quattro blocchi osservati hanno media
+quasi nulla. Con pochi blocchi capita.
+
+## Riferimento frequentista
+
+```{r}
+for (sc in c("A", "B", "C")) {
+  tt <- t.test(dat$differenza_t_ha[dat$scenario == sc])
+  print(round(c(media = unname(tt$estimate), tt$conf.int, p = tt$p.value), 3))
+}
+```
+
+Il test t appaiato dice poco con 4 blocchi: in C l'intervallo al 95% va da −0,94 a +0,50 t/ha.
+In B l'effetto è chiaro (da 0,15 a 0,41 t/ha).
+
+## Le cinque priors
+
+| Prior | Distribuzione di Δ (t/ha) | Che cosa rappresenta |
+|---|---|---|
+| debole | N(0; 1) | quasi nessuna informazione |
+| conservativa | N(0; 0,20) | effetti piccoli, in entrambe le direzioni |
+| favorevole | N(+0,30; 0,15) | prove precedenti favorevoli a VR |
+| sfavorevole | N(−0,20; 0,15) | la controipotesi |
+| mistura | 0,8 · N(+0,30; 0,15) + 0,2 · N(0; 1) | la favorevole con una "via d'uscita" vaga |
+
+Il secondo argomento è la deviazione standard. Le priors si fissano prima di vedere i dati: una
+mistura scelta dopo aver visto lo scenario C non è robusta, è aggiustata.
+
+```{r}
+priori <- data.frame(
+  prior = c("debole", "conservativa", "favorevole", "sfavorevole", "mistura"),
+  m1 = c(0, 0, 0.30, -0.20, 0.30), s1 = c(1, 0.20, 0.15, 0.15, 0.15),
+  peso = c(1, 1, 1, 1, 0.8), m2 = 0, s2 = 1)
+```
+
+## Prima dei dati: predittiva a priori e conflitto
+
+Si simula dalla sola prior la media di quattro differenze e si guarda dove cade la media
+osservata. La misura di conflitto è la **coda bilaterale** della predittiva a priori:
+$2\min\{P(\bar d^{rep} \le \bar d),\, P(\bar d^{rep} \ge \bar d)\}$. Non è la distanza della media
+da zero: una media di −0,22 è normale per la prior debole e anomala per quella favorevole.
+
+```{r}
+m_pp <- cmdstan_model("stan/48_priori_predittiva.stan")
+conflitto <- function(d, pr) {
+  pp <- m_pp$sample(data = c(list(N = length(d), scala_sigma = 0.6),
+                             as.list(pr[c("m1", "s1", "peso", "m2", "s2")])),
+                    fixed_param = TRUE, chains = 1, iter_sampling = 20000,
+                    seed = 123, refresh = 0, show_messages = FALSE)
+  media_rep <- pp$draws("media_rep", format = "matrix")
+  2 * min(mean(media_rep <= mean(d)), mean(media_rep >= mean(d)))   # coda bilaterale
+}
+dC <- dat$differenza_t_ha[dat$scenario == "C"]
+round(sapply(1:5, function(i) conflitto(dC, priori[i, ])), 3)
+```
+
+Nello scenario C la coda vale 0,83 per la debole, 0,45 per la conservativa, 0,93 per la
+sfavorevole, 0,24 per la mistura e **0,10 per la favorevole**. Il conflitto c'è, ma è debole:
+quattro blocchi con ds 0,45 t/ha non bastano a smentire con forza una prior centrata su +0,30.
+È la prima ragione di quello che succede più avanti alla mistura.
+
+::: {.column-margin}
+Questa coda è un p-value predittivo alla Box (1980): una probabilità calcolata sulla predittiva
+a priori, quindi non un p-value frequentista classico. Si legge come diagnostica, non come test
+con un livello di significatività.
+:::
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/48_sensibilita_priori.stan"), sep = "\n")
+```
+
+La stessa verosimiglianza e la stessa prior su $\sigma_d$ per tutti i fit: le differenze tra i
+risultati vengono solo dalla prior su $\Delta$. Con `peso = 1` la mistura è una normale
+semplice. `peso_post` è la probabilità a posteriori che $\Delta$ venga dalla componente
+principale (la favorevole).
+
+## Stima
+
+Parametri economici: prezzo 260 €/t; VR costa 23 €/ha in più di operazioni (35 − 12) ma usa
+55 kg/ha di azoto in meno (125 contro 180 kg/ha, a 1,20 €/kg, cioè 66 €/ha). Quindi il margine
+VR − FR è $260\,\Delta + 43$ €/ha, e VR conviene già se perde meno di 0,165 t/ha.
+
+```{r}
+m48 <- cmdstan_model("stan/48_sensibilita_priori.stan")
+economia <- list(scala_sigma = 0.6, prezzo = 260,
+                 costo_diff = (35 - 12) - 1.20 * (180 - 125),   # = -43 EUR/ha
+                 soglia = 0.2)
+stima <- function(d, pr)
+  m48$sample(data = c(list(N = length(d), d = d), economia,
+                      as.list(pr[c("m1", "s1", "peso", "m2", "s2")])),
+             chains = 4, parallel_chains = 4, seed = 123, refresh = 0,
+             adapt_delta = 0.95, show_messages = FALSE)
+riassunto <- function(fit) {
+  dr <- as_draws_df(fit$draws())
+  s <- fit$summary(c("delta", "sigma_d"))
+  c(mediana = median(dr$delta), q2.5 = quantile(dr$delta, 0.025, names = FALSE),
+    q97.5 = quantile(dr$delta, 0.975, names = FALSE),
+    P_VR = mean(dr$vr_migliore), P_ril = mean(dr$rilevante),
+    P_marg = mean(dr$margine_medio > 0), P_marg_nuovo = mean(dr$margine_nuovo > 0),
+    peso_post = mean(dr$peso_post),
+    diverg = sum(fit$diagnostic_summary(quiet = TRUE)$num_divergent),
+    rhat = max(s$rhat), ess = min(s$ess_bulk, s$ess_tail))
+}
+ris <- NULL
+for (sc in c("A", "B", "C")) for (i in 1:5) {
+  fit <- stima(dat$differenza_t_ha[dat$scenario == sc], priori[i, ])
+  ris <- rbind(ris, data.frame(scenario = sc, prior = priori$prior[i], t(riassunto(fit))))
+}
+print(ris, digits = 2)
+```
+
+Tutti i 15 fit: 0 divergenze, R-hat ≤ 1,01, ESS minimo 939.
+
+| Scenario | Prior | Mediana Δ (95%) | P(VR migliore) | P(Δ > 0,2) |
+|---|---|---|---|---|
+| A | debole | 0,00 (−0,35; 0,37) | 0,49 | 0,10 |
+| A | favorevole | 0,15 (−0,06; 0,43) | 0,92 | 0,34 |
+| A | sfavorevole | −0,10 (−0,35; 0,10) | 0,18 | 0,00 |
+| B | debole | 0,28 (0,15; 0,41) | 1,00 | 0,89 |
+| B | sfavorevole | 0,21 (0,06; 0,32) | 1,00 | 0,53 |
+| C | debole | −0,21 (−0,75; 0,34) | 0,19 | 0,06 |
+| C | conservativa | −0,10 (−0,38; 0,23) | 0,27 | 0,04 |
+| C | favorevole | 0,18 (−0,09; 0,48) | 0,90 | 0,45 |
+| C | **mistura** | **0,13 (−0,55; 0,47)** | **0,71** | 0,35 |
+
+## Quanto pesa la prior
+
+In A, con 4 blocchi, P(VR migliore) va da 0,18 a 0,92 secondo la prior: i dati non decidono,
+decide la prior. In B, con 20 blocchi, tutte le priors danno P ≥ 0,996; resta sensibile solo la
+probabilità di un effetto rilevante (P(Δ > 0,2) da 0,53 a 0,93). La conclusione "VR rende di più"
+è robusta, quella "VR rende almeno 0,2 t/ha in più" no. Per sapere quanti blocchi servono prima
+di partire, si usa il capitolo 40.
+
+## Perché la mistura non scarta la prior in conflitto
+
+Nello scenario C la mistura dà P(VR migliore) = 0,71: vicina alla favorevole (0,90), lontana
+dalla debole (0,19). `peso_post` vale 0,74: dopo i dati, tre quarti della probabilità restano
+sulla componente favorevole. La mistura **non** ha fatto il suo mestiere. Tre ragioni.
+
+1. **Il conflitto è debole.** La media −0,22 dista 0,52 t/ha dal centro della prior
+   favorevole. L'errore della media con 4 blocchi è circa 0,23 t/ha; sommato all'incertezza
+   della prior fa 0,27 t/ha: la distanza è di circa due deviazioni standard, come già diceva la
+   coda di 0,10.
+2. **La componente vaga è troppo larga.** I dati confrontano le due componenti con la loro
+   verosimiglianza marginale. Una N(0; 1) sparge la probabilità su ±2 t/ha e "spiega" una media
+   di −0,22 meno bene di quanto ci si aspetti: è penalizzata per la sua vaghezza.
+3. **Il peso iniziale 0,8** parte già sbilanciato verso la favorevole.
+
+Per vedere quando la robustezza funziona, ripetiamo i 4 blocchi di C 2, 3, 5 e 10 volte (stessa
+media e dispersione, più informazione) e aggiungiamo una mistura prudente,
+0,5 · N(+0,30; 0,15) + 0,5 · N(0; 0,5).
+
+```{r}
+prova <- rbind(priori[c(1, 3, 5), ],
+               data.frame(prior = "mistura prudente", m1 = 0.30, s1 = 0.15,
+                          peso = 0.5, m2 = 0, s2 = 0.5))
+blocchi <- NULL
+for (k in c(1, 2, 3, 5, 10)) for (i in 1:4) {
+  fit <- stima(rep(dC, k), prova[i, ])     # i 4 blocchi di C ripetuti k volte
+  blocchi <- rbind(blocchi, data.frame(blocchi = 4 * k, prior = prova$prior[i],
+                                       t(riassunto(fit))))
+}
+print(blocchi[, c("blocchi", "prior", "mediana", "P_VR", "peso_post", "diverg")], digits = 2)
+```
+
+| Blocchi | Debole | Favorevole | Mistura 0,8 / N(0; 1) | Mistura 0,5 / N(0; 0,5) |
+|---|---|---|---|---|
+| 4 | 0,19 | 0,90 | 0,71 (peso 0,74) | 0,40 (peso 0,30) |
+| 8 | 0,08 | 0,76 | 0,48 (0,58) | 0,21 (0,16) |
+| 12 | 0,04 | 0,56 | 0,26 (0,41) | 0,10 (0,09) |
+| 20 | 0,01 | 0,25 | 0,07 (0,24) | 0,02 (0,04) |
+| 40 | 0,00 | 0,02 | 0,00 (0,13) | 0,00 (0,02) |
+
+P(VR migliore); tra parentesi `peso_post`. Con la mistura standard servono circa 20 blocchi
+perché la conclusione si avvicini a quella della prior debole; la prior favorevole da sola ne
+richiede 40. La mistura prudente è già a metà strada con 4 blocchi (0,40) e vicina alla debole
+con 12. **La lezione:** una mistura è
+robusta solo rispetto ai conflitti che i dati riescono a vedere. Con pochi blocchi la robustezza
+va costruita nella prior (peso più basso, componente alternativa sulla scala del problema) e
+dichiarata prima dell'analisi.
+
+## Dalla stima alla decisione
+
+Due domande diverse. L'**effetto medio**: VR conviene in media sull'azienda? Si usa
+$260\,\Delta + 43 > 0$. La **nuova parcella**: VR conviene nel prossimo appezzamento? Si usa
+$260\,d_{nuovo} + 43 > 0$, con $d_{nuovo} \sim N(\Delta, \sigma_d)$, che porta anche la
+variabilità tra blocchi (capitolo 42).
+
+| Scenario C | P(margine medio > 0) | P(margine nuova parcella > 0) |
+|---|---|---|
+| debole | 0,41 | 0,47 |
+| conservativa | 0,67 | 0,56 |
+| favorevole | 0,99 | 0,71 |
+| mistura | 0,84 | 0,66 |
+
+Il risparmio di azoto rende VR conveniente anche con una piccola perdita di resa, quindi le
+probabilità economiche sono più alte di P(VR migliore). Ma la nuova parcella è sempre più
+incerta dell'effetto medio: con la prior favorevole si passa da 0,99 a 0,71. Una
+raccomandazione per l'azienda va data sulla parcella nuova, e accompagnata dalla tabella di
+sensibilità.
+
+## Bayesiano e frequentista a confronto
+
+Il `t.test` appaiato di "Riferimento frequentista" e la prior debole concordano con 20 blocchi:
+nello scenario B l'intervallo va da 0,15 a 0,41 t/ha in entrambi. Con 4 blocchi, nello scenario
+C, la prior debole dà un intervallo più stretto (da −0,75 a 0,34 contro da −0,94 a 0,50), perché
+anche la prior su `sigma_d` porta informazione. Il test non ha una prior, quindi non ha una
+sensibilità da studiare; ma non sa neppure usare le prove precedenti. La tabella delle cinque
+priors rende esplicito quanto pesa quella scelta; la nota a margine sul conflitto spiega perché
+la coda predittiva non è un p-value classico.
+
+## Il grafico
+
+![Sopra: intervalli a posteriori di Δ per le cinque priors nei tre scenari (a destra P(VR migliore)). Sotto: scenario C con i 4 blocchi ripetuti, P(VR migliore) per quattro priors. Ottenuto dai campioni a posteriori sui dati simulati.](grafici/cap48.png){width=100%}
+
+## Esercizio
+
+Con `dati/48_conflitto_esteso.csv` (lo scenario C prolungato a 20 blocchi dallo stesso
+generatore) stima la mistura con peso 0,5, 0,8 e 0,95 su 4, 12 e 20 blocchi: con quale
+combinazione la conclusione si avvicina a quella della prior debole?
+
+*Che cosa allena.* L'esercizio ripete lo studio della mistura con blocchi nuovi, simulati dallo
+stesso generatore, invece che copiati: la media osservata cambia a ogni aggiunta, come in un
+esperimento vero. Serve a capire quanto conti il peso iniziale rispetto ai dati. Guarda
+P(VR migliore) e `peso_post` per ogni combinazione di peso e numero di blocchi, e confrontali con
+la prior debole. Soluzione svolta: [Esercizio 48](esercizi/es48.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 48: "Sensibilità alle priors e robustezza".
+Idea del capitolo: stessa verosimiglianza, cinque priors; predittiva a priori e conflitto tra prior e dati; la prior a mistura "robusta" e perché con pochi blocchi non basta; effetto medio e nuova parcella nella decisione.
+</contesto>
+
+<dati>
+dati/48_differenze_appaiate.csv: differenze di resa VR − FR (t/ha) per blocco in frumento duro, tre scenari simulati (A: 4 blocchi, Δ vero +0,30; B: 20 blocchi, Δ vero +0,30; C: 4 blocchi, Δ vero −0,20), generati a partire da dati di campo: realistici, ma non dati sperimentali reali.
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/48_sensibilita_priori.stan) e lo script R che lo stima con cinque priors (debole, conservativa, favorevole, sfavorevole, mistura 0,8 · N(0,3; 0,15) + 0,2 · N(0; 1)) nei tre scenari.
+2. Risolvi l'esercizio: «Con dati/48_conflitto_esteso.csv stima la mistura con peso 0,5, 0,8 e 0,95 su 4, 12 e 20 blocchi: con quale combinazione la conclusione si avvicina a quella della prior debole?»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Con 4 blocchi la conclusione dipende dalla prior; con 20 blocchi quasi no") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 48 ("Sensibilità alle priors e robustezza") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+dati/48_differenze_appaiate.csv: differenze di resa VR − FR (t/ha) per blocco in frumento duro, tre scenari simulati (A: 4 blocchi, Δ vero +0,30; B: 20 blocchi, Δ vero +0,30; C: 4 blocchi, Δ vero −0,20), generati a partire da dati di campo: realistici, ma non dati sperimentali reali.
+
+## Passi
+1. Scrivi il modello Stan (stan/48_sensibilita_priori.stan) con la prior su Δ come mistura di due normali (peso, medie e deviazioni standard passate come dati) e una half-normal su σ_d.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123; stima le cinque priors nei tre scenari.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Con dati/48_conflitto_esteso.csv stima la mistura con peso 0,5, 0,8 e 0,95 su 4, 12 e 20 blocchi: con quale combinazione la conclusione si avvicina a quella della prior debole?»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Con 4 blocchi la conclusione dipende dalla prior; con 20 blocchi quasi no" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 48 ("Sensibilità alle priors e robustezza") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: stessa verosimiglianza, cinque priors; predittiva a priori e conflitto tra prior e dati; la prior a mistura "robusta" e perché con pochi blocchi non basta; effetto medio e nuova parcella nella decisione.
+
+Dati: dati/48_differenze_appaiate.csv, differenze di resa VR − FR (t/ha) per blocco in frumento duro, tre scenari simulati (A: 4 blocchi, Δ vero +0,30; B: 20 blocchi, Δ vero +0,30; C: 4 blocchi, Δ vero −0,20), generati a partire da dati di campo: realistici, ma non dati sperimentali reali.
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/48_sensibilita_priori.stan) con la prior su Δ come mistura di due normali passata come dati e una half-normal su σ_d.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) per cinque priors e tre scenari, e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Con dati/48_conflitto_esteso.csv stima la mistura con peso 0,5, 0,8 e 0,95 su 4, 12 e 20 blocchi: con quale combinazione la conclusione si avvicina a quella della prior debole?»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Con 4 blocchi la conclusione dipende dalla prior; con 20 blocchi quasi no" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

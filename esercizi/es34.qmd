@@ -1,0 +1,32 @@
+---
+title: "Esercizio 34 — Regressione congiunta con il clima"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [34](../34_regressione_clima.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
+verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni).
+:::
+
+**Testo.** Usa la temperatura massima media di giugno–luglio al posto della pioggia: quale covariata spiega di più?
+
+**Soluzione.**
+
+```{r}
+temp <- minnesota.barley.weather |> filter(mo %in% 6:7) |>
+  group_by(site, year) |> summarise(x = mean(max), .groups = "drop")
+# stessi passaggi del capitolo 34 con temp al posto di pioggia
+```
+
+**Risultato sui dati reali.**
+
+| Covariata | Sensibilità media b0 (t/ha per sd) | Quota dell'effetto ambiente spiegata |
+| --- | --- | --- |
+| Pioggia maggio–luglio | +0,26 (0,08 … 0,43) | 0,15 (0,02 … 0,33) |
+| Temperatura massima giugno–luglio | −0,07 (−0,26 … 0,13) | 0,03 (0,00 … 0,13) |
+
+![Grafico dell'esercizio 34](grafici/es34.png){width=100%}
+
+**Commento.** La pioggia spiega di più: la temperatura massima va nella direzione attesa (più caldo, meno resa) ma l'effetto non è distinguibile da zero. Le due covariate sono correlate (estati secche sono anche calde), quindi metterle insieme richiederebbe priors attente.

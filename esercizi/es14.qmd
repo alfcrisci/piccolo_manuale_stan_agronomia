@@ -1,0 +1,34 @@
+---
+title: "Esercizio 14 — Dose-risposta"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [14](../14_dose_risposta.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
+verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni).
+:::
+
+**Testo.** Rendi anche `d` specifico per erbicida, aggiungi `log_lik` e confronta i due modelli con LOO.
+
+**Soluzione.** `esercizi/stan/es14_d_comune.stan` (il modello del capitolo con `log_lik`) e `esercizi/stan/es14_d_specifico.stan` (con `vector<lower=0>[H] d;` e `d[erb]` nella media).
+
+```{r}
+lista <- list(N = nrow(S.alba), H = 2, erb = as.integer(S.alba$Herbicide),
+              dose = S.alba$Dose, y = S.alba$DryMatter)
+f_a <- cmdstan_model("esercizi/stan/es14_d_comune.stan")$sample(data = lista, seed = 123)
+f_b <- cmdstan_model("esercizi/stan/es14_d_specifico.stan")$sample(data = lista, seed = 123)
+loo::loo_compare(f_a$loo(), f_b$loo())
+```
+
+**Risultato sui dati reali.**
+
+| Modello | Asintoto superiore d (g/vaso) | LOO (elpd) |
+| --- | --- | --- |
+| d comune | 3,86 | −33,6 |
+| d per erbicida | 3,81 (bentazone) e 3,91 (glifosate) | −34,5 |
+
+![Grafico dell'esercizio 14](grafici/es14.png){width=100%}
+
+**Commento.** I due asintoti sono quasi uguali e il modello più semplice prevede un po' meglio: il testimone non trattato è lo stesso per i due erbicidi, quindi `d` comune ha anche senso agronomico. LOO premia la semplicità quando il parametro in più non serve.

@@ -1,0 +1,189 @@
+# Blocchi randomizzati: il modello generico Y, X, K
+
+**Idea nuova:** *un solo file Stan per qualsiasi disegno sperimentale.*
+
+In R si prepara la matrice del disegno `X` con `model.matrix()` e la matrice dei contrasti `K` con `emmeans`; Stan stima `beta` e calcola `mu = K * beta`.
+
+È la traduzione in Stan dell'approccio JAGS del post
+[Bayesian ANOVA models](https://www.statforbiology.com/posts/bayesian_anovamodels) di statforbiology.com.
+
+$$\mathbf{Y} \sim \text{Normale}(\mathbf{X}\boldsymbol\beta, \sigma), \qquad \boldsymbol\mu = \mathbf{K}\boldsymbol\beta$$
+
+## Dati: frumento duro, blocchi randomizzati
+
+```{r}
+library(cmdstanr); library(posterior); library(emmeans); library(dplyr)
+library(statforbiology)
+dataset <- getAgroData("WinterWheat2002") |>
+  mutate(across(c(Block, Genotype), factor))
+head(dataset)
+```
+
+## Riferimento frequentista
+
+```{r}
+mod <- lm(Yield ~ Genotype + Block, data = dataset)
+mm  <- emmeans(mod, ~ Genotype)
+mm
+```
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/07_anova_generica.stan"), sep = "\n")
+```
+
+Le priors riproducono quelle del modello JAGS: intercetta uniforme positiva,
+`dnorm(0, 0.000001)` per gli altri effetti (sd = 1000), `sigma` uniforme tra 0 e 100.
+
+## Stima
+
+```{r}
+X <- model.matrix(mod)
+K <- mm@linfct
+stan_dati <- list(N = nrow(X), P = ncol(X), M = nrow(K),
+                  Y = dataset$Yield, X = X, K = K)
+
+m6  <- cmdstan_model("stan/07_anova_generica.stan")
+fit <- m6$sample(data = stan_dati, chains = 4, parallel_chains = 4,
+                 seed = 123, refresh = 0)
+fit$summary(c("sigma", "mu"))
+```
+
+## Confronto con emmeans
+
+```{r}
+data.frame(Genotipo = levels(dataset$Genotype),
+           emmeans  = summary(mm)$emmean,
+           Stan     = fit$summary("mu")$mean)
+```
+
+Con priors così vaghe le due colonne coincidono quasi esattamente.
+
+## Prove poliennali: lo stesso file Stan
+
+Cambiano solo la formula, `X` e `K`.
+
+```{r}
+dataset2 <- getAgroData("WinterWheat") |>
+  mutate(across(c(Block, Genotype, Year), factor))
+mod2 <- lm(Yield ~ Genotype * Year + Block:Year, data = dataset2)
+mm2  <- emmeans(mod2, ~ Genotype:Year)
+
+# Alcune colonne Block:Year sono ridondanti (coefficiente NA in lm):
+# JAGS le tollera, Stan campiona male. Si eliminano.
+keep <- !is.na(coef(mod2))
+X2 <- model.matrix(mod2)[, keep]
+K2 <- mm2@linfct[, keep]
+
+fit2 <- m6$sample(data = list(N = nrow(X2), P = ncol(X2), M = nrow(K2),
+                              Y = dataset2$Yield, X = X2, K = K2),
+                  chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+fit2$diagnostic_summary()
+head(fit2$summary("mu"))
+```
+
+## Bayesiano e frequentista a confronto
+
+`lm` con `emmeans` dà le medie marginali dei genotipi con errore standard e intervallo di
+confidenza. Con le priors vaghe del modello JAGS le medie a posteriori di Stan coincidono quasi
+esattamente con quelle di `emmeans`, come mostra il confronto: stesso disegno `X`, stessi contrasti
+`K`. La differenza è che Stan restituisce i campioni di `mu`, e da lì si ottiene la probabilità di
+qualsiasi confronto o graduatoria, come nel capitolo 8. Il prezzo è un vincolo in più: le colonne
+ridondanti, che `lm` segnala con `NA`, vanno tolte, perché Stan campiona male.
+
+## Il grafico
+
+![Medie marginali mu = K × beta. Ottenuto dai campioni a posteriori su dati simulati con la struttura del capitolo.](grafici/cap07.png){width=100%}
+
+## Esercizio
+
+Sostituisci `K` con i contrasti a coppie: `K <- pairs(mm)@linfct`. Ora `mu` contiene tutte
+le differenze tra genotipi.
+
+*Che cosa allena.* Mostra il vantaggio della matrice dei contrasti: lo stesso file Stan risponde a
+una domanda nuova cambiando soltanto un dato. Con `pairs(mm)@linfct` ogni riga di `K` diventa una
+differenza tra due genotipi. Controlla che `M` corrisponda al nuovo numero di righe di `K` e che
+l'ordine delle differenze sia quello di `pairs(mm)`, poi confronta le medie a posteriori con le
+stime di `emmeans`. Soluzione svolta: [Esercizio 07](esercizi/es07.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 7: "Blocchi randomizzati: il modello generico Y, X, K".
+Idea del capitolo: un solo file Stan per qualsiasi disegno sperimentale.
+</contesto>
+
+<dati>
+statforbiology::WinterWheat (si scarica con getAgroData()), resa di 8 genotipi di frumento in 3 blocchi randomizzati
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/07_anova_generica.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Usa K <- pairs(mm)@linfct: ora mu contiene tutte le differenze a coppie tra genotipi.»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Medie marginali mu = K × beta (dati simulati con la struttura del capitolo)") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 7 ("Blocchi randomizzati: il modello generico Y, X, K") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+statforbiology::WinterWheat (si scarica con getAgroData()), resa di 8 genotipi di frumento in 3 blocchi randomizzati
+
+## Passi
+1. Scrivi il modello Stan (stan/07_anova_generica.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Usa K <- pairs(mm)@linfct: ora mu contiene tutte le differenze a coppie tra genotipi.»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Medie marginali mu = K × beta (dati simulati con la struttura del capitolo)" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 7 ("Blocchi randomizzati: il modello generico Y, X, K") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: un solo file Stan per qualsiasi disegno sperimentale.
+
+Dati: statforbiology::WinterWheat (si scarica con getAgroData()), resa di 8 genotipi di frumento in 3 blocchi randomizzati
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/07_anova_generica.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Usa K <- pairs(mm)@linfct: ora mu contiene tutte le differenze a coppie tra genotipi.»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Medie marginali mu = K × beta (dati simulati con la struttura del capitolo)" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

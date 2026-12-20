@@ -1,0 +1,189 @@
+# Regressione robusta con errori Student t
+
+**Dati reali:** `agridat::nass.corn`, resa media del mais in Iowa dal 1960 al 2011 (USDA NASS),
+convertita da bushel/acro a t/ha. La serie contiene tre anni di siccità (1983, 1988, 1993) che
+stanno molto sotto la tendenza.
+
+**Idee nuove:** *errori con distribuzione t di Student al posto della normale; i gradi di libertà `nu` stimati dai dati; un interruttore nei dati per confrontare i due modelli con lo stesso file; il peso che ogni osservazione riceve nella stima.*
+
+$$y_t = a + b\,(\text{anno}_t - \overline{\text{anno}}) + e_t, \qquad e_t \sim t_\nu(0, \sigma), \qquad \nu \sim \text{Gamma}(2;\ 0{,}1)$$
+
+Con errori normali un anno anomalo tira la retta verso di sé e gonfia `sigma`. La t di Student ha
+code più pesanti: un valore lontano è considerato possibile, e pesa meno nella stima. Con `nu`
+grande la t diventa una normale, quindi il modello normale è un caso particolare, e sono i dati a
+dire quanto devono essere pesanti le code. L'esempio segue la demo di Aki Vehtari
+(*BDA R demos*, modello lineare Student t) con la prior di Juárez e Steel (2010) su `nu`.
+
+## Dati
+
+```{r}
+library(cmdstanr); library(posterior); library(agridat)
+data(nass.corn)
+dat <- subset(nass.corn, state == "Iowa" & year >= 1960)
+dat$y <- dat$yield * 0.06277                       # da bushel/acro a t/ha
+plot(dat$year, dat$y, type = "b", xlab = "Anno", ylab = "Resa (t/ha)")
+```
+
+## Riferimento frequentista
+
+```{r}
+coef(summary(lm(y ~ year, data = dat)))            # minimi quadrati
+coef(summary(MASS::rlm(y ~ year, data = dat)))     # regressione robusta (stimatore M di Huber)
+```
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/03_regressione_robusta.stan"), sep = "\n")
+```
+
+Il dato `robusta` sceglie la verosimiglianza: 1 per la t di Student, 0 per la normale. Con
+`robusta = 0` il parametro `nu` non entra nella verosimiglianza e la sua posteriori resta uguale
+alla prior. La quantità `peso` è il peso che la t assegna a ogni anno,
+(nu + 1) / (nu + r²) con r = residuo / sigma: vale circa 1 per gli anni normali e scende per
+quelli anomali.
+
+## Stima
+
+```{r}
+m03 <- cmdstan_model("stan/03_regressione_robusta.stan")
+lista <- list(N = nrow(dat), anno = dat$year, y = dat$y, H = 5, anno_prev = 2012:2016)
+fit_n <- m03$sample(data = c(lista, robusta = 0), chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+fit_t <- m03$sample(data = c(lista, robusta = 1), chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+fit_n$summary(c("a", "b", "sigma"))
+fit_t$summary(c("a", "b", "sigma", "nu"))
+loo::loo_compare(fit_n$loo(), fit_t$loo())
+```
+
+Gli anni che pesano meno nel modello t:
+
+```{r}
+peso <- fit_t$summary("peso")$mean
+head(data.frame(anno = dat$year, resa = dat$y, peso = round(peso, 2))[order(peso), ], 5)
+```
+
+Sui dati reali il modello t prevede meglio (LOO −68,3 contro −72,4; differenza 4,1 con errore
+standard 2,5). `nu` ha mediana 6 (da 2 a 31): code chiaramente più pesanti della normale. I tre
+anni di siccità ricevono i pesi più bassi (1993: 0,28; 1988: 0,39; 1983: 0,55). Il trend cambia
+poco (0,125 t/ha per anno in entrambi i modelli), ma con la t l'intervallo è più stretto e `sigma`
+scende da 0,93 a 0,71 t/ha: la normale gonfiava la variabilità di tutti gli anni per far posto a tre.
+
+## Previsione
+
+```{r}
+reali <- c(137, 165, 178, 192, 203) * 0.06277      # USDA NASS, 2012-2016
+yp <- fit_t$draws("y_prev", format = "matrix")
+data.frame(anno = 2012:2016, reale = round(reali, 2),
+           q025 = apply(yp, 2, quantile, 0.025), q975 = apply(yp, 2, quantile, 0.975))
+```
+
+Il 2012, anno della grande siccità, cade sotto l'intervallo di entrambi i modelli (8,6 t/ha
+contro un limite inferiore di 9,2). Gli anni 2013–2016 sono dentro. Un modello robusto non rende
+prevedibile un evento estremo: evita che gli eventi estremi del passato deformino la stima di
+tutti gli altri anni.
+
+## Bayesiano e frequentista a confronto
+
+`lm` stima la retta con i minimi quadrati, cioè con il modello normale; `MASS::rlm` è la regressione
+robusta classica e riduce il peso dei residui grandi con lo stimatore di Huber, secondo una regola
+fissata in anticipo. Sul trend i modelli concordano: 0,125 t/ha per anno sia con la
+normale sia con la t. Il modello t di Stan fa una cosa in più: stima dai dati quanto devono essere
+pesanti le code (`nu`) e restituisce il peso di ogni anno. Inoltre `loo_compare` dice quale modello
+prevede meglio, e gli intervalli di previsione per il 2012–2016 tengono conto sia dell'incertezza
+sui parametri sia delle code pesanti.
+
+## Il grafico
+
+![Mais in Iowa: retta normale e retta Student t, con il peso di ogni anno. Ottenuto dai campioni a posteriori sui dati reali.](grafici/cap03.png){width=100%}
+
+## Esercizio
+
+Togli dai dati gli anni di siccità 1983, 1988 e 1993 e stima il modello normale: come si
+confrontano trend e `sigma` con quelli del modello t stimato su tutti gli anni?
+
+*Che cosa allena.* Togliere a mano gli anni anomali è la soluzione istintiva; l'esercizio la mette a
+confronto con quella robusta, che li tiene nei dati con un peso ridotto. Si stima il modello normale
+sui dati filtrati e lo si affianca al modello t su tutti gli anni. Guarda il trend `b`, il valore di
+`sigma` e l'ampiezza dei loro intervalli nei due casi. Soluzione svolta:
+[Esercizio 03](esercizi/es03.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 3: "Regressione robusta con errori Student t".
+Idea del capitolo: errori con distribuzione t di Student al posto della normale; i gradi di libertà nu stimati dai dati; un interruttore nei dati per confrontare i due modelli con lo stesso file; il peso che ogni osservazione riceve nella stima.
+</contesto>
+
+<dati>
+agridat::nass.corn, resa media del mais in Iowa dal 1960 al 2011 (USDA NASS), convertita da bushel/acro a t/ha. La serie contiene tre anni di siccità (1983, 1988, 1993) molto sotto la tendenza.
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/03_regressione_robusta.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Togli dai dati gli anni di siccità 1983, 1988 e 1993 e stima il modello normale: come si confrontano trend e sigma con quelli del modello t stimato su tutti gli anni?»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Retta normale e retta Student t: gli anni di siccità pesano meno") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 3 ("Regressione robusta con errori Student t") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+agridat::nass.corn, resa media del mais in Iowa dal 1960 al 2011 (USDA NASS), convertita da bushel/acro a t/ha. La serie contiene tre anni di siccità (1983, 1988, 1993) molto sotto la tendenza.
+
+## Passi
+1. Scrivi il modello Stan (stan/03_regressione_robusta.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Togli dai dati gli anni di siccità 1983, 1988 e 1993 e stima il modello normale: come si confrontano trend e sigma con quelli del modello t stimato su tutti gli anni?»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Retta normale e retta Student t: gli anni di siccità pesano meno" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 3 ("Regressione robusta con errori Student t") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: errori con distribuzione t di Student al posto della normale; i gradi di libertà nu stimati dai dati; un interruttore nei dati per confrontare i due modelli con lo stesso file; il peso che ogni osservazione riceve nella stima.
+
+Dati: agridat::nass.corn, resa media del mais in Iowa dal 1960 al 2011 (USDA NASS), convertita da bushel/acro a t/ha. La serie contiene tre anni di siccità (1983, 1988, 1993) molto sotto la tendenza.
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/03_regressione_robusta.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Togli dai dati gli anni di siccità 1983, 1988 e 1993 e stima il modello normale: come si confrontano trend e sigma con quelli del modello t stimato su tutti gli anni?»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Retta normale e retta Student t: gli anni di siccità pesano meno" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

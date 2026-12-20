@@ -1,0 +1,164 @@
+# Punteggi ordinali di resistenza
+
+**Dati reali:** `agridat::lee.potatoblight`, prove di resistenza della patata alla peronospora
+in Nuova Zelanda. Punteggio da 1 a 9 (9 = nessun danno). Usiamo il 1987, rilievo del
+21 dicembre: 35 genotipi, 5 repliche.
+
+**Idee nuove:** *regressione logistica cumulativa con `ordered_logistic`; soglie `ordered`; probabilità di ogni punteggio e punteggio atteso per genotipo.*
+
+Un punteggio 1–9 non è una misura: la distanza tra 2 e 3 non è per forza uguale a quella
+tra 7 e 8. Il modello ordinale lavora solo sull'ordine.
+
+$$P(y \le k) = \text{logit}^{-1}(c_k - \eta), \qquad \eta = u_g + \beta_{rep}$$
+
+## Dati
+
+```{r}
+library(cmdstanr); library(posterior); library(agridat)
+data(lee.potatoblight)
+dat <- subset(lee.potatoblight, year == 1987 & as.character(date) == "1987-12-21")
+dat <- droplevels(dat)
+dat$gen <- factor(dat$gen)
+table(dat$y)
+```
+
+## Riferimento frequentista
+
+```{r}
+library(ordinal)
+mf <- clmm(factor(y, ordered = TRUE) ~ factor(rep) + (1 | gen), data = dat)
+summary(mf)
+```
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/30_ordinale.stan"), sep = "\n")
+```
+
+## Stima
+
+```{r}
+fit <- cmdstan_model("stan/30_ordinale.stan")$sample(
+  data = list(N = nrow(dat), K = 9, G = nlevels(dat$gen), R = length(unique(dat$rep)),
+              y = as.integer(dat$y), gen = as.integer(dat$gen), rep = as.integer(factor(dat$rep))),
+  chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+fit$summary(c("cut", "s_g"))
+
+ris <- data.frame(genotipo = levels(dat$gen),
+                  punteggio_atteso = fit$summary("punteggio_atteso")$mean)
+head(ris[order(-ris$punteggio_atteso), ], 10)     # i più resistenti
+```
+
+## Probabilità di ogni punteggio
+
+```{r}
+prob <- matrix(fit$summary("prob")$mean, nrow = nlevels(dat$gen))
+barplot(t(prob[order(ris$punteggio_atteso), ]), col = hcl.colors(9, "RdYlGn"),
+        names.arg = levels(dat$gen)[order(ris$punteggio_atteso)], las = 2, cex.names = 0.5,
+        legend.text = 1:9, args.legend = list(x = "topleft", cex = 0.6))
+```
+
+## Bayesiano e frequentista a confronto
+
+`clmm` del pacchetto `ordinal` stima lo stesso modello logistico cumulativo con il genotipo come
+effetto casuale: soglie, effetto delle repliche e varianza tra genotipi hanno lo stesso significato
+nei due approcci. Stan aggiunge le quantità che servono al miglioratore. Il punteggio atteso e la
+probabilità di ogni punteggio, per ogni genotipo, escono dai campioni con il loro intervallo. La
+deviazione standard `s_g` ha una distribuzione intera. Con `clmm` queste quantità richiedono calcoli
+in più e un intervallo non è immediato.
+
+## Il grafico
+
+![Punteggio di resistenza atteso per genotipo (peronospora, 1987). Ottenuto dai campioni a posteriori sui dati reali.](grafici/cap30.png){width=100%}
+
+## Esercizio
+
+Usa tutte le date del 1987 e aggiungi il tempo: è il modello di Lee (2009), con una curva
+logistica per genotipo dentro il modello ordinale.
+
+*Che cosa allena.* L'esercizio passa da un solo rilievo a tutta la stagione: ogni genotipo ha un
+livello di danno e una velocità con cui la peronospora avanza. Guarda le deviazioni standard tra
+genotipi del livello e della velocità, e controlla R-hat e divergenze, perché il modello è più
+ricco. Soluzione svolta: [Esercizio 30](esercizi/es30.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 30: "Punteggi ordinali di resistenza".
+Idea del capitolo: regressione logistica cumulativa con ordered_logistic; soglie ordered; probabilità di ogni punteggio e punteggio atteso per genotipo.
+</contesto>
+
+<dati>
+agridat::lee.potatoblight, prove di resistenza della patata alla peronospora in Nuova Zelanda; punteggio 1–9 (9 = nessun danno). Usiamo il rilievo del 21 dicembre 1987: 35 genotipi, 5 repliche, tutti i 9 punteggi presenti.
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/30_ordinale.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Usa tutte le date del 1987 e aggiungi il tempo. È il modello di Lee (2009): una curva logistica per genotipo dentro il modello ordinale.»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Punteggio di resistenza atteso per genotipo (peronospora, 1987)") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 30 ("Punteggi ordinali di resistenza") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+agridat::lee.potatoblight, prove di resistenza della patata alla peronospora in Nuova Zelanda; punteggio 1–9 (9 = nessun danno). Usiamo il rilievo del 21 dicembre 1987: 35 genotipi, 5 repliche, tutti i 9 punteggi presenti.
+
+## Passi
+1. Scrivi il modello Stan (stan/30_ordinale.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Usa tutte le date del 1987 e aggiungi il tempo. È il modello di Lee (2009): una curva logistica per genotipo dentro il modello ordinale.»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Punteggio di resistenza atteso per genotipo (peronospora, 1987)" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 30 ("Punteggi ordinali di resistenza") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: regressione logistica cumulativa con ordered_logistic; soglie ordered; probabilità di ogni punteggio e punteggio atteso per genotipo.
+
+Dati: agridat::lee.potatoblight, prove di resistenza della patata alla peronospora in Nuova Zelanda; punteggio 1–9 (9 = nessun danno). Usiamo il rilievo del 21 dicembre 1987: 35 genotipi, 5 repliche, tutti i 9 punteggi presenti.
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/30_ordinale.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Usa tutte le date del 1987 e aggiungi il tempo. È il modello di Lee (2009): una curva logistica per genotipo dentro il modello ordinale.»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Punteggio di resistenza atteso per genotipo (peronospora, 1987)" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

@@ -1,0 +1,35 @@
+---
+title: "Esercizio 28 — Risposta all'azoto con plateau"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [28](../28_azoto_plateau.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
+verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni).
+:::
+
+**Testo.** Raddoppia il prezzo dell'azoto: di quanto scende la dose ottimale? E la sua incertezza?
+
+**Soluzione.** Il modello del capitolo riceve il rapporto prezzi `r` come dato; si rilancia con `r` doppio.
+
+```{r}
+f2 <- m27$sample(data = modifyList(lista, list(r = 2 * lista$r)), seed = 123, adapt_delta = 0.99)
+f2$summary(c("EONR_kg", "EONR_nuovo_sito"))
+```
+
+**Risultato sui dati reali** (`agridat::hernandez.nitrogen`, kg N/ha)
+
+| Sito | Prezzo del capitolo (r = 0,5) | Prezzo doppio (r = 1,0) |
+| --- | --- | --- |
+| 1 | 128 (99 … 160) | 120 (95 … 148) |
+| 2 | 131 (102 … 169) | 120 (94 … 151) |
+| 3 | 134 (106 … 167) | 123 (99 … 150) |
+| 4 | 166 (135 … 205) | 153 (125 … 184) |
+| 5 | 173 (134 … 249) | 160 (125 … 225) |
+| Sito nuovo | 160 (55 … 386) | 148 (49 … 367) |
+
+![Grafico dell'esercizio 28](grafici/es28.png){width=100%}
+
+**Commento.** Raddoppiare il prezzo dell'azoto abbassa la dose ottimale solo di 8–14 kg/ha: con il quadratico-plateau la curva è ripida fino quasi al plateau, quindi la dose ottimale dipende poco dal prezzo. L'incertezza resta simile e, per un sito nuovo, enorme: la variabilità tra siti pesa molto più del prezzo. È un argomento forte per decidere la dose con dati del proprio sito.

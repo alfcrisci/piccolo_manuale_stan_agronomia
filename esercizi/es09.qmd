@@ -1,0 +1,37 @@
+---
+title: "Esercizio 9 — Modello a intercetta casuale"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [9](../09_intercetta_casuale.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
+verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni).
+:::
+
+**Testo.** Ripeti con l'ambiente `E3`: le conclusioni su `sigma_b` cambiano?
+
+**Soluzione.**
+
+```{r}
+dat <- subset(omer.sorghum, env == "E3")
+lista <- list(N = nrow(dat), J = 18, B = 4, g = as.integer(dat$gen),
+              blk = as.integer(dat$rep), y = dat$yield / 1000)
+fit_nc <- m_nc$sample(data = lista, seed = 123, adapt_delta = 0.99)
+fit_nc$summary(c("sigma_b", "sigma", "icc"))
+```
+
+**Risultato sui dati reali** (t/ha)
+
+| Parametro | Media | Intervallo 95% |
+| --- | --- | --- |
+| sigma_b (blocchi) | 0,10 | 0,01 … 0,37 |
+| sigma (residuo) | 0,16 | 0,14 … 0,20 |
+| icc | 0,26 | 0,00 … 0,83 |
+
+Nessuna divergenza con la versione non centrata; R-hat 1,01.
+
+![Grafico dell'esercizio 9](grafici/es09.png){width=100%}
+
+**Commento.** Con 4 blocchi `sigma_b` è molto incerto: l'intervallo comprende sia blocchi quasi inutili sia blocchi che spiegano gran parte della variabilità. È il messaggio generale: con pochi livelli una varianza si stima male, e la prior conta. Per questo la parametrizzazione non centrata, che regge bene anche quando `sigma_b` è vicino a zero, è la scelta sicura.

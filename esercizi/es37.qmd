@@ -1,0 +1,43 @@
+---
+title: "Esercizio 37 — Mitscherlich e lineare-plateau"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [37](../37_mitscherlich.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
+verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni).
+:::
+
+**Testo.** Con il modello di Mitscherlich calcola la dose economicamente ottimale per ogni campo, con un rapporto prezzi di 5 kg di granella per kg di N.
+
+**Soluzione.** La resa marginale per kg di N è (A − B)·c/100·e^(−c·x/100) (la dose nel modello è in centinaia di kg). Uguagliandola a 0,05 q/ha (5 kg di granella) si ottiene x = (100/c)·ln((A − B)·c/5), limitata tra 0 e la dose massima provata (335 kg/ha).
+
+```{r}
+dr <- fit_m$draws(c("A", "Bv", "c"), format = "matrix")
+eonr <- sapply(1:10, function(f) {
+  A <- dr[, sprintf("A[%d]", f)]; B <- dr[, sprintf("Bv[%d]", f)]; cc <- dr[, sprintf("c[%d]", f)]
+  pmin(pmax(100 / cc * log(pmax((A - B) * cc / 5, 1e-9)), 0), 335)
+})
+posterior::summarise_draws(posterior::as_draws_matrix(eonr))
+```
+
+**Risultato sui dati reali** (`agridat::engelstad.nitro`, kg N/ha)
+
+| Campo | Dose ottimale (Mitscherlich) | 95% della risposta | Inizio plateau (lineare-plateau) |
+| --- | --- | --- | --- |
+| Jackson 1962 | 177 (127 … 241) | 290 | 136 |
+| Jackson 1963 | 250 (203 … 305) | 293 | 165 |
+| Jackson 1964 | 266 (194 … 335) | 428 | 194 |
+| Jackson 1965 | 231 (178 … 303) | 315 | 167 |
+| Jackson 1966 | 183 (135 … 245) | 256 | 129 |
+| Knoxville 1962 | 148 (97 … 201) | 183 | 89 |
+| Knoxville 1963 | 175 (134 … 222) | 200 | 115 |
+| Knoxville 1964 | 134 (90 … 181) | 218 | 104 |
+| Knoxville 1965 | 30 (0 … 91) | 254 | 58 |
+| Knoxville 1966 | 1 (0 … 19) | 298 | 48 |
+
+![Grafico dell'esercizio 37](grafici/es37.png){width=100%}
+
+**Commento.** Tenere conto dei prezzi abbassa molto la dose rispetto al 95% della risposta, e avvicina il Mitscherlich al lineare-plateau. Nei due campi di Knoxville 1965–66, dove l'azoto rende poco, concimare non conviene affatto. Resta una differenza sistematica: il Mitscherlich consiglia dosi più alte perché la sua curva non si ferma mai.

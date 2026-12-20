@@ -1,0 +1,38 @@
+---
+title: "Esercizio 20 — Dose-risposta a effetti misti"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [20](../20_dose_risposta_mista.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
+verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni).
+:::
+
+**Testo.** Aggiungi le curve del diuron con un `log_e0` e un `d0` per erbicida, ma le stesse `tau`.
+
+**Soluzione.** `esercizi/stan/es20_due_erbicidi.stan`: ogni saggio appartiene a un erbicida (`erb_saggio`); medie per erbicida, variabilità tra saggi comune.
+
+```{r}
+her <- tapply(spinach$HERBICIDE, spinach$CURVE, function(x) x[1])
+fit <- cmdstan_model("esercizi/stan/es20_due_erbicidi.stan")$sample(
+  data = list(N = nrow(spinach), E = 5, H = 2,
+              erb_saggio = as.integer(factor(her, levels = c("bentazon", "diuron"))),
+              esp = spinach$CURVE, dose = spinach$DOSE, y = spinach$SLOPE),
+  seed = 123, adapt_delta = 0.99)
+fit$summary(c("ED50_medio", "rapporto_ED50", "tau_e", "tau_d"))
+```
+
+**Risultato sui dati reali** (`drc::spinach`, 5 saggi)
+
+| Parametro | Bentazone | Diuron |
+| --- | --- | --- |
+| ED50 medio (µmol/l) | 1,63 (1,15 … 2,39) | 0,21 (0,16 … 0,30) |
+| Pendenza b | 0,56 | 1,78 |
+
+Rapporto ED50 bentazone/diuron: 8,0 (4,8 … 12,2). Variabilità tra saggi: `tau_e` 0,14, `tau_d` 0,49. Nessuna divergenza con `adapt_delta = 0.99`.
+
+![Grafico dell'esercizio 20](grafici/es20.png){width=100%}
+
+**Commento.** Il diuron è circa 8 volte più attivo del bentazone. Con 2–3 saggi per erbicida le `tau` non si stimerebbero separatamente; condividerle tra erbicidi è un'ipotesi ragionevole (la variabilità tra saggi dipende dal laboratorio, non dalla molecola) e permette di stimarle.

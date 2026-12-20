@@ -1,0 +1,39 @@
+---
+title: "Esercizio 5 — Regressione multipla"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [5](../05_regressione_multipla.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
+verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni).
+:::
+
+**Testo.** Aggiungi l'interazione azoto × topografia: la risposta all'azoto è diversa nelle zone basse?
+
+**Soluzione.** Il modello del capitolo 5 accetta qualunque matrice `X`: basta aggiungere le colonne di interazione (azoto standardizzato × indicatrice di zona; la zona di riferimento è `E`).
+
+```{r}
+d99 <- subset(lasrosas.corn, year == 1999)
+z <- function(v) (v - mean(v)) / sd(v)
+X <- model.matrix(~ z(nitro) * topo + z(bv), data = d99)[, -1]   # 8 colonne
+fit <- cmdstan_model("stan/05_regressione_multipla.stan")$sample(
+  data = list(N = nrow(d99), K = ncol(X), X = X, y = d99$yield), seed = 123)
+fit$summary("beta")
+```
+
+**Risultato sui dati reali** (q/ha per una deviazione standard di azoto, cioè 44 kg/ha)
+
+| Zona | Risposta all'azoto | Differenza dalla zona E |
+| --- | --- | --- |
+| E (riferimento) | 2,3 (1,7 … 2,9) | — |
+| HT (rilievi) | 4,1 | +1,8 (1,0 … 2,7) |
+| LO (zone basse) | 2,4 | +0,1 (−0,6 … 0,9) |
+| W | 3,3 | +1,0 (0,3 … 1,7) |
+
+R² bayesiano 0,62 (0,60 … 0,64).
+
+![Grafico dell'esercizio 5](grafici/es05.png){width=100%}
+
+**Commento.** No: nelle zone basse la risposta all'azoto è uguale a quella della zona E (differenza vicina a zero). Rispondono di più i rilievi (HT, quasi il doppio) e la zona W. Una spiegazione plausibile, da verificare in campo: nelle zone basse acqua e sostanza organica rendono il suolo già più fertile, mentre sui rilievi l'azoto è più limitante. Per la concimazione a dose variabile l'azoto in più va sui rilievi, non nelle zone basse. L'interazione si stima bene perché i dati sono molti (1738 punti).

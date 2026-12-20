@@ -1,0 +1,159 @@
+# Regressione congiunta con una covariata climatica
+
+**Dati reali:** `agridat::minnesota.barley.yield` e `minnesota.barley.weather`: 5 varietà di orzo
+(Glabron, Manchuria, Peatland, Trebi, Velvet) in 6 località del Minnesota dal 1927 al 1936, con le
+piogge mensili di ogni località e anno, raccolti dai bollettini del Dipartimento dell'Agricoltura degli Stati Uniti (il sottoinsieme 1931–1932 è il celebre esempio di Immer et al., 1934).
+
+**Idee nuove:** *l'indice ambientale sostituito da una misura del clima; una sensibilità al clima per ogni varietà, gerarchica; quanta parte dell'effetto ambiente spiega il clima.*
+
+$$y_{ge} = \mu_g + u_e + \beta_g\,x_e + e, \qquad \beta_g \sim N(b_0, \tau_b)$$
+
+$x_e$ = pioggia di maggio–luglio nell'ambiente $e$ (località × anno), standardizzata.
+
+## Dati
+
+```{r}
+library(cmdstanr); library(posterior); library(agridat); library(dplyr)
+data(minnesota.barley.yield); data(minnesota.barley.weather)
+varieta <- c("Glabron", "Manchuria", "Peatland", "Trebi", "Velvet")
+pioggia <- minnesota.barley.weather |> filter(mo %in% 5:7) |>
+  group_by(site, year) |> summarise(x = sum(precip), .groups = "drop")
+dat <- minnesota.barley.yield |>
+  filter(year >= 1927, year <= 1936, gen_name %in% varieta) |>
+  inner_join(pioggia, by = c("site", "year")) |>
+  mutate(y = yield * 0.0538,                       # da bushel/acro a t/ha (orzo)
+         amb = factor(paste(site, year)), gen = factor(gen_name))
+xe <- tapply(dat$x, dat$amb, mean); xe <- (xe - mean(xe)) / sd(xe)
+```
+
+## Riferimento frequentista
+
+```{r}
+dat$xs <- xe[as.character(dat$amb)]
+mf <- lme4::lmer(y ~ 0 + gen + gen:xs + (1 | amb), data = dat)
+lme4::fixef(mf)
+```
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/34_regressione_clima.stan"), sep = "\n")
+```
+
+## Stima
+
+```{r}
+fit <- cmdstan_model("stan/34_regressione_clima.stan")$sample(
+  data = list(N = nrow(dat), G = 5, E = nlevels(dat$amb), gen = as.integer(dat$gen),
+              amb = as.integer(dat$amb), x = as.vector(xe), y = dat$y),
+  chains = 4, parallel_chains = 4, seed = 123, refresh = 0, adapt_delta = 0.99)
+fit$diagnostic_summary()
+fit$summary(c("b0", "tau_b", "beta", "s_e", "quota_clima"))
+```
+
+`beta` è l'aumento di resa (t/ha) per una deviazione standard di pioggia in più.
+`quota_clima` dice quanta parte delle differenze tra ambienti è legata alla pioggia.
+
+## Bayesiano e frequentista a confronto
+
+`lmer` con `gen:xs` e l'ambiente casuale stima medie e sensibilità alla pioggia delle varietà come
+effetti fissi, una per varietà, senza legami tra loro. La struttura del modello è la stessa di Stan:
+un effetto ambiente residuo più una parte spiegata dalla covariata. Stan rende gerarchiche le
+sensibilità `beta`, che si avvicinano alla media `b0` quando i dati sono pochi, e stima `tau_b` con
+il suo intervallo. `quota_clima` è una quantità derivata con incertezza: dice quanto dell'effetto
+ambiente è legato alla pioggia, un numero che `lmer` non restituisce direttamente.
+
+## Il grafico
+
+![Sensibilità alla pioggia delle cinque varietà di orzo. Ottenuto dai campioni a posteriori sui dati reali.](grafici/cap34.png){width=100%}
+
+## Esercizio
+
+Usa la temperatura massima media di giugno–luglio al posto della pioggia: quale covariata
+spiega di più?
+
+*Che cosa allena.* L'esercizio sostituisce la pioggia con la temperatura massima di giugno–luglio e
+chiede quale covariata spieghi di più. È il modo per scegliere la variabile climatica da usare nelle
+previsioni. Confronta `b0` e `quota_clima` dei due modelli e guarda se l'intervallo di `b0` esclude
+lo zero. Soluzione svolta: [Esercizio 34](esercizi/es34.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 34: "Regressione congiunta con una covariata climatica".
+Idea del capitolo: l'indice ambientale sostituito da una misura del clima; una sensibilità al clima per ogni varietà, gerarchica; quanta parte dell'effetto ambiente spiega il clima.
+</contesto>
+
+<dati>
+agridat::minnesota.barley.yield e minnesota.barley.weather, 5 varietà di orzo (Glabron, Manchuria, Peatland, Trebi, Velvet) in 6 località del Minnesota dal 1927 al 1936 (57 ambienti, 285 rese), con la pioggia di maggio–luglio di ogni località e anno.
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/34_regressione_clima.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Usa la temperatura massima media di giugno–luglio al posto della pioggia: quale covariata spiega di più?»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Sensibilità alla pioggia delle cinque varietà di orzo") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 34 ("Regressione congiunta con una covariata climatica") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+agridat::minnesota.barley.yield e minnesota.barley.weather, 5 varietà di orzo (Glabron, Manchuria, Peatland, Trebi, Velvet) in 6 località del Minnesota dal 1927 al 1936 (57 ambienti, 285 rese), con la pioggia di maggio–luglio di ogni località e anno.
+
+## Passi
+1. Scrivi il modello Stan (stan/34_regressione_clima.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Usa la temperatura massima media di giugno–luglio al posto della pioggia: quale covariata spiega di più?»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Sensibilità alla pioggia delle cinque varietà di orzo" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 34 ("Regressione congiunta con una covariata climatica") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: l'indice ambientale sostituito da una misura del clima; una sensibilità al clima per ogni varietà, gerarchica; quanta parte dell'effetto ambiente spiega il clima.
+
+Dati: agridat::minnesota.barley.yield e minnesota.barley.weather, 5 varietà di orzo (Glabron, Manchuria, Peatland, Trebi, Velvet) in 6 località del Minnesota dal 1927 al 1936 (57 ambienti, 285 rese), con la pioggia di maggio–luglio di ogni località e anno.
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/34_regressione_clima.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Usa la temperatura massima media di giugno–luglio al posto della pioggia: quale covariata spiega di più?»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Sensibilità alla pioggia delle cinque varietà di orzo" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

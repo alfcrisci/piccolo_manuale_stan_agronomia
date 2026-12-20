@@ -1,0 +1,311 @@
+# Controllare il modello
+
+**Idee nuove:** *diagnostica del campionamento, prior predictive check, posterior predictive check, confronto tra modelli con LOO; validazione per gruppi (nuovo sito, nuova annata), copertura e PIT.*
+
+## 1. Il campionatore ha funzionato?
+
+Dopo ogni stima, prima di guardare i risultati:
+
+```{r}
+#| eval: false
+fit$diagnostic_summary()   # divergenze, treedepth massimo, E-BFMI
+fit$summary()              # rhat < 1.01, ess_bulk e ess_tail > 400
+fit$cmdstan_diagnose()     # controllo completo con spiegazioni
+```
+
+| Sintomo | Causa probabile | Rimedio |
+|---|---|---|
+| Transizioni divergenti | geometria a imbuto (effetti casuali) | parametrizzazione non centrata; `adapt_delta = 0.95` o 0.99 |
+| `rhat` > 1,01 | catene che non si mescolano; parametri non identificabili | priors più informative; togliere colonne ridondanti (cap. 7) |
+| `ess` basso | parametri correlati a posteriori | centrare e standardizzare le covariate (cap. 4, 5) |
+| Treedepth massimo raggiunto | scale molto diverse tra parametri | riscalare i dati (t/ha invece di kg/ha) |
+
+## 2. Le priors sono sensate? Prior predictive check
+
+Si simulano dati dalle sole priors (senza verosimiglianza) e si guarda se sono plausibili.
+Esempio con il modello del capitolo 4:
+
+```{r}
+library(cmdstanr); library(bayesplot)
+set.seed(1)
+S <- 100
+a  <- rnorm(S, 70, 30); b <- rnorm(S, 0, 0.5)
+x  <- seq(0, 130, 10)
+matplot(x, sapply(1:S, \(s) a[s] + b[s] * (x - 65)), type = "l", lty = 1,
+        col = "grey", xlab = "Azoto (kg/ha)", ylab = "Resa simulata (q/ha)")
+abline(h = 0, col = "red")
+```
+
+Alcune rette scendono sotto zero: la prior è vaga ma accettabile. Se volessimo escludere rese
+negative potremmo usare una verosimiglianza lognormale o una prior più stretta su `a`.
+
+## 3. Il modello riproduce i dati? Posterior predictive check
+
+Con gli insetti di `InsectSprays` (capitolo 13):
+
+```{r}
+dat <- InsectSprays
+lista <- list(N = nrow(dat), J = 6, g = as.integer(dat$spray), y = dat$count)
+fit_p  <- cmdstan_model("stan/13_poisson.stan")$sample(data = lista, seed = 123, refresh = 0)
+fit_nb <- cmdstan_model("stan/13_negbin.stan")$sample(data = lista, seed = 123, refresh = 0)
+
+ppc_dens_overlay(dat$count, fit_p$draws("y_rep", format = "matrix")[1:50, ])
+ppc_dens_overlay(dat$count, fit_nb$draws("y_rep", format = "matrix")[1:50, ])
+ppc_rootogram(dat$count, fit_nb$draws("y_rep", format = "matrix"))
+```
+
+## 4. Quale modello prevede meglio? LOO
+
+`loo` stima la capacità predittiva su dati nuovi (validazione incrociata leave-one-out)
+usando il vettore `log_lik` calcolato in `generated quantities`.
+
+```{r}
+loo_p  <- fit_p$loo()
+loo_nb <- fit_nb$loo()
+loo::loo_compare(loo_p, loo_nb)
+```
+
+Il modello in prima riga è il migliore. Se `elpd_diff` è più grande di circa 2 volte `se_diff`,
+la differenza è chiara. Controlla anche i valori di Pareto k: sopra la soglia
+$\min(1 - 1/\log_{10} S,\ 0{,}7)$, dove $S$ è il numero di draws (0,7 con 4000 draws), la stima
+LOO per quell'osservazione non è affidabile.
+
+## 5. Validare per l'unità che si vuole prevedere
+
+**Dati simulati:** `dati/16_frumento_multiambiente.csv`, generati a partire da dati di campo di M. Napoli (DAGRI, Università di Firenze): realistici, ma non sono dati sperimentali reali.
+
+La LOO puntuale toglie una parcella alla volta. Risponde alla domanda: quanto bene prevedo
+una parcella in più **nei siti e nelle annate che conosco**? Spesso la domanda agronomica è
+un'altra: come andrà in un'azienda nuova, o l'anno prossimo? Allora si toglie l'intero sito o
+l'intera annata. La validazione si fa per l'unità che si vuole prevedere.
+
+Frumento duro in 5 siti e 5 annate (2021–2025), 4 blocchi, tre concimazioni azotate:
+**FR** (dose fissa uniforme aziendale, riferimento), **VR** (dose variabile), **ZR** (dose
+ridotta). Si stima su siti 1–4 e annate 2021–2024 (192 parcelle). Restano fuori il sito 5
+(48 parcelle), l'annata 2025 (48) e la loro combinazione (12). Due modelli: **M0** con
+trattamento, sito e annata; **M1** che aggiunge un indice di suolo, un indice idrico e
+l'interazione trattamento × acqua.
+
+Due avvertenze prima dei numeri. Primo: è un'**estrapolazione**. L'indice di suolo del sito 5
+arriva a 1,48 (stima: fino a 1,09); l'indice idrico del 2025 va da −1,47 a −1,02, tutto sotto il
+minimo della stima (−0,88). Secondo: il generatore dei dati ha un effetto blocco (ds 0,12 t/ha)
+che i modelli ignorano. Inoltre l'indice idrico varia soprattutto tra annate: con 4 annate
+l'effetto dell'acqua e `s_anno` si contendono la stessa informazione, e serve
+`adapt_delta = 0.999` (con `max_treedepth = 12`) per avere zero divergenze.
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/16_validazione_gruppi.stan"), sep = "\n")
+```
+
+Le medie dei centri si calcolano sulle sole righe di stima e si riusano per quelle escluse:
+centrare su tutti i dati farebbe "vedere" al modello il sito nuovo.
+
+```{r}
+library(posterior); library(loo)
+dat <- read.csv("dati/16_frumento_multiambiente.csv")
+dat$tratt <- match(dat$trattamento, c("FR", "VR", "ZR"))
+dat$id_anno <- dat$anno - 2020
+stima <- subset(dat, insieme == "addestramento")
+verifica <- subset(dat, insieme != "addestramento")
+m16 <- cmdstan_model("stan/16_validazione_gruppi.stan")
+prepara <- function(st, ve, con_cov) {
+  cs <- mean(st$indice_suolo); ca <- mean(st$indice_idrico)   # centri dalla sola stima
+  list(N = nrow(st), S = 5, A = 5, tratt = st$tratt, sito = st$sito, anno = st$id_anno,
+       suolo = st$indice_suolo - cs, acqua = st$indice_idrico - ca, y = st$resa_t_ha,
+       con_cov = con_cov, N_t = nrow(ve), tratt_t = ve$tratt, sito_t = ve$sito,
+       anno_t = ve$id_anno, suolo_t = ve$indice_suolo - cs, acqua_t = ve$indice_idrico - ca,
+       y_t = ve$resa_t_ha)
+}
+adatta <- function(st, ve, con_cov)
+  m16$sample(data = prepara(st, ve, con_cov), chains = 4, parallel_chains = 4,
+             seed = 123, refresh = 0, adapt_delta = 0.999, max_treedepth = 12,
+             show_messages = FALSE)
+valuta <- function(fit, ve) {             # una riga per parcella esclusa
+  yr <- fit$draws("y_rep_t", format = "matrix")
+  ll <- fit$draws("log_lik_t", format = "matrix")
+  q <- apply(yr, 2, quantile, c(0.025, 0.975))
+  data.frame(y = ve$resa_t_ha, pred = colMeans(yr), lo = q[1, ], hi = q[2, ],
+             pit = colMeans(sweep(yr, 2, ve$resa_t_ha, "<=")),
+             elpd = apply(ll, 2, \(x) max(x) + log(mean(exp(x - max(x))))))
+}
+riassumi <- function(v) round(c(n = nrow(v), MAE = mean(abs(v$pred - v$y)),
+  distorsione = mean(v$pred - v$y), copertura95 = mean(v$y >= v$lo & v$y <= v$hi),
+  elpd = sum(v$elpd)), 3)
+
+fit0 <- adatta(stima, verifica, 0); fit1 <- adatta(stima, verifica, 1)
+fit1$diagnostic_summary()
+loo_compare(list(M0 = fit0$loo(), M1 = fit1$loo()))      # LOO puntuale
+est <- rbind(cbind(modello = "M0", insieme = verifica$insieme, valuta(fit0, verifica)),
+             cbind(modello = "M1", insieme = verifica$insieme, valuta(fit1, verifica)))
+do.call(rbind, by(est, list(est$modello, est$insieme), riassumi))
+```
+
+M1 converge bene (0 divergenze, R-hat massimo 1,009, ESS minimo 783; Pareto k tutti sotto 0,35).
+La LOO puntuale non distingue i modelli: `elpd_diff` di M0 = −4,0 con errore standard 4,7.
+Le parcelle escluse invece sì, ma in modo diverso secondo l'unità:
+
+| Errore assoluto medio (t/ha) | M0 | M1 |
+|---|---|---|
+| nuova annata 2025 | 0,88 | **0,36** |
+| nuovo sito 5 | **0,36** | 0,44 |
+| sito 5 nel 2025 | 0,89 | **0,54** |
+
+M1 prevede molto meglio l'annata nuova: l'indice idrico spiega perché il 2025 è secco. Sul sito
+5 è M0 a essere leggermente migliore: M1 prolunga la pendenza del suolo oltre il campo osservato
+e sovrastima (distorsione +0,39 t/ha contro −0,15 di M0).
+
+Il sito 5 e l'annata 2025 sono un solo sito e una sola annata. Per avere più di un caso si
+toglie a turno ciascun sito (leave-one-site-out) e ciascuna annata (leave-one-year-out) dalle
+192 parcelle di stima: otto rifit per modello, tutti senza divergenze. `loo::kfold_split_grouped()` costruisce le pieghe
+senza spezzare i gruppi. Il sito escluso resta nel modello senza dati: il suo effetto viene
+dalla sola distribuzione dei siti, che è proprio la previsione per un sito nuovo.
+
+```{r}
+set.seed(123)
+cv <- NULL; divergenze <- 0
+for (gruppo in c("sito", "anno")) {
+  pieghe <- kfold_split_grouped(K = 4, x = stima[[gruppo]])
+  for (k in 1:4) for (cc in 0:1) {
+    f <- adatta(stima[pieghe != k, ], stima[pieghe == k, ], cc)
+    divergenze <- divergenze + sum(f$diagnostic_summary(quiet = TRUE)$num_divergent)
+    cv <- rbind(cv, cbind(schema = gruppo, modello = paste0("M", cc),
+                          valuta(f, stima[pieghe == k, ])))
+  }
+}
+divergenze                                # nei 16 rifit
+do.call(rbind, by(cv, list(cv$modello, cv$schema), riassumi))
+```
+
+| Validazione incrociata per gruppi | MAE M0 | MAE M1 | elpd M0 | elpd M1 |
+|---|---|---|---|---|
+| togli un'annata | 0,66 | **0,37** | −224 | **−126** |
+| togli un sito | 0,56 | **0,38** | −217 | **−135** |
+
+Dentro il campo osservato M1 vince sia per i siti sia per le annate. Il sito 5 non contraddice
+questo risultato: è fuori dal campo. Una regola da ricordare: **un modello con covariate
+prevede bene solo dove le covariate sono già state viste**.
+
+Le coperture al 95% sono tra 0,96 e 1: gli intervalli sono prudenti, perché con 4 siti e 4
+annate le deviazioni standard dei gruppi sono incerte e l'incertezza passa alla previsione.
+Il **PIT** (la frazione di simulazioni sotto il valore osservato) dovrebbe essere uniforme tra
+0 e 1. Per M1 è quasi uniforme, con poche parcelle nelle code: intervalli un po' larghi. Per M0
+è irregolare, con eccessi su entrambi i lati: errori comuni a interi siti o annate, che il
+modello senza covariate non spiega. Attenzione: le 48
+parcelle del sito 5 condividono un unico effetto di sito, quindi per la copertura "nuovo sito"
+valgono quanto una sola realizzazione.
+
+::: {.column-margin}
+Il **CRPS** (continuous ranked probability score) misura in t/ha la distanza tra la
+distribuzione prevista e il valore osservato: premia insieme la posizione e l'ampiezza giusta.
+Si stima dai draws come $E|Y - y| - \tfrac12 E|Y - Y'|$ e si usa come la MAE, più basso è meglio.
+:::
+
+## Bayesiano e frequentista a confronto
+
+Anche nell'analisi frequentista il modello si controlla: con i grafici dei residui, con l'AIC per
+scegliere tra modelli, con la validazione incrociata ripetendo il fit. La sezione 5 mostra che la
+scelta decisiva vale per entrambi gli approcci: si valida togliendo l'unità che si vuole prevedere,
+un sito o un'annata intera, non una parcella alla volta. Stan aggiunge tre cose: le diagnostiche del
+campionatore (sezione 1), il controllo delle priors prima di vedere i dati (sezione 2) e la verifica
+della distribuzione predittiva intera, con copertura e PIT, non solo dell'errore della previsione
+puntuale. La LOO con PSIS, infine, si calcola da un solo fit.
+
+## Il grafico
+
+![Controllo predittivo: i dati osservati stanno dentro le simulazioni. Ottenuto dai campioni a posteriori sui dati reali.](grafici/cap16.png){width=100%}
+
+![Validazione per gruppi: errore assoluto medio di M0 e M1 per unità esclusa (sopra) e PIT della validazione incrociata per gruppi (sotto). Ottenuto dai campioni a posteriori sui dati simulati.](grafici/cap16_validazione.png){width=100%}
+
+## Esercizio
+
+Per una serie storica l'unità da prevedere è l'anno successivo. Confronta il trend con errori
+AR(1) (capitolo 15) e il trend con errori indipendenti prevedendo ogni anno dal 2002 al 2011 con
+i soli anni precedenti (leave-future-out): quale modello prevede meglio l'anno dopo?
+
+*Che cosa allena.* Applicare la regola della sezione 5 a una serie storica: si prevede l'anno dopo
+usando solo gli anni prima (leave-future-out). Per ogni anno dal 2002 al 2011 si ristimano i due
+trend e si calcola la densità predittiva dell'anno escluso. Confronta la somma delle `lpd` e
+l'errore assoluto medio dei due modelli, e mettili accanto alla LOO puntuale, che usa anche gli anni
+futuri. Controlla le divergenze nei venti rifit. Soluzione svolta:
+[Esercizio 16](esercizi/es16.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 16: "Controllare il modello".
+Idea del capitolo: diagnostica del campionamento, prior predictive check, posterior predictive check, confronto tra modelli con LOO; validazione per gruppi (nuovo sito, nuova annata), copertura e PIT.
+</contesto>
+
+<dati>
+i dati e i modelli dei capitoli 4 (agridat::lasrosas.corn), 13 (datasets::InsectSprays) e 15 (agridat::nass.wheat, Kansas dal 1970); per la validazione per gruppi dati/16_frumento_multiambiente.csv, frumento duro in 5 siti e 5 annate con tre concimazioni (FR, VR, ZR), simulati a partire da dati di campo: realistici, ma non dati sperimentali reali
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/04_regressione.stan, stan/13_poisson.stan, stan/13_negbin.stan, stan/15_trend_ar1.stan, stan/16_validazione_gruppi.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Confronta il trend con errori AR(1) e il trend con errori indipendenti prevedendo ogni anno dal 2002 al 2011 con i soli anni precedenti (leave-future-out): quale modello prevede meglio l'anno dopo?» Per la validazione per gruppi usa loo::kfold_split_grouped() per togliere a turno un sito e un'annata.
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Controllo predittivo: i dati osservati stanno dentro le simulazioni") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 16 ("Controllare il modello") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+i dati e i modelli dei capitoli 4 (agridat::lasrosas.corn), 13 (datasets::InsectSprays) e 15 (agridat::nass.wheat, Kansas dal 1970); per la validazione per gruppi dati/16_frumento_multiambiente.csv, frumento duro in 5 siti e 5 annate con tre concimazioni (FR, VR, ZR), simulati a partire da dati di campo: realistici, ma non dati sperimentali reali
+
+## Passi
+1. Scrivi il modello Stan (stan/04_regressione.stan, stan/13_poisson.stan, stan/13_negbin.stan, stan/15_trend_ar1.stan, stan/16_validazione_gruppi.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Confronta il trend con errori AR(1) e il trend con errori indipendenti prevedendo ogni anno dal 2002 al 2011 con i soli anni precedenti (leave-future-out): quale modello prevede meglio l'anno dopo?» Per la validazione per gruppi usa loo::kfold_split_grouped() per togliere a turno un sito e un'annata.
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Controllo predittivo: i dati osservati stanno dentro le simulazioni" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 16 ("Controllare il modello") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: diagnostica del campionamento, prior predictive check, posterior predictive check, confronto tra modelli con LOO; validazione per gruppi (nuovo sito, nuova annata), copertura e PIT.
+
+Dati: i dati e i modelli dei capitoli 4 (agridat::lasrosas.corn), 13 (datasets::InsectSprays) e 15 (agridat::nass.wheat, Kansas dal 1970); per la validazione per gruppi dati/16_frumento_multiambiente.csv, frumento duro in 5 siti e 5 annate con tre concimazioni (FR, VR, ZR), simulati a partire da dati di campo: realistici, ma non dati sperimentali reali
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/04_regressione.stan, stan/13_poisson.stan, stan/13_negbin.stan, stan/15_trend_ar1.stan, stan/16_validazione_gruppi.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Confronta il trend con errori AR(1) e il trend con errori indipendenti prevedendo ogni anno dal 2002 al 2011 con i soli anni precedenti (leave-future-out): quale modello prevede meglio l'anno dopo?» Per la validazione per gruppi usa loo::kfold_split_grouped() per togliere a turno un sito e un'annata.
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Controllo predittivo: i dati osservati stanno dentro le simulazioni" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

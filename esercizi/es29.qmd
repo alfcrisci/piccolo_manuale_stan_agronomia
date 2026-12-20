@@ -1,0 +1,37 @@
+---
+title: "Esercizio 29 — Proporzioni continue: la regressione beta"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [29](../29_beta.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
+verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni).
+:::
+
+**Testo.** Aggiungi l'interazione genotipo × ambiente come effetto casuale: la classifica cambia?
+
+**Soluzione.** `esercizi/stan/es29_interazione.stan` aggiunge `matrix[G, E] z_ge` e una deviazione standard `s_ge`.
+
+```{r}
+fit_ge <- cmdstan_model("esercizi/stan/es29_interazione.stan")$sample(data = lista, seed = 123)
+r0 <- colMeans(fit$draws("rango", format = "matrix"))      # capitolo 29
+r1 <- colMeans(fit_ge$draws("rango", format = "matrix"))
+cor(r0, r1, method = "spearman")
+```
+
+**Risultato sui dati reali** (`agridat::acorsi.grayleafspot`, 36 ibridi)
+
+| | Senza G×E | Con G×E |
+| --- | --- | --- |
+| sd interazione `s_ge` (logit) | — | 0,67 (0,58 … 0,76) |
+| Precisione `phi` | 12,7 | 34,9 |
+| Primi cinque | G10, G15, G04, G11, G12 | G10, G15, G04, G11, G09 |
+| Ampiezza media dell'intervallo del rango | 14 posizioni | 18 posizioni |
+
+Correlazione tra le due classifiche: 0,98.
+
+![Grafico dell'esercizio 29](grafici/es29.png){width=100%}
+
+**Commento.** La classifica media quasi non cambia, ma l'interazione è forte: senza di essa la variabilità genotipo × ambiente finiva nel residuo (`phi` basso). Con l'interazione esplicita gli intervalli del rango si allargano: la resistenza di un ibrido dipende dall'ambiente, e dichiararlo rende la classifica più onesta.

@@ -1,0 +1,78 @@
+---
+title: "Esercizio 16 — Controllare il modello"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [16](../16_controllo_modello.qmd). Il codice presuppone di aver eseguito quel capitolo
+e il capitolo [15](../15_trend_ar1.qmd) (stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto.
+:::
+
+**Testo.** Per una serie storica l'unità da prevedere è l'anno successivo. Confronta il trend con
+errori AR(1) (capitolo 15) e il trend con errori indipendenti prevedendo ogni anno dal 2002 al
+2011 con i soli anni precedenti (leave-future-out): quale modello prevede meglio l'anno dopo?
+
+**Soluzione.** I due modelli sono `esercizi/stan/es16_ar1.stan` (con errori AR(1) la
+verosimiglianza di ogni anno è condizionata all'anno precedente) e
+`esercizi/stan/es16_indipendenti.stan`. Per ogni anno $t$ dal 2002 si stimano i modelli sugli
+anni fino a $t-1$ e si calcola la densità predittiva dell'anno $t$: dieci rifit per modello.
+La previsione AR(1) usa lo scarto dell'ultimo anno osservato; quella indipendente no.
+
+```{r}
+m_ar  <- cmdstan_model("esercizi/stan/es16_ar1.stan")
+m_ind <- cmdstan_model("esercizi/stan/es16_indipendenti.stan")
+campiona <- function(m, lista) m$sample(data = lista, chains = 4, parallel_chains = 4,
+                                        seed = 123, refresh = 0, show_messages = FALSE)
+lfo <- NULL
+for (t in which(dat$year >= 2002)) {
+  st <- dat[1:(t - 1), ]
+  l <- list(T = nrow(st), anno = st$year, y = st$y, H = 1)
+  a <- as_draws_df(campiona(m_ar, l)$draws(c("a", "b", "phi", "sigma")))
+  b <- as_draws_df(campiona(m_ind, l[1:3])$draws(c("a", "b", "sigma")))
+  tc <- dat$year[t] - mean(st$year); tc_prec <- st$year[t - 1] - mean(st$year)
+  mu_ar  <- a$a + a$b * tc + a$phi * (st$y[t - 1] - (a$a + a$b * tc_prec))
+  mu_ind <- b$a + b$b * tc
+  lfo <- rbind(lfo, data.frame(anno = dat$year[t],
+    lpd_ar  = log(mean(dnorm(dat$y[t], mu_ar,  a$sigma))),
+    lpd_ind = log(mean(dnorm(dat$y[t], mu_ind, b$sigma))),
+    err_ar = abs(mean(mu_ar) - dat$y[t]), err_ind = abs(mean(mu_ind) - dat$y[t])))
+}
+colSums(lfo[, -1]); colMeans(lfo[, 4:5])
+```
+
+Per confronto, la LOO puntuale su tutta la serie:
+
+```{r}
+lista <- list(T = nrow(dat), anno = dat$year, y = dat$y, H = 5)
+f_ar  <- m_ar$sample(data = lista, seed = 123)
+f_ind <- m_ind$sample(data = lista[1:3], seed = 123)
+loo::loo_compare(f_ar$loo(), f_ind$loo())
+```
+
+**Risultato sui dati reali** (Kansas dal 1970)
+
+| Modello | LOO puntuale (elpd) | Pareto k massimo |
+| --- | --- | --- |
+| Errori AR(1) | −20,7 | 0,31 |
+| Errori indipendenti | −20,0 | 0,29 |
+
+**Leave-future-out** (previsione un anno avanti, 2002–2011, 10 rifit per modello, 0 divergenze)
+
+| Modello | lpd, somma su 10 anni | Errore assoluto medio (t/ha) |
+| --- | --- | --- |
+| Errori AR(1) | −5,23 | 0,35 |
+| Errori indipendenti | −4,59 | 0,32 |
+
+![Grafico dell'esercizio 16](grafici/es16.png){width=100%}
+
+**Commento.** Con la LOO puntuale i due modelli prevedono allo stesso modo (differenza 0,8 con
+errore standard 1,2): la correlazione tra anni nel Kansas è debole. Ma la LOO toglie un
+anno e lo prevede usando anche gli anni **successivi**, cosa impossibile in una previsione vera;
+per una serie storica la validazione giusta è quella in avanti, come per i siti e le annate nuove
+del capitolo 16. Qui anche in avanti il modello indipendente prevede un po' meglio (lpd −4,6 contro
+−5,2; errore 0,32 contro 0,35 t/ha): l'AR(1) non aggiunge nulla. Il leave-future-out costa un rifit per anno previsto; con serie lunghe si può
+approssimare con PSIS (`loo` e la procedura LFO di Bürkner, Gabry e Vehtari 2020), rifacendo il
+fit solo quando i valori di Pareto k superano la soglia. A parità di previsione si sceglie il
+modello più semplice; l'AR(1) serve quando gli scarti sono chiaramente correlati, cosa che si
+verifica con il grafico dei residui.

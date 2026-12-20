@@ -1,0 +1,156 @@
+# ANOVA a una via
+
+**Dati reali:** `agricolae::sweetpotato`, resa di patata dolce (t/ha) con 4 trattamenti virali,
+3 repliche, disegno completamente randomizzato (International Potato Center).
+`oo` = piante sane, `cc` = virus CSV, `fc` = virus FMV + CSV, `ff` = virus FMV.
+
+**Idea nuova:** *parametrizzazione "una media per gruppo" con `mu[g]`; contrasti in `generated quantities`.*
+
+$$y_i \sim \text{Normale}(\mu_{g[i]}, \sigma)$$
+
+## Dati
+
+```{r}
+library(cmdstanr); library(posterior); library(agricolae); library(emmeans)
+data(sweetpotato)
+dat <- sweetpotato
+dat$virus <- factor(dat$virus, levels = c("oo", "cc", "fc", "ff"))   # le sane come riferimento
+dat
+```
+
+## Riferimento frequentista
+
+```{r}
+mf <- lm(yield ~ virus, data = dat)
+anova(mf)
+emmeans(mf, trt.vs.ctrl ~ virus)
+```
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/06_anova_una_via.stan"), sep = "\n")
+```
+
+## Stima
+
+```{r}
+mod <- cmdstan_model("stan/06_anova_una_via.stan")
+fit <- mod$sample(data = list(N = nrow(dat), J = 4, g = as.integer(dat$virus), y = dat$yield),
+                  chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+fit$summary(c("mu", "sigma", "diff_vs_testimone"))
+```
+
+Con 3 repliche per trattamento le priors contano un po': `mu ~ normal(30, 20)` è vaga
+rispetto a rese tra 10 e 40 t/ha.
+
+```{r}
+d <- fit$draws("diff_vs_testimone", format = "matrix")
+colMeans(d < -10)          # P(perdita > 10 t/ha rispetto alle piante sane)
+```
+
+## Bayesiano e frequentista a confronto
+
+`anova` dice se le medie dei quattro trattamenti differiscono nel complesso; `emmeans` con
+`trt.vs.ctrl` confronta ogni virus con le piante sane, con p-value corretti per i confronti
+multipli. Stan stima le stesse quantità: le medie dei trattamenti e le differenze dal testimone,
+ciascuna con il suo intervallo. Con 3 repliche per gruppo la prior non è del tutto irrilevante: qui
+è vaga e pesa poco, ma è dichiarata e si può discutere. Il guadagno sta nelle domande dirette:
+invece di chiedersi se una differenza è significativa, si calcola la probabilità che un virus riduca
+la resa di oltre 10 t/ha, una soglia che ha senso per l'agronomo.
+
+## Il grafico
+
+![Virus della patata dolce: dati e medie (sweetpotato). Ottenuto dai campioni a posteriori sui dati reali.](grafici/cap06.png){width=100%}
+
+## Esercizio
+
+Permetti una varianza diversa per ogni trattamento: `vector<lower=0>[J] sigma;` e `y ~ normal(mu[g], sigma[g]);`.
+Con 3 repliche per gruppo, che cosa succede agli intervalli?
+
+*Che cosa allena.* Rinunciare alla varianza comune sembra più realistico, ma ogni deviazione
+standard va stimata da sole tre piante. L'esercizio mostra quanto costa questa libertà. Guarda gli
+intervalli delle quattro `sigma`, confronta l'ampiezza degli intervalli di `diff_vs_testimone` con
+quelli del modello del capitolo e chiediti se le conclusioni principali sui virus cambiano.
+Soluzione svolta: [Esercizio 06](esercizi/es06.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 6: "ANOVA a una via".
+Idea del capitolo: parametrizzazione "una media per gruppo" con mu[g]; contrasti in generated quantities.
+</contesto>
+
+<dati>
+agricolae::sweetpotato, resa di patata dolce (t/ha) con 4 trattamenti virali e 3 repliche in disegno completamente randomizzato (International Potato Center): oo piante sane, cc virus CSV, fc virus FMV + CSV, ff virus FMV.
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/06_anova_una_via.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Permetti una varianza diversa per ogni trattamento: vector<lower=0>[J] sigma; e y ~ normal(mu[g], sigma[g]);. Con 3 repliche per gruppo, che cosa succede agli intervalli?»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Virus della patata dolce: dati e medie (sweetpotato)") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 6 ("ANOVA a una via") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+agricolae::sweetpotato, resa di patata dolce (t/ha) con 4 trattamenti virali e 3 repliche in disegno completamente randomizzato (International Potato Center): oo piante sane, cc virus CSV, fc virus FMV + CSV, ff virus FMV.
+
+## Passi
+1. Scrivi il modello Stan (stan/06_anova_una_via.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Permetti una varianza diversa per ogni trattamento: vector<lower=0>[J] sigma; e y ~ normal(mu[g], sigma[g]);. Con 3 repliche per gruppo, che cosa succede agli intervalli?»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Virus della patata dolce: dati e medie (sweetpotato)" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 6 ("ANOVA a una via") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: parametrizzazione "una media per gruppo" con mu[g]; contrasti in generated quantities.
+
+Dati: agricolae::sweetpotato, resa di patata dolce (t/ha) con 4 trattamenti virali e 3 repliche in disegno completamente randomizzato (International Potato Center): oo piante sane, cc virus CSV, fc virus FMV + CSV, ff virus FMV.
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/06_anova_una_via.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Permetti una varianza diversa per ogni trattamento: vector<lower=0>[J] sigma; e y ~ normal(mu[g], sigma[g]);. Con 3 repliche per gruppo, che cosa succede agli intervalli?»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Virus della patata dolce: dati e medie (sweetpotato)" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

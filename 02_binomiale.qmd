@@ -1,0 +1,153 @@
+# Proporzione binomiale: germinazione dei semi
+
+**Dati reali:** `agridat::crowder.seeds`, germinazione di semi di *Orobanche aegyptiaca*
+(una pianta parassita) stimolati con estratti di fagiolo o di cetriolo; 21 capsule (Crowder, 1978).
+
+**Idea nuova:** *dati interi, vincoli sui valori dei parametri, indicizzazione con un vettore di gruppi.*
+
+L'estratto di cetriolo stimola la germinazione più di quello di fagiolo? Con quale probabilità
+la germinazione supera il 50%?
+
+$$y_i \sim \text{Binomiale}(n_i, p_{estratto[i]}), \quad p_l \sim \text{Beta}(1, 1)$$
+
+## Dati
+
+```{r}
+library(cmdstanr); library(posterior); library(agridat)
+data(crowder.seeds)
+dat <- crowder.seeds
+dat
+```
+
+In questo capitolo ignoriamo il genotipo e le differenze tra capsule (le riprendono i capitoli 12 e 18).
+
+## Riferimento frequentista
+
+```{r}
+with(dat, prop.test(tapply(germ, extract, sum), tapply(n, extract, sum)))
+```
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/02_binomiale.stan"), sep = "\n")
+```
+
+## Stima
+
+```{r}
+mod <- cmdstan_model("stan/02_binomiale.stan")
+fit <- mod$sample(data = list(N = nrow(dat), L = 2, lotto = as.integer(dat$extract),
+                              n = dat$n, y = dat$germ, soglia = 0.5),
+                  chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+fit$summary(c("p", "diff", "p_gruppo2_meglio", "p_sopra_soglia"))
+```
+
+`p[1]` è il fagiolo, `p[2]` il cetriolo (ordine alfabetico dei livelli).
+`p_gruppo2_meglio` risponde direttamente alla domanda "il cetriolo stimola di più?".
+
+## Bayesiano e frequentista a confronto
+
+`prop.test` confronta le due proporzioni complessive: dà un p-value per l'ipotesi che siano uguali e
+un intervallo di confidenza per la differenza. Stan, con priors `Beta(1, 1)` piatte, stima le stesse
+proporzioni; con centinaia di semi la prior pesa poco e le stime restano vicine a quelle classiche.
+Cambia la domanda a cui si risponde: invece di "le proporzioni sono diverse?" si ottiene
+direttamente la probabilità che il cetriolo stimoli più del fagiolo (`p_gruppo2_meglio`) e quella
+che la germinazione superi il 50%. Entrambi gli approcci, qui, assumono la stessa binomiale e
+ignorano le differenze tra capsule: se i dati sono sovradispersi, sbagliano allo stesso modo.
+
+## Il grafico
+
+![Posteriori della germinazione per estratto (crowder.seeds). Ottenuto dai campioni a posteriori sui dati reali.](grafici/cap02.png){width=100%}
+
+## Esercizio
+
+Le capsule dello stesso estratto variano più di quanto preveda la binomiale? Confronta la
+varianza delle proporzioni osservate con `p * (1 - p) / n`. (Il capitolo 18 risolve il problema.)
+
+*Che cosa allena.* Prima di fidarsi di un modello conviene controllare se la sua ipotesi sulla
+variabilità regge. Qui basta un calcolo descrittivo, senza Stan: per ogni estratto si confronta la
+varianza delle proporzioni osservate nelle capsule con quella attesa dalla binomiale. Guarda il
+rapporto tra le due: se è lontano da 1, gli intervalli del capitolo sono troppo stretti. Soluzione
+svolta: [Esercizio 02](esercizi/es02.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 2: "Proporzione binomiale: germinazione dei semi".
+Idea del capitolo: dati interi (array[N] int), vincoli sui valori dei parametri (<lower=0, upper=1>), indicizzazione con un vettore di gruppi.
+</contesto>
+
+<dati>
+agridat::crowder.seeds, germinazione di semi di Orobanche aegyptiaca (pianta parassita) stimolati con estratto di fagiolo o di cetriolo, 21 capsule (Crowder, 1978). Qui ignoriamo il genotipo e le differenze tra capsule, che tornano nei capitoli 12 e 18.
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/02_binomiale.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Confronta la varianza delle proporzioni osservate nelle capsule con p * (1 - p) / n: quanto è più grande?»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Posteriori della germinazione per estratto (crowder.seeds)") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 2 ("Proporzione binomiale: germinazione dei semi") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+agridat::crowder.seeds, germinazione di semi di Orobanche aegyptiaca (pianta parassita) stimolati con estratto di fagiolo o di cetriolo, 21 capsule (Crowder, 1978). Qui ignoriamo il genotipo e le differenze tra capsule, che tornano nei capitoli 12 e 18.
+
+## Passi
+1. Scrivi il modello Stan (stan/02_binomiale.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Confronta la varianza delle proporzioni osservate nelle capsule con p * (1 - p) / n: quanto è più grande?»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Posteriori della germinazione per estratto (crowder.seeds)" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 2 ("Proporzione binomiale: germinazione dei semi") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: dati interi (array[N] int), vincoli sui valori dei parametri (<lower=0, upper=1>), indicizzazione con un vettore di gruppi.
+
+Dati: agridat::crowder.seeds, germinazione di semi di Orobanche aegyptiaca (pianta parassita) stimolati con estratto di fagiolo o di cetriolo, 21 capsule (Crowder, 1978). Qui ignoriamo il genotipo e le differenze tra capsule, che tornano nei capitoli 12 e 18.
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/02_binomiale.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Confronta la varianza delle proporzioni osservate nelle capsule con p * (1 - p) / n: quanto è più grande?»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Posteriori della germinazione per estratto (crowder.seeds)" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

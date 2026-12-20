@@ -1,0 +1,35 @@
+---
+title: "Esercizio 35 — Alfa-lattice"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [35](../35_alfa_lattice.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
+verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni).
+:::
+
+**Testo.** Tratta anche le repliche come effetto casuale: cambia qualcosa per le medie delle varietà?
+
+**Soluzione.** `esercizi/stan/es35_repliche_casuali.stan`: `beta_rep = s_r * z_r` con `s_r ~ normal(0, 0.5)`.
+
+```{r}
+f_rc <- cmdstan_model("esercizi/stan/es35_repliche_casuali.stan")$sample(
+  data = c(lista, blocchi = 1), seed = 123)
+```
+
+**Risultato sui dati reali** (`agridat::john.alpha`)
+
+| | Repliche fisse | Repliche casuali |
+| --- | --- | --- |
+| Differenza massima tra le medie delle 24 varietà | — | 0,03 t/ha |
+| Prime cinque varietà | G01, G05, G15, G19, G21 | uguali |
+| Ampiezza dell'intervallo di una differenza tra varietà | 1,13 t/ha | 1,10 t/ha |
+| Ampiezza dell'intervallo di una media | 0,82 t/ha | 1,40 t/ha |
+
+`s_r` = 0,44 (0,13 … 0,94).
+
+![Grafico dell'esercizio 35](grafici/es35.png){width=100%}
+
+**Commento.** Le medie e i confronti tra varietà non cambiano. Cambia l'incertezza delle medie assolute, che con repliche casuali include la variabilità tra repliche: è la domanda “quanto renderà G01 in una replica qualsiasi”, invece di “quanto rende in queste repliche”. Con 3 repliche `s_r` è stimato male, quindi la scelta va motivata.

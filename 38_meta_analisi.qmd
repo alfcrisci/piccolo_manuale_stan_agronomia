@@ -1,0 +1,150 @@
+# Meta-analisi bayesiana di più prove
+
+**Dati reali:** `agridat::omer.sorghum`, 18 genotipi di sorgo in 6 ambienti del Sudan.
+Confrontiamo il genotipo G13 (il più produttivo) con G01, come se ogni ambiente fosse una prova
+pubblicata separatamente con la sua stima e il suo errore standard.
+
+**Idee nuove:** *analisi in due stadi; modello a effetti casuali per le stime di più prove ("eight schools"); effetto atteso in una prova futura.*
+
+$$\hat d_k \sim N(\theta_k, se_k), \qquad \theta_k \sim N(\mu, \tau)$$
+
+## Primo stadio: una stima per prova
+
+```{r}
+library(cmdstanr); library(posterior); library(agridat); library(dplyr)
+data(omer.sorghum)
+stime <- omer.sorghum |> group_by(env) |> group_modify(function(d, k) {
+  m <- lm(yield / 1000 ~ gen + rep, data = d)
+  ct <- emmeans::contrast(emmeans::emmeans(m, ~ gen), list(G13_G01 = (levels(d$gen) == "G13") - (levels(d$gen) == "G01")))
+  s <- summary(ct)
+  data.frame(stima = s$estimate, se = s$SE)
+})
+stime
+```
+
+## Riferimento frequentista
+
+```{r}
+metafor::rma(yi = stime$stima, sei = stime$se, method = "REML")
+```
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/38_meta_analisi.stan"), sep = "\n")
+```
+
+## Stima
+
+```{r}
+fit <- cmdstan_model("stan/38_meta_analisi.stan")$sample(
+  data = list(K = nrow(stime), stima = stime$stima, se = stime$se),
+  chains = 4, parallel_chains = 4, seed = 123, refresh = 0, adapt_delta = 0.99)
+fit$summary(c("mu", "tau", "theta", "theta_nuova", "p_positivo", "p_nuova_positiva"))
+```
+
+`mu` è il vantaggio medio di G13; `theta_nuova` quello da attendersi in un ambiente nuovo,
+più incerto perché include l'eterogeneità `tau`.
+
+## Bayesiano e frequentista a confronto
+
+`metafor::rma()` stima lo stesso modello a effetti casuali con REML: un valore di `mu` con il suo
+errore standard e un solo numero per `tau`. Sul vantaggio medio i due approcci danno di solito
+risposte vicine. La differenza sta in `tau`: con sei prove è molto incerto, e REML lo riduce a un
+punto che con poche prove può anche finire a zero; Stan ne dà la distribuzione e la propaga a
+`mu` e a `theta_nuova`. In più Stan risponde in modo diretto alla domanda pratica: la probabilità
+che G13 batta G01 (`p_positivo`) e che lo faccia in un ambiente nuovo (`p_nuova_positiva`).
+
+## Il grafico
+
+![Meta-analisi: le stime incerte si avvicinano alla media. Ottenuto dai campioni a posteriori sui dati reali.](grafici/cap38.png){width=100%}
+
+## Esercizio
+
+Analisi di sensibilità: togli un ambiente alla volta (ad esempio E6) e guarda quanto cambia `mu`.
+
+*Che cosa allena.* Con poche prove una sola di esse può spostare la conclusione. Togliere un
+ambiente e ristimare il modello è il modo più semplice per capire se il risultato regge. Confronta
+la media e l'intervallo di `mu`, il valore di `tau` e `p_positivo` con e senza la prova esclusa, e
+chiediti se la decisione su G13 cambierebbe. Soluzione svolta: [Esercizio 38](esercizi/es38.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 38: "Meta-analisi bayesiana di più prove".
+Idea del capitolo: analisi in due stadi; modello a effetti casuali per le stime di più prove ("eight schools"); effetto atteso in una prova futura.
+</contesto>
+
+<dati>
+agridat::omer.sorghum, 18 genotipi di sorgo in 6 ambienti del Sudan. Confrontiamo G13 (il più produttivo) con G01, come se ogni ambiente fosse una prova pubblicata separatamente.
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/38_meta_analisi.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Analisi di sensibilità: togli l'ambiente E6 e guarda quanto cambia mu.»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Meta-analisi: le stime incerte si avvicinano alla media") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 38 ("Meta-analisi bayesiana di più prove") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+agridat::omer.sorghum, 18 genotipi di sorgo in 6 ambienti del Sudan. Confrontiamo G13 (il più produttivo) con G01, come se ogni ambiente fosse una prova pubblicata separatamente.
+
+## Passi
+1. Scrivi il modello Stan (stan/38_meta_analisi.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Analisi di sensibilità: togli l'ambiente E6 e guarda quanto cambia mu.»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Meta-analisi: le stime incerte si avvicinano alla media" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 38 ("Meta-analisi bayesiana di più prove") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: analisi in due stadi; modello a effetti casuali per le stime di più prove ("eight schools"); effetto atteso in una prova futura.
+
+Dati: agridat::omer.sorghum, 18 genotipi di sorgo in 6 ambienti del Sudan. Confrontiamo G13 (il più produttivo) con G01, come se ogni ambiente fosse una prova pubblicata separatamente.
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/38_meta_analisi.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Analisi di sensibilità: togli l'ambiente E6 e guarda quanto cambia mu.»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Meta-analisi: le stime incerte si avvicinano alla media" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

@@ -1,0 +1,37 @@
+---
+title: "Esercizio 1 — La media e la sua incertezza"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [1](../01_media.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
+verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni).
+:::
+
+**Testo.** Stima anche i gruppi `trt1` e `trt2` e calcola la probabilità che `trt2` pesi più del testimone.
+
+**Soluzione.** È l'ANOVA a una via del capitolo 6: basta passare i tre gruppi di `PlantGrowth` al suo modello e leggere `diff_vs_testimone`.
+
+```{r}
+data(PlantGrowth)
+g <- as.integer(factor(PlantGrowth$group, levels = c("ctrl", "trt1", "trt2")))
+fit <- cmdstan_model("stan/06_anova_una_via.stan")$sample(
+  data = list(N = 30, J = 3, g = g, y = PlantGrowth$weight),
+  chains = 4, parallel_chains = 4, seed = 123)
+d <- fit$draws("diff_vs_testimone", format = "df")
+mean(d$`diff_vs_testimone[2]` > 0)       # P(trt2 > ctrl)
+mean(d$`diff_vs_testimone[1]` < 0)       # P(trt1 < ctrl)
+```
+
+**Risultato sui dati reali.**
+
+| Confronto | Differenza (g) | Intervallo 95% | Probabilità |
+| --- | --- | --- | --- |
+| trt1 − ctrl | −0,38 | −0,96 … 0,19 | P(trt1 < ctrl) = 0,91 |
+| trt2 − ctrl | +0,50 | −0,09 … 1,10 | P(trt2 > ctrl) = 0,95 |
+
+![Grafico dell'esercizio 1](grafici/es01.png){width=100%}
+
+**Commento.** Il test t classico tra `trt2` e `ctrl` dà p ≈ 0,06 e verrebbe letto come “non significativo”. La posteriori dice la stessa cosa in modo più utile: c'è il 95% di probabilità che `trt2` pesi di più, con un guadagno plausibile da quasi zero a 1,1 g.

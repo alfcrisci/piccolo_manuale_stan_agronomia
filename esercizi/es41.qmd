@@ -1,0 +1,102 @@
+---
+title: "Esercizio 41 — Più risposte insieme: resa e proteina"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [41](../41_risposte_correlate.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti: `dat`, `fit`, `d`) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
+verificati campionando con Stan sui dati simulati (4 catene, 1000 + 1000 iterazioni, seed 123).
+:::
+
+**Testo.** Stima resa e proteina con due modelli univariati separati (`esercizi/stan/es41_univariato.stan`)
+e calcola la probabilità congiunta P(Δresa > −0,2 t/ha e Δproteina > 0) accoppiando i campioni dei due
+fit. Che cosa cambia rispetto al modello bivariato?
+
+**Soluzione.**
+
+```{r}
+m_uni <- cmdstan_model("esercizi/stan/es41_univariato.stan")
+stima_uni <- function(y, centro, scala)
+  m_uni$sample(data = list(N = nrow(dat), K = 3, B = 6, y = y, tratt = as.integer(dat$trattamento),
+                           blocco = dat$blocco, centro = centro, scala = scala),
+               chains = 4, parallel_chains = 4, seed = 123, refresh = 0, adapt_delta = 0.95)
+f_resa <- stima_uni(dat$resa_t_ha, 6, 1.5)
+f_prot <- stima_uni(dat$proteina_pct, 13, 3)
+dr_u <- as.numeric(f_resa$draws("delta", format = "matrix"))   # VR - FR, resa
+dp_u <- as.numeric(f_prot$draws("delta", format = "matrix"))   # VR - FR, proteina
+data.frame(modello   = c("bivariato", "due univariati"),
+           p_resa    = c(mean(d$`delta[1]` > -0.2), mean(dr_u > -0.2)),
+           p_prot    = c(mean(d$`delta[2]` > 0),    mean(dp_u > 0)),
+           congiunta = c(mean(d$successo),          mean(dr_u > -0.2 & dp_u > 0)),
+           cor_contrasti = c(cor(d$`delta[1]`, d$`delta[2]`), cor(dr_u, dp_u)))
+```
+
+**Risultato sui dati simulati** (`dati/41_resa_proteina.csv`; 0 divergenze, R-hat ≤ 1,006, ESS ≥ 764 in tutti i fit)
+
+| Modello | Δresa (t/ha) | Δproteina (punti %) | P(Δresa > −0,2) | P(Δproteina > 0) | P(entrambe) | Correlazione tra i contrasti |
+| --- | --- | --- | --- | --- | --- | --- |
+| bivariato | 0,06 ± 0,23 | 0,26 ± 0,35 | 0,88 | 0,78 | **0,66** | −0,48 |
+| due univariati | 0,07 ± 0,23 | 0,25 ± 0,35 | 0,89 | 0,78 | 0,69 | −0,02 |
+
+![Coppie di contrasti VR − FR nel modello bivariato e nei due modelli univariati. Ottenuto dai campioni a posteriori sui dati simulati.](grafici/es41.png){width=100%}
+
+**Commento.** Le stime marginali sono le stesse: medie, deviazioni standard e probabilità per ciascuna
+risposta coincidono entro l'errore Monte Carlo. Cambia la nuvola congiunta. Con due fit separati i
+campioni dei due contrasti sono indipendenti per costruzione (correlazione −0,02), e la probabilità
+congiunta torna il prodotto delle marginali, 0,69. Il modello bivariato vede che l'errore di stima
+spinge i contrasti in direzioni opposte (−0,48) e dà 0,66. Qui la differenza è piccola perché le
+marginali sono alte; per una parcella nuova, con marginali vicine a 0,5, il capitolo mostra uno
+scarto di 0,29 contro 0,24.
+
+## Esercizi aggiuntivi
+
+### Lo stesso confronto in 30 ambienti: VR conviene in un ambiente nuovo?
+
+**Testo.** In `dati/41_multi_ambiente.csv` le tre strategie FR, VR e ZR sono confrontate in 30 ambienti
+(5 siti × 6 anni), con 4 blocchi per ambiente: 360 parcelle di frumento duro, dati simulati. Stima un
+modello con effetti casuali di ambiente, di blocco entro ambiente e di interazione trattamento ×
+ambiente (`esercizi/stan/es41_multi_ambiente.stan`, impostazione del capitolo 21). Calcola il contrasto
+VR − FR in ogni ambiente e la probabilità che VR convenga in un ambiente **nuovo**. Con i prezzi
+comuni del manuale (granella 260 €/t, azoto 1,20 €/kg, 55 kg/ha di N risparmiati, 23 €/ha di costi
+operativi in più) VR ripaga i suoi costi se perde meno di 0,165 t/ha rispetto a FR.
+
+**Soluzione.**
+
+```{r}
+ma <- read.csv("dati/41_multi_ambiente.csv")
+ma$trattamento <- factor(ma$trattamento, levels = c("FR", "VR", "ZR"))
+pareggio <- (1.20 * (125 - 180) + (35 - 12)) / 260          # -0,165 t/ha
+f_ma <- cmdstan_model("esercizi/stan/es41_multi_ambiente.stan")$sample(
+  data = list(N = nrow(ma), K = 3, E = 30, B = 4, tratt = as.integer(ma$trattamento),
+              amb = ma$ambiente, blocco = ma$blocco, y = ma$resa_t_ha, delta_pareggio = pareggio),
+  chains = 4, parallel_chains = 4, seed = 123, refresh = 0, adapt_delta = 0.95)
+f_ma$diagnostic_summary()
+f_ma$summary(c("mu", "s_a", "s_b", "s_ta", "sigma", "delta_medio", "delta_nuovo", "vr_conviene_nuovo"))
+da <- f_ma$draws("delta_amb", format = "matrix")             # VR - FR in ogni ambiente
+dn <- as.numeric(f_ma$draws("delta_nuovo", format = "matrix"))
+c(P_nuovo_positivo = mean(dn > 0), P_nuovo_conviene = mean(dn > pareggio))
+sum(colMeans(da > 0) > 0.9)                                   # ambienti con P(VR > FR) > 0,9
+```
+
+**Risultato sui dati simulati** (0 divergenze, R-hat ≤ 1,005, ESS ≥ 456)
+
+| Quantità | Stima |
+| --- | --- |
+| VR − FR nell'ambiente medio | 0,14 t/ha (90%: 0,07 … 0,22); P(> 0) = 1,00 |
+| sd tra ambienti / interazione trattamento × ambiente / residua | 0,40 / 0,14 / 0,23 t/ha |
+| VR − FR stimato nei 30 ambienti | da −0,18 a +0,39 t/ha; positivo in 27 |
+| ambienti con P(VR > FR) > 0,9 | 15 su 30 |
+| VR − FR in un ambiente nuovo | 0,15 t/ha (95%: −0,26 … 0,54) |
+| P(VR > FR) in un ambiente nuovo | 0,76 |
+| **P(VR ripaga i costi) in un ambiente nuovo** | **0,94** |
+
+![Contrasto VR − FR stimato in ciascuno dei 30 ambienti e previsto per un ambiente nuovo. Ottenuto dai campioni a posteriori sui dati simulati.](grafici/es41b.png){width=100%}
+
+**Commento.** Nell'ambiente medio VR rende 0,14 t/ha più di FR, con probabilità quasi 1. In un
+ambiente nuovo l'incertezza è molto più larga, perché si aggiunge l'interazione trattamento ×
+ambiente (sd 0,14 t/ha, la stessa grandezza del vantaggio medio): VR rende di più solo con probabilità
+0,76. La domanda economica è però più favorevole: VR risparmia azoto e conviene anche se perde fino a
+0,165 t/ha, e questo accade con probabilità 0,94. È la distinzione del capitolo 21 tra la media della
+popolazione di ambienti e un ambiente futuro, che è quello su cui decide l'agricoltore.

@@ -1,0 +1,160 @@
+# Regressione lineare: resa e azoto
+
+**Dati reali:** `agridat::lasrosas.corn`, mais in un'azienda di Las Rosas (Argentina) nel 1999:
+1738 punti di mappa di resa (q/ha) con la dose di azoto applicata (kg/ha) (dati del GeoDa Center).
+
+**Idee nuove:** *`transformed data` per centrare la covariata; scegliere priors sulla scala del problema; `log_lik` e `y_rep`.*
+
+$$y_i \sim \text{Normale}(a_c + b\,(x_i - \bar{x}), \sigma)$$
+
+## Dati
+
+```{r}
+library(cmdstanr); library(posterior); library(bayesplot); library(agridat)
+data(lasrosas.corn)
+dat <- subset(lasrosas.corn, year == 1999)
+plot(jitter(dat$nitro), dat$yield, pch = ".", xlab = "Azoto (kg/ha)", ylab = "Resa (q/ha)")
+```
+
+## Riferimento frequentista
+
+```{r}
+coef(summary(lm(yield ~ nitro, data = dat)))
+```
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/04_regressione.stan"), sep = "\n")
+```
+
+Perché centrare: con `x` tra 0 e 131, intercetta e pendenza sono fortemente correlate a posteriori
+e il campionatore lavora di più. L'intercetta originale si ricostruisce in `generated quantities`.
+
+Priors sulla scala del problema: `a_c ~ normal(70, 30)` dice che le rese di mais stanno tra circa
+10 e 130 q/ha; `b ~ normal(0, 0.5)` che più di 1 q/ha per ogni kg di azoto è implausibile.
+In JAGS la stessa prior su `b` sarebbe stata `dnorm(0, 4)`, perché 4 = 1 / 0,5².
+
+## Stima
+
+```{r}
+mod <- cmdstan_model("stan/04_regressione.stan")
+fit <- mod$sample(data = list(N = nrow(dat), x = dat$nitro, y = dat$yield),
+                  chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+fit$summary(c("a", "b", "sigma", "resa_100"))
+```
+
+`b` è l'aumento medio di resa per ogni kg di azoto in più; `resa_100` la resa attesa con 100 kg/ha.
+
+## Il modello riproduce i dati?
+
+```{r}
+ppc_dens_overlay(dat$yield, fit$draws("y_rep", format = "matrix")[1:50, ])
+```
+
+I dati hanno una coda verso le rese basse che la normale non riproduce: in parte dipende dalla
+topografia, che entra nel modello del capitolo 5.
+
+## Bayesiano e frequentista a confronto
+
+`lm` stima intercetta, pendenza e deviazione standard residua con i minimi quadrati. Con 1738 punti
+e priors deboli Stan arriva in pratica agli stessi valori: i dati sono così tanti che la prior non
+conta. Qui la differenza non sta nelle stime ma in quello che si ottiene dopo. Dai campioni si
+ricava qualunque quantità derivata con il suo intervallo, come `resa_100`, senza formule per
+l'errore standard. Con `y_rep` si controlla se il modello riproduce i dati, e il controllo mostra la
+coda di rese basse che la normale non coglie: un difetto che riguarda allo stesso modo anche `lm`.
+
+## Il grafico
+
+![Resa e azoto: 1738 punti, retta quasi senza incertezza. Ottenuto dai campioni a posteriori sui dati reali.](grafici/cap04.png){width=100%}
+
+## Esercizio
+
+Usa `x` al posto di `xc` (senza centrare) e confronta `ess_bulk` di `a` e `b`.
+
+*Che cosa allena.* Centrare una covariata non cambia il modello, cambia solo il modo in cui il
+campionatore lo esplora. Togliendo la centratura si vede che cosa succede quando intercetta e
+pendenza sono correlate a posteriori. Confronta `ess_bulk` delle due versioni e la correlazione tra
+i campioni di `a_c` e `b`, e verifica che stime e LOO restino uguali. Soluzione svolta:
+[Esercizio 04](esercizi/es04.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 4: "Regressione lineare: resa e azoto".
+Idea del capitolo: transformed data per centrare la covariata; scegliere priors sulla scala del problema; log_lik e y_rep.
+</contesto>
+
+<dati>
+agridat::lasrosas.corn, mais in un'azienda di Las Rosas (Argentina) nel 1999: 1738 punti di mappa di resa (q/ha) con la dose di azoto applicata (0–131 kg/ha).
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/04_regressione.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Usa x al posto di xc e confronta ess_bulk di a e b nelle due versioni.»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Resa e azoto: 1738 punti, retta quasi senza incertezza") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 4 ("Regressione lineare: resa e azoto") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+agridat::lasrosas.corn, mais in un'azienda di Las Rosas (Argentina) nel 1999: 1738 punti di mappa di resa (q/ha) con la dose di azoto applicata (0–131 kg/ha).
+
+## Passi
+1. Scrivi il modello Stan (stan/04_regressione.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Usa x al posto di xc e confronta ess_bulk di a e b nelle due versioni.»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Resa e azoto: 1738 punti, retta quasi senza incertezza" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 4 ("Regressione lineare: resa e azoto") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: transformed data per centrare la covariata; scegliere priors sulla scala del problema; log_lik e y_rep.
+
+Dati: agridat::lasrosas.corn, mais in un'azienda di Las Rosas (Argentina) nel 1999: 1738 punti di mappa di resa (q/ha) con la dose di azoto applicata (0–131 kg/ha).
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/04_regressione.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Usa x al posto di xc e confronta ess_bulk di a e b nelle due versioni.»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Resa e azoto: 1738 punti, retta quasi senza incertezza" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

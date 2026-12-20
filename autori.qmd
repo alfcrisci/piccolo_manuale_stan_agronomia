@@ -1,0 +1,9 @@
+# Gli autori {.unnumbered}
+
+**Alfonso Crisci** è ricercatore dell'Istituto per la BioEconomia (IBE) del Consiglio Nazionale delle Ricerche, a Firenze, l'istituto in cui è confluito l'Istituto di Biometeorologia (IBIMET). Si occupa di biometeorologia e di analisi dei dati ambientali: gli effetti del caldo sulla salute nelle città, le lunghe serie climatiche (come le temperature di Firenze dal 1889), gli indici di rischio da calore che tengono conto del consumo di suolo e i legami tra circolazione atmosferica e rese agricole, per esempio del mais in Veneto. Usa R per tutto il ciclo dell'analisi, dai dati grezzi ai grafici, e si interessa di data science e di analisi dei social network.
+
+Contatti: [alfonso.crisci@cnr.it](mailto:alfonso.crisci@cnr.it)
+
+**Marco Napoli** è agronomo del Dipartimento di Scienze e Tecnologie Agrarie, Alimentari, Ambientali e Forestali (DAGRI) dell'Università degli Studi di Firenze, nel settore dell'agronomia e delle coltivazioni erbacee. Le sue ricerche riguardano la conservazione del suolo nei sistemi collinari (le sistemazioni contro l'erosione e l'analisi delle piogge con i disdrometri per studiare deflusso ed erosione), la risposta delle vecchie varietà di frumento alle tecniche agronomiche e l'agricoltura di precisione. Insegna innovazione tecnologica e digitale nella gestione delle colture erbacee e delle cover crop nel Master in Agricoltura di Precisione dell'ateneo fiorentino.
+
+Contatti: [marco.napoli@unifi.it](mailto:marco.napoli@unifi.it)

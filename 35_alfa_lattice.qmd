@@ -1,0 +1,150 @@
+# Disegno alfa-lattice: blocchi incompleti
+
+**Dati reali:** `agridat::john.alpha`, 24 varietà di avena in un disegno alfa-lattice:
+3 repliche, ognuna divisa in 6 blocchi incompleti da 4 parcelle (John e Williams, 1995).
+
+**Idee nuove:** *blocchi incompleti come effetto casuale annidato nella replica; confronto con l'analisi a blocchi completi tramite LOO; un interruttore nei dati.*
+
+Quando le varietà sono molte, una replica completa occupa troppo spazio per essere omogenea.
+I blocchi incompleti catturano la variabilità a scala più piccola.
+
+$$y = \mu_g + \rho_{rep} + u_{blocco(rep)} + e$$
+
+## Dati
+
+```{r}
+library(cmdstanr); library(posterior); library(agridat); library(lme4)
+data(john.alpha)
+dat <- john.alpha
+dat$blk <- interaction(dat$rep, dat$block, drop = TRUE)    # 18 blocchi
+```
+
+## Riferimento frequentista
+
+```{r}
+m0 <- lm(yield ~ gen + rep, data = dat)
+m1 <- lmer(yield ~ gen + rep + (1 | rep:block), data = dat)
+sigma(m0); sigma(m1)
+```
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/35_alfa_lattice.stan"), sep = "\n")
+```
+
+## Stima e confronto
+
+```{r}
+lista <- list(N = nrow(dat), G = nlevels(dat$gen), R = 3, B = nlevels(dat$blk),
+              gen = as.integer(dat$gen), rep = as.integer(dat$rep),
+              blk = as.integer(dat$blk), y = dat$yield)
+m34 <- cmdstan_model("stan/35_alfa_lattice.stan")
+fit_rcb <- m34$sample(data = c(lista, blocchi = 0), chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+fit_alf <- m34$sample(data = c(lista, blocchi = 1), chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+fit_rcb$summary(c("sigma", "se_diff")); fit_alf$summary(c("s_b", "sigma", "se_diff"))
+loo::loo_compare(fit_rcb$loo(), fit_alf$loo())
+```
+
+## Bayesiano e frequentista a confronto
+
+`lm` con le sole repliche e `lmer` con `(1 | rep:block)` confrontano le due analisi attraverso
+l'errore residuo `sigma`. La domanda è la stessa in Stan: quanto scende l'errore quando si tolgono i
+blocchi incompleti. Stan fa entrambe le analisi con un solo file e un interruttore. Dà la deviazione
+standard dei blocchi `s_b` con intervallo, utile perché con 18 blocchi è stimata con poca
+precisione, e l'errore di una differenza `se_diff` come distribuzione. Il LOO dice quale disegno di
+analisi prevede meglio.
+
+## Il grafico
+
+![Il disegno alfa-lattice stringe gli intervalli (prime 10 varietà). Ottenuto dai campioni a posteriori sui dati reali.](grafici/cap35.png){width=100%}
+
+## Esercizio
+
+Tratta anche le repliche come effetto casuale: cambia qualcosa per le medie delle varietà?
+
+*Che cosa allena.* Le repliche sono solo tre: trattarle come fisse o come casuali è una scelta da
+motivare. L'esercizio stima `s_r` e confronta le due versioni. Guarda le medie delle varietà, la
+classifica, l'ampiezza dell'intervallo di una differenza e quella di una media assoluta: rispondono
+a due domande diverse. Soluzione svolta: [Esercizio 35](esercizi/es35.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 35: "Disegno alfa-lattice: blocchi incompleti".
+Idea del capitolo: blocchi incompleti come effetto casuale annidato nella replica; confronto con l'analisi a blocchi completi tramite LOO; un interruttore nei dati.
+</contesto>
+
+<dati>
+agridat::john.alpha, 24 varietà di avena in un alfa-lattice con 3 repliche, ognuna divisa in 6 blocchi incompleti da 4 parcelle (John e Williams, 1995).
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/35_alfa_lattice.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Tratta anche le repliche come effetto casuale: cambia qualcosa per le medie delle varietà?»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Il disegno alfa-lattice stringe gli intervalli (prime 10 varietà)") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 35 ("Disegno alfa-lattice: blocchi incompleti") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+agridat::john.alpha, 24 varietà di avena in un alfa-lattice con 3 repliche, ognuna divisa in 6 blocchi incompleti da 4 parcelle (John e Williams, 1995).
+
+## Passi
+1. Scrivi il modello Stan (stan/35_alfa_lattice.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Tratta anche le repliche come effetto casuale: cambia qualcosa per le medie delle varietà?»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Il disegno alfa-lattice stringe gli intervalli (prime 10 varietà)" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 35 ("Disegno alfa-lattice: blocchi incompleti") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: blocchi incompleti come effetto casuale annidato nella replica; confronto con l'analisi a blocchi completi tramite LOO; un interruttore nei dati.
+
+Dati: agridat::john.alpha, 24 varietà di avena in un alfa-lattice con 3 repliche, ognuna divisa in 6 blocchi incompleti da 4 parcelle (John e Williams, 1995).
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/35_alfa_lattice.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Tratta anche le repliche come effetto casuale: cambia qualcosa per le medie delle varietà?»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Il disegno alfa-lattice stringe gli intervalli (prime 10 varietà)" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

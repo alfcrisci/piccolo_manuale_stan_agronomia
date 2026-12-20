@@ -1,0 +1,155 @@
+# Disegno aumentato: testimoni ripetuti e linee nuove
+
+**Dati reali:** `agridat::scott.augmented`, soia a Brookings (South Dakota), 1991: 4 varietà
+testimone ripetute in 3 blocchi e 17 linee nuove presenti una sola volta (Scott e Milliken, 1993).
+
+**Idee nuove:** *stimare il valore di linee non replicate; l'errore stimato dai testimoni; genotipi gerarchici (shrinkage) contro genotipi fissi; probabilità di battere i testimoni.*
+
+Nei programmi di miglioramento le linee nuove sono tante e il seme poco: si seminano una volta
+sola, insieme a pochi testimoni ripetuti che servono a stimare l'effetto dei blocchi e l'errore.
+
+$$y = g_{gen} + u_{blocco} + e, \qquad g \sim N(m_0, s_g)$$
+
+## Dati
+
+```{r}
+library(cmdstanr); library(posterior); library(agridat)
+data(scott.augmented)
+dat <- scott.augmented
+gen <- sort(unique(dat$gen))
+testimone <- as.integer(tapply(dat$check, factor(dat$gen, gen), function(v) v[1] == "Y"))
+table(dat$check)
+```
+
+## Riferimento frequentista
+
+```{r}
+# agricolae::DAU.test(block, trt, yield) fa l'analisi classica del disegno aumentato
+agricolae::DAU.test(dat$block, dat$gen, dat$yield, method = "lsd", console = FALSE)$means |> head()
+```
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/36_augmented.stan"), sep = "\n")
+```
+
+## Stima
+
+```{r}
+fit <- cmdstan_model("stan/36_augmented.stan")$sample(
+  data = list(N = nrow(dat), G = length(gen), B = 3, gen = as.integer(factor(dat$gen, gen)),
+              blk = as.integer(dat$block), testimone = testimone, y = dat$yield),
+  chains = 4, parallel_chains = 4, seed = 123, refresh = 0, adapt_delta = 0.95)
+ris <- data.frame(genotipo = gen, testimone = testimone,
+                  resa = fit$summary("resa")$mean,
+                  P_batte_testimoni = fit$summary("batte_testimoni")$mean)
+ris[order(-ris$P_batte_testimoni), ]
+```
+
+Le linee nuove vengono avvicinate alla media generale: con un solo dato per linea, un valore
+estremo è spesso dovuto al caso. È la protezione che il capitolo 8 descrive per i confronti multipli.
+
+## Bayesiano e frequentista a confronto
+
+`DAU.test` di `agricolae` fa l'analisi classica: stima l'effetto dei blocchi dai testimoni, corregge
+le linee nuove e le tratta come effetti fissi, quindi ogni linea vale il suo unico dato corretto.
+L'uso dei testimoni per stimare blocchi ed errore è comune ai due approcci. Stan mette le linee in
+una gerarchia, che le avvicina alla media generale e frena i valori estremi dovuti al caso. Dà poi
+la probabilità diretta che ogni linea batta il miglior testimone, la quantità che serve per decidere
+quali linee portare avanti.
+
+## Il grafico
+
+![Disegno aumentato: le 15 rese più alte. Ottenuto dai campioni a posteriori sui dati reali.](grafici/cap36.png){width=100%}
+
+## Esercizio
+
+Stima le linee come effetti fissi indipendenti (senza gerarchia): come cambiano le linee in testa
+alla classifica e le loro probabilità di battere i testimoni?
+
+*Che cosa allena.* L'esercizio toglie la gerarchia e stima ogni linea come effetto fisso
+indipendente, come nell'analisi classica. Così si vede che cosa fa davvero lo shrinkage quando ogni
+linea ha un solo dato. Confronta le rese delle linee in testa alla classifica e le loro probabilità
+di battere i testimoni nei due modelli. Soluzione svolta: [Esercizio 36](esercizi/es36.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 36: "Disegno aumentato: testimoni ripetuti e linee nuove".
+Idea del capitolo: stimare il valore di linee non replicate; l'errore stimato dai testimoni; genotipi gerarchici (shrinkage) contro genotipi fissi; probabilità di battere i testimoni.
+</contesto>
+
+<dati>
+agridat::scott.augmented, soia a Brookings (South Dakota) nel 1991: 4 testimoni ripetuti in 3 blocchi e 17 linee nuove presenti una sola volta (Scott e Milliken, 1993).
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/36_augmented.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Stima le linee come effetti fissi indipendenti (senza gerarchia): come cambiano la classifica e le probabilità?»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Disegno aumentato: le 15 rese più alte") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 36 ("Disegno aumentato: testimoni ripetuti e linee nuove") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+agridat::scott.augmented, soia a Brookings (South Dakota) nel 1991: 4 testimoni ripetuti in 3 blocchi e 17 linee nuove presenti una sola volta (Scott e Milliken, 1993).
+
+## Passi
+1. Scrivi il modello Stan (stan/36_augmented.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Stima le linee come effetti fissi indipendenti (senza gerarchia): come cambiano la classifica e le probabilità?»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Disegno aumentato: le 15 rese più alte" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 36 ("Disegno aumentato: testimoni ripetuti e linee nuove") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: stimare il valore di linee non replicate; l'errore stimato dai testimoni; genotipi gerarchici (shrinkage) contro genotipi fissi; probabilità di battere i testimoni.
+
+Dati: agridat::scott.augmented, soia a Brookings (South Dakota) nel 1991: 4 testimoni ripetuti in 3 blocchi e 17 linee nuove presenti una sola volta (Scott e Milliken, 1993).
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/36_augmented.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Stima le linee come effetti fissi indipendenti (senza gerarchia): come cambiano la classifica e le probabilità?»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Disegno aumentato: le 15 rese più alte" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

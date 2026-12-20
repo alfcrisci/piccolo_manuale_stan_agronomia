@@ -1,0 +1,58 @@
+---
+title: "Esercizio 42 — Dalla posteriori alla decisione"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [42](../42_decisione_economica.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti: `mod`, `fit`, `dati_stan`) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
+verificati campionando con Stan sui dati simulati (4 catene, 1000 + 1000 iterazioni, seed 123).
+:::
+
+**Testo.** Fai variare il prezzo della granella da 150 a 600 €/t e il costo operativo di VR da 10 a
+80 €/ha: dove VR smette di convenire rispetto a FR? Disegna la regione di convenienza.
+
+**Soluzione.** Il margine medio è lineare nel prezzo e nei costi, quindi basta ricalcolarlo sui
+campioni di `mu` già ottenuti, senza ristimare il modello:
+$\Delta M = P\,(\mu_{VR}-\mu_{FR}) + C_N (180-125) - (C_{op,VR} - 12)$.
+
+```{r}
+mu <- fit$draws("mu", format = "matrix")
+d_resa <- mu[, 2] - mu[, 1]                                  # resa VR - FR, t/ha
+dM <- function(P, op) P * d_resa + 1.20 * (180 - 125) - (op - 12)
+griglia <- expand.grid(prezzo = seq(150, 600, by = 5), oper_VR = seq(10, 80, by = 1))
+griglia$E_dM <- mapply(\(P, op) mean(dM(P, op)), griglia$prezzo, griglia$oper_VR)
+griglia$P_VR <- mapply(\(P, op) mean(dM(P, op) > 0), griglia$prezzo, griglia$oper_VR)
+# soglie di pareggio
+sez_P <- subset(griglia, oper_VR == 35); sez_P$prezzo[which.min(abs(sez_P$E_dM))]
+sez_C <- subset(griglia, prezzo == 260); sez_C$oper_VR[which.min(abs(sez_C$E_dM))]
+# verifica con generate_quantities (P = 400 EUR/t): stesso numero
+gq <- mod$generate_quantities(fit, data = modifyList(dati_stan, list(prezzo = 400)), seed = 123)
+Mm <- gq$draws("margine_medio", format = "matrix"); mean(Mm[, 2] - Mm[, 1])
+```
+
+**Risultato sui dati simulati** (margine medio VR − FR in €/ha e, tra parentesi, P(VR > FR);
+differenza di resa stimata −0,08 t/ha)
+
+| Costo operativo VR | 200 €/t | 260 €/t | 400 €/t | 600 €/t |
+| --- | --- | --- | --- | --- |
+| 20 €/ha | +42 (0,87) | +37 (0,78) | +25 (0,65) | +9 (0,54) |
+| **35 €/ha** | +27 (0,77) | **+22 (0,69)** | +10 (0,56) | −6 (0,48) |
+| 50 €/ha | +12 (0,63) | +7 (0,56) | −5 (0,48) | −21 (0,42) |
+| 65 €/ha | −3 (0,47) | −8 (0,43) | −20 (0,39) | −36 (0,37) |
+
+Soglie di pareggio del margine atteso: con il costo operativo attuale (35 €/ha) VR conviene fino a
+un prezzo della granella di circa **525 €/t**; con la granella a 260 €/t conviene finché il suo
+costo operativo resta sotto **57 €/ha**. Con `generate_quantities()` a 400 €/t si ottiene lo stesso
+vantaggio, 10,3 €/ha.
+
+![Regione di convenienza di VR rispetto a FR. Ottenuto dai campioni a posteriori sui dati simulati.](grafici/es42.png){width=100%}
+
+**Commento.** VR perde in media 0,08 t/ha di resa e risparmia 43 €/ha di costi netti. Più la granella
+vale, più quella piccola perdita pesa: il confine della regione scende al crescere del prezzo. Ai
+prezzi del manuale VR conviene con un margine ampio sui costi operativi (fino a 57 €/ha contro i 35
+attuali), ma la probabilità resta modesta: 0,69 nel caso base.
+Il confine di pareggio coincide quasi con la curva P = 0,5, perché la distribuzione di ΔM è simmetrica.
+Una decisione prudente chiederebbe P > 0,75: con il costo operativo attuale vale solo con la
+granella sotto 210 €/t circa; a 260 €/t richiede costi operativi di VR sotto 25 €/ha circa.

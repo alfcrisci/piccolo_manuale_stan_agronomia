@@ -1,0 +1,160 @@
+# Misure ripetute nel tempo
+
+**Dati reali:** `agridat::pederson.lettuce.repeated`, lattuga idroponica in serra (Minnesota):
+peso di 54 piante (3 densità × 18 piante) misurato 11 volte tra il 1° dicembre e il 9 gennaio
+(Pederson, 2015). T1 = 9 piante per zattera, T2 = 18, T3 = 36.
+
+**Idee nuove:** *dati come matrice (una riga per pianta); correlazione tra misure della stessa pianta che decresce con la distanza in giorni (CAR(1)), utile quando i rilievi non sono equidistanti.*
+
+$$y_{p,t} = \mu_{k[p],t} + \eta_{p,t}, \qquad \text{cor}(\eta_{p,t}, \eta_{p,t'}) = \phi^{|giorno_t - giorno_{t'}|}$$
+
+## Dati
+
+```{r}
+library(cmdstanr); library(posterior); library(nlme); library(agridat)
+data(pederson.lettuce.repeated)
+dat <- pederson.lettuce.repeated
+Y <- tapply(dat$weight, list(dat$plant, dat$day), mean)       # piante x giorni
+trt <- tapply(as.character(dat$trt), dat$plant, unique)
+giorni <- as.numeric(colnames(Y))
+matplot(giorni, t(Y), type = "l", lty = 1, col = factor(trt), xlab = "Giorno", ylab = "Peso")
+```
+
+## Riferimento frequentista
+
+```{r}
+mf <- gls(weight ~ trt * factor(day), data = dat,
+          correlation = corCAR1(form = ~ day | plant))
+mf$modelStruct$corStruct
+```
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/17_misure_ripetute.stan"), sep = "\n")
+```
+
+Con rilievi a distanza `d` giorni la correlazione è `phi^d`: due misure a un giorno di distanza
+sono molto correlate, due a due settimane molto meno.
+
+## Stima
+
+```{r}
+fit <- cmdstan_model("stan/17_misure_ripetute.stan")$sample(
+  data = list(P = nrow(Y), T = ncol(Y), K = 3, trt = as.integer(factor(trt)),
+              giorno = giorni, Y = Y),
+  chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
+fit$summary(c("phi", "rho_settimana", "sigma"))
+d <- fit$draws("diff_vs_1", format = "matrix")
+round(matrix(colMeans(d > 0), nrow = 2, dimnames = list(c("T2", "T3"), giorni)), 2)
+```
+
+La tabella dà, per ogni giorno, la probabilità che T2 e T3 superino T1: si vede quando
+le densità diverse cominciano a separarsi.
+
+## Bayesiano e frequentista a confronto
+
+`gls` con `corCAR1` stima le medie per trattamento e data con la stessa struttura di correlazione,
+per massima verosimiglianza. Le due analisi concordano: la correlazione tra due rilievi a un giorno
+di distanza è 0,99 in entrambe e la deviazione standard residua è circa 5 g. Cambia il modo di
+rispondere alla domanda pratica. Con `gls` si farebbero 22 confronti (T2 e T3 contro T1 in 11 date),
+ciascuno con il suo test. Stan dà per ogni data la probabilità che T2 o T3 superino T1, tutte dagli
+stessi campioni: la tabella si legge come una curva nel tempo e mostra quando le densità cominciano
+a separarsi.
+
+## Il grafico
+
+![Medie per trattamento e data con errori correlati (lattuga). Ottenuto dai campioni a posteriori sui dati reali.](grafici/cap17.png){width=100%}
+
+## Esercizio
+
+Sostituisci le medie per data con una curva logistica di crescita per trattamento
+(tre parametri per trattamento invece di 11 medie).
+
+*Che cosa allena.* Sostituire undici medie libere con una curva che ha un significato biologico:
+peso finale, giorno di crescita più rapida e scala dei tempi. Serve a confrontare i trattamenti con
+pochi parametri interpretabili, tenendo la correlazione tra rilievi della stessa pianta. Guarda le
+differenze tra trattamenti per ogni parametro e chiediti se i dati arrivano davvero al plateau: se
+non ci arrivano, l'intervallo del peso finale lo dice. Soluzione svolta:
+[Esercizio 17](esercizi/es17.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 17: "Misure ripetute nel tempo".
+Idea del capitolo: dati come matrice (una riga per pianta); correlazione tra misure della stessa pianta che decresce con la distanza in giorni (CAR(1)), utile quando i rilievi non sono equidistanti.
+</contesto>
+
+<dati>
+agridat::pederson.lettuce.repeated, lattuga idroponica in serra (Minnesota): peso di 54 piante, 3 densità (T1 = 9 piante per zattera, T2 = 18, T3 = 36) × 18 piante, misurate 11 volte tra il giorno 1 e il giorno 40 (Pederson, 2015).
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/17_misure_ripetute.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Sostituisci le 11 medie per data con una curva logistica di crescita per trattamento: tre parametri per trattamento invece di 11.»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Medie per trattamento e data con errori correlati (lattuga)") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 17 ("Misure ripetute nel tempo") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+agridat::pederson.lettuce.repeated, lattuga idroponica in serra (Minnesota): peso di 54 piante, 3 densità (T1 = 9 piante per zattera, T2 = 18, T3 = 36) × 18 piante, misurate 11 volte tra il giorno 1 e il giorno 40 (Pederson, 2015).
+
+## Passi
+1. Scrivi il modello Stan (stan/17_misure_ripetute.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Sostituisci le 11 medie per data con una curva logistica di crescita per trattamento: tre parametri per trattamento invece di 11.»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Medie per trattamento e data con errori correlati (lattuga)" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 17 ("Misure ripetute nel tempo") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: dati come matrice (una riga per pianta); correlazione tra misure della stessa pianta che decresce con la distanza in giorni (CAR(1)), utile quando i rilievi non sono equidistanti.
+
+Dati: agridat::pederson.lettuce.repeated, lattuga idroponica in serra (Minnesota): peso di 54 piante, 3 densità (T1 = 9 piante per zattera, T2 = 18, T3 = 36) × 18 piante, misurate 11 volte tra il giorno 1 e il giorno 40 (Pederson, 2015).
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/17_misure_ripetute.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Sostituisci le 11 medie per data con una curva logistica di crescita per trattamento: tre parametri per trattamento invece di 11.»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Medie per trattamento e data con errori correlati (lattuga)" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

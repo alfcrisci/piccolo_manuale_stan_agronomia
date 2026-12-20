@@ -1,0 +1,101 @@
+---
+title: "Esercizio 47 — Dose variabile e valore dell'informazione"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [47](../47_dose_variabile_evsi.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti: `prove`, `fit`, `a`, `b`, `g`) e usa percorsi relativi alla cartella del progetto.
+I risultati sono stati verificati campionando con Stan sui dati simulati (4 catene, 1000 + 1000
+iterazioni, seed 123). Script completo: `esercizi/grafici/script/es47.R`.
+:::
+
+**Testo.** Ripeti la scelta della dose con prezzo della granella 200 e 350 €/t. Cambiano le dosi VR, la
+migliore dose uniforme e la probabilità che la VR vinca draw per draw?
+
+**Soluzione.** Si racchiude il calcolo del capitolo in una funzione del prezzo.
+
+```{r}
+scenario <- function(P, CN = 1.20, dosi = seq(0, 200, by = 10)) {
+  margine <- array(NA, c(nrow(a), 4, length(dosi)))
+  for (z in 1:4) for (j in seq_along(dosi)) {
+    n <- dosi[j] / 100
+    margine[, z, j] <- P * (a[, z] + b[, z] * n - g[, z] * n^2) - CN * dosi[j]
+  }
+  atteso <- apply(margine, c(2, 3), mean)
+  dose_vr <- dosi[apply(atteso, 1, which.max)]
+  dose_unif <- dosi[which.max(colMeans(atteso))]
+  guadagno <- rowMeans(sapply(1:4, function(z)
+    margine[, z, dosi == dose_vr[z]] - margine[, z, dosi == dose_unif]))
+  data.frame(P = P, dose_vr = paste(dose_vr, collapse = "/"), dose_unif = dose_unif,
+             guadagno = mean(guadagno), p_pos = mean(guadagno > 0), p_23 = mean(guadagno > 23))
+}
+do.call(rbind, lapply(c(200, 260, 350), scenario))
+```
+
+**Risultato sui dati simulati** (costo dell'azoto 1,20 €/kg; zone di pari area)
+
+| Prezzo (€/t) | Dose VR, zone 1/2/3/4 (kg/ha) | Migliore uniforme (kg/ha) | Guadagno VR medio (€/ha) | P(guadagno > 0) | P(guadagno > 23 €/ha) |
+| --- | --- | --- | --- | --- | --- |
+| 200 | 110/110/120/120 | 110 | 0,51 | 0,89 | 0,00 |
+| 260 | 120/120/130/130 | 120 | 0,73 | 0,89 | 0,00 |
+| 350 | 130/130/140/140 | 130 | 0,72 | 0,79 | 0,00 |
+
+![Grafico dell'esercizio 47](grafici/es47.png){width=100%}
+
+**Commento.** Il prezzo sposta tutte le dosi insieme, di 10 kg/ha per ogni scenario, ma non la loro
+differenza tra zone, che resta di 10 kg/ha. Il guadagno della VR resta sotto 1 €/ha a qualunque prezzo
+e non copre mai i 23 €/ha di costo operativo in più. A 350 €/t la probabilità che la VR vinca scende a
+0,79.
+Prima di cambiare tecnologia conviene correggere il livello della dose uniforme.
+
+## Esercizi aggiuntivi
+
+### Dose di massima resa per zona e blocchi annidati
+
+**Testo.** Dal modello del capitolo ricava la dose di massima resa di ogni zona (`n_max_resa`) con
+intervallo al 90%, e la probabilità che la zona 4 ne richieda più della zona 1. Poi stima lo stesso
+modello trattando i blocchi come incrociati (un solo effetto per il "blocco 1" di tutte le zone) e
+confronta.
+
+**Soluzione.** Il modello `esercizi/stan/es47_blocchi_incrociati.stan` differisce da quello del capitolo
+solo nei blocchi: un vettore di 4 effetti a somma zero invece di 4 effetti a somma zero in ciascuna zona.
+
+```{r}
+fit$summary("n_max_resa", median, ~quantile(.x, c(0.05, 0.95)))
+nm <- fit$draws("n_max_resa", format = "matrix")
+mean(nm[, 4] > nm[, 1])
+fit_x <- cmdstan_model("esercizi/stan/es47_blocchi_incrociati.stan")$sample(
+  data = list(N = nrow(prove), Z = 4, B = 4, zona = prove$zona, blocco = prove$blocco,
+              n100 = prove$n_kg_ha / 100, y = prove$resa_t_ha),
+  chains = 4, parallel_chains = 4, seed = 123, refresh = 0, adapt_delta = 0.99)
+fit_x$summary(c("tau_blocco", "sigma"))
+loo::loo_compare(list(annidati = fit$loo(), incrociati = fit_x$loo()))
+```
+
+**Risultato sui dati simulati** (0 divergenze in entrambi i modelli; R-hat massimo 1,003 e 1,007)
+
+| Zona | Dose di massima resa (kg/ha), mediana e 90% |
+| --- | --- |
+| 1 | 151 (142 … 162) |
+| 2 | 152 (143 … 162) |
+| 3 | 163 (153 … 175) |
+| 4 | 164 (154 … 178) |
+
+P(dose zona 4 > dose zona 1) = 0,96.
+
+| Blocchi | $\tau_{blocco}$ (t/ha) | $\sigma$ (t/ha) | elpd_diff (SE) |
+| --- | --- | --- | --- |
+| annidati nelle zone (capitolo) | 0,057 | 0,182 | 0 |
+| incrociati | 0,054 | 0,187 | −0,9 (1,5) |
+
+**Commento.** Le zone 3 e 4 hanno una dose di massima resa di circa 12 kg/ha più alta delle zone 1 e 2,
+con buona probabilità (0,96). Ma la dose di massima resa non è la dose da usare: quella economica sta
+30–35 kg/ha più in basso, e la differenza tra zone si riduce a 10 kg/ha. Sui blocchi: il disegno ha 16
+blocchi, 4 per zona. Trattarli come 4 blocchi comuni a tutte le zone impone che il "blocco 1" della
+zona 1 e quello della zona 3 abbiano lo stesso effetto, cosa che non ha senso agronomico. Qui l'errore
+costa poco (la variabilità tra blocchi è piccola, 0,06 t/ha contro 0,18 di errore residuo, e la LOO non
+distingue i modelli), ma in un campo con blocchi davvero diversi sposterebbe l'errore nel residuo o
+nelle intercette delle zone. La struttura dei blocchi va scritta come è il disegno, non come sono
+numerati i dati.

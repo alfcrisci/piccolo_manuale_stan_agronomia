@@ -1,0 +1,154 @@
+# Dose-risposta non lineare mista
+
+**Dati reali:** `drc::spinach`, inibizione della fotosintesi in cloroplasti di spinacio
+trattati con bentazone: 3 saggi indipendenti (curve), 7 dosi, 3 repliche (dati del pacchetto drc).
+
+**Idee nuove:** *effetti casuali su parametri non lineari; previsione per un nuovo saggio.*
+
+L'ED50 e l'attività senza erbicida cambiano da un saggio all'altro; pendenza e asintoto inferiore
+sono comuni.
+
+$$f(x) = c + \frac{d_e - c}{1 + (x/\text{ED50}_e)^b}, \quad \log \text{ED50}_e \sim N(\log \text{ED50}_0, \tau_e), \quad d_e \sim N(d_0, \tau_d)$$
+
+## Dati
+
+```{r}
+library(cmdstanr); library(posterior); library(drc)
+data(spinach)
+dat <- subset(spinach, HERBICIDE == "bentazon")
+plot(SLOPE ~ I(DOSE + 0.1), data = dat, log = "x", col = CURVE, pch = 16,
+     xlab = "Dose + 0,1", ylab = "Attività fotosintetica")
+```
+
+## Riferimento frequentista: una curva per saggio
+
+```{r}
+mf <- drm(SLOPE ~ DOSE, curveid = CURVE, data = dat, fct = LL.4(),
+          pmodels = list(~ 1, ~ 1, ~ factor(CURVE) - 1, ~ factor(CURVE) - 1))
+ED(mf, 50)
+```
+
+## Modello Stan
+
+```{r}
+#| echo: false
+#| comment: ""
+cat(readLines("stan/20_dose_risposta_mista.stan"), sep = "\n")
+```
+
+## Stima
+
+```{r}
+fit <- cmdstan_model("stan/20_dose_risposta_mista.stan")$sample(
+  data = list(N = nrow(dat), E = 3, esp = dat$CURVE, dose = dat$DOSE, y = dat$SLOPE),
+  chains = 4, parallel_chains = 4, seed = 123, refresh = 0, adapt_delta = 0.99)
+fit$diagnostic_summary()
+fit$summary(c("b", "c", "ED50_medio", "tau_e", "d0", "tau_d", "e_esp", "d_esp", "ED50_nuovo"))
+```
+
+Con 3 saggi le varianze tra saggi sono stimate male: `ED50_nuovo` ha un intervallo largo,
+ed è giusto così. È la quantità da usare per prevedere un saggio futuro.
+
+## Bayesiano e frequentista a confronto
+
+`drm` stima una curva per saggio, con ED50 e asintoto superiore propri e pendenza comune. Le stime
+dei singoli saggi sono simili a quelle di Stan, con una differenza istruttiva: il saggio 2, quello
+con l'ED50 più basso, ha 0,99 con `drm` e 1,24 con Stan, perché la gerarchia lo avvicina agli altri.
+Soprattutto, `drm` tratta i saggi come fissi e non dice nulla su un saggio futuro. Stan stima la
+variabilità tra saggi (`tau_e`, `tau_d`) e ne ricava `ED50_nuovo`. Un modello non lineare misto
+frequentista (`nlme::nlme`) darebbe per le due varianze un solo numero ciascuna, stimato da tre
+saggi; Stan ne mostra tutta l'incertezza.
+
+## Il grafico
+
+![Una curva per saggio, parametri legati da una gerarchia. Ottenuto dai campioni a posteriori sui dati reali.](grafici/cap20.png){width=100%}
+
+## Esercizio
+
+Aggiungi le due curve del diuron con un `log_e0` e un `d0` per erbicida, ma le stesse `tau`:
+gli erbicidi si "prestano" informazione sulla variabilità tra saggi.
+
+*Che cosa allena.* Far condividere a due erbicidi l'informazione sulla variabilità tra saggi. Ogni
+erbicida ha il suo ED50 medio e il suo asintoto, ma `tau_e` e `tau_d` sono comuni: con due o tre
+saggi per erbicida, da sole non si stimerebbero. Guarda il rapporto tra gli ED50 medi con il suo
+intervallo, le `tau` e le divergenze, e chiediti se l'ipotesi di una variabilità comune è
+ragionevole. Soluzione svolta: [Esercizio 20](esercizi/es20.qmd).
+
+## Prompt AI
+
+Prompt pronti da incollare per ricreare l'esempio, risolvere l'esercizio e ottenere una visualizzazione migliore (vedi "Scrivere un buon prompt" nell'introduzione).
+
+**Prompt AI Claude**
+
+````text
+<contesto>
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 20: "Dose-risposta non lineare mista".
+Idea del capitolo: effetti casuali su parametri non lineari; previsione per un nuovo saggio.
+</contesto>
+
+<dati>
+drc::spinach, inibizione della fotosintesi in cloroplasti di spinacio trattati con bentazone: 3 saggi indipendenti (curve), 7 dosi, 3 repliche.
+</dati>
+
+<compito>
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/20_dose_risposta_mista.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Aggiungi le due curve del diuron con un log_e0 e un d0 per erbicida ma le stesse tau: gli erbicidi si “prestano” informazione sulla variabilità tra saggi.»
+3. Prima di leggere i risultati controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+</compito>
+
+<visualizzazione>
+Migliora il grafico del capitolo ("Una curva per saggio, parametri legati da una gerarchia") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+</visualizzazione>
+
+<formato>
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+</formato>
+````
+
+**Prompt OpenAI**
+
+````text
+Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 20 ("Dose-risposta non lineare mista") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+drc::spinach, inibizione della fotosintesi in cloroplasti di spinacio trattati con bentazone: 3 saggi indipendenti (curve), 7 dosi, 3 repliche.
+
+## Passi
+1. Scrivi il modello Stan (stan/20_dose_risposta_mista.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat < 1,01, ESS bulk e tail > 400, nessuna transizione divergente.
+4. Esercizio: «Aggiungi le due curve del diuron con un log_e0 e un d0 per erbicida ma le stesse tau: gli erbicidi si “prestano” informazione sulla variabilità tra saggi.»
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Una curva per saggio, parametri legati da una gerarchia" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)
+````
+
+**Prompt DeepSeek/Mistral**
+
+````text
+Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 20 ("Dose-risposta non lineare mista") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: effetti casuali su parametri non lineari; previsione per un nuovo saggio.
+
+Dati: drc::spinach, inibizione della fotosintesi in cloroplasti di spinacio trattati con bentazone: 3 saggi indipendenti (curve), 7 dosi, 3 repliche.
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/20_dose_risposta_mista.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat < 1,01, ESS > 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Aggiungi le due curve del diuron con un log_e0 e un d0 per erbicida ma le stesse tau: gli erbicidi si “prestano” informazione sulla variabilità tra saggi.»
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Una curva per saggio, parametri legati da una gerarchia" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.
+````

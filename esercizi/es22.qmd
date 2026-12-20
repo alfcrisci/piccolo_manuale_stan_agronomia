@@ -1,0 +1,28 @@
+---
+title: "Esercizio 22 — Spline penalizzate"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [22](../22_spline.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
+verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni).
+:::
+
+**Testo.** Prova con `df = 30`: grazie alla penalizzazione la curva resta liscia.
+
+**Soluzione.**
+
+```{r}
+B <- splines::bs(dat$year, df = 30, intercept = TRUE)
+fit30 <- cmdstan_model("stan/22_spline.stan")$sample(
+  data = list(T = nrow(dat), K = 30, Bmat = B, y = dat$y), seed = 123)
+fit30$summary(c("tau", "sigma"))
+```
+
+**Risultato sui dati reali** (Kansas, tutta la serie). `tau` = 0,20 (0,13 … 0,31), `sigma` = 0,27 (0,24 … 0,31) t/ha; una sola divergenza.
+
+![Grafico dell'esercizio 22](grafici/es22.png){width=100%}
+
+**Commento.** Con 30 basi una regressione non penalizzata inseguirebbe ogni anno. Qui `tau` piccolo tiene vicini i coefficienti adiacenti e la curva resta liscia: il numero di nodi conta poco, conta la penalizzazione, stimata dai dati.

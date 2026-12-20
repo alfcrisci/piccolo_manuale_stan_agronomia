@@ -1,0 +1,38 @@
+---
+title: "Esercizio 4 — Regressione lineare semplice"
+execute:
+  eval: false        # i risultati sotto sono già calcolati
+---
+
+::: {.callout-note}
+Esercizio del capitolo [4](../04_regressione.qmd). Il codice presuppone di aver eseguito quel capitolo
+(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
+verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni).
+:::
+
+**Testo.** Usa `x` al posto di `xc` (senza centrare) e confronta `ess_bulk` di `a` e `b`.
+
+**Soluzione.** Nel file `esercizi/stan/es04_non_centrata.stan` cambia una sola riga di `transformed data`: `vector[N] xc = x;`. Ora `a_c` è la resa a dose zero, non alla dose media.
+
+```{r}
+d99 <- subset(lasrosas.corn, year == 1999)
+lista <- list(N = nrow(d99), x = d99$nitro, y = d99$yield)
+f_cen <- cmdstan_model("stan/04_regressione.stan")$sample(data = lista, seed = 123)
+f_non <- cmdstan_model("esercizi/stan/es04_non_centrata.stan")$sample(data = lista, seed = 123)
+f_cen$summary(c("a_c", "b"))[, c("variable", "ess_bulk")]
+f_non$summary(c("a_c", "b"))[, c("variable", "ess_bulk")]
+cor(f_non$draws("a_c", format = "matrix"), f_non$draws("b", format = "matrix"))
+```
+
+**Risultato sui dati reali.**
+
+| Versione | ESS bulk di a | ESS bulk di b | Correlazione tra a_c e b |
+| --- | --- | --- | --- |
+| Centrata | 3739 | 3784 | −0,02 |
+| Non centrata | 1738 | 1768 | −0,83 |
+
+Le stime e il LOO (−6146,3 in entrambi i casi) sono identiche, nessuna divergenza.
+
+![Grafico dell'esercizio 4](grafici/es04.png){width=100%}
+
+**Commento.** Senza centrare, intercetta e pendenza diventano fortemente correlate (se la pendenza sale, la resa a dose zero deve scendere) e il campionatore si muove più lentamente: l'ESS si dimezza. Qui il danno è piccolo perché il modello è semplice; nei modelli gerarchici la stessa correlazione può causare divergenze. Centrare le covariate costa una riga e conviene sempre.

@@ -1,0 +1,61 @@
+18:28:34 - cmdstanpy - INFO - compiling stan file C:\aaa_lavori\lav_manuali_stan\python\_build\31_zero_inflazionata.stan to exe file C:\aaa_lavori\lav_manuali_stan\python\_build\31_zero_inflazionata.exe
+18:29:07 - cmdstanpy - INFO - compiled model executable: C:\aaa_lavori\lav_manuali_stan\python\_build\31_zero_inflazionata.exe
+18:29:08 - cmdstanpy - INFO - CmdStan start processing
+18:29:08 - cmdstanpy - INFO - Chain [1] start processing
+18:29:09 - cmdstanpy - INFO - Chain [2] start processing
+18:29:09 - cmdstanpy - INFO - Chain [3] start processing
+18:29:09 - cmdstanpy - INFO - Chain [4] start processing
+18:29:20 - cmdstanpy - INFO - Chain [3] done processing
+18:29:21 - cmdstanpy - INFO - Chain [2] done processing
+18:29:21 - cmdstanpy - INFO - Chain [1] done processing
+18:29:21 - cmdstanpy - INFO - Chain [4] done processing
+18:29:22 - cmdstanpy - INFO - CmdStan start processing
+18:29:22 - cmdstanpy - INFO - Chain [1] start processing
+18:29:22 - cmdstanpy - INFO - Chain [2] start processing
+18:29:22 - cmdstanpy - INFO - Chain [3] start processing
+18:29:22 - cmdstanpy - INFO - Chain [4] start processing
+18:29:59 - cmdstanpy - INFO - Chain [4] done processing
+18:30:00 - cmdstanpy - INFO - Chain [2] done processing
+18:30:01 - cmdstanpy - INFO - Chain [3] done processing
+18:30:01 - cmdstanpy - INFO - Chain [1] done processing
+Quota di zeri: 0.5469
+      media  varianza    zeri
+trt                          
+T1   1.4000    2.3272  0.3600
+T2   0.5046    0.5841  0.6308
+T3   0.8523    1.1386  0.4985
+T4   0.4123    0.5208  0.6985
+ZIP a massima verosimiglianza (statsmodels; 'inflate_' = parte degli zeri):
+                 stima       es
+inflate_const -1.15725  0.17395
+inflate_T2    -0.01363  0.35225
+inflate_T3     0.18334  0.26638
+inflate_T4     0.65630  0.28340
+const          0.60982  0.05222
+T2            -1.02368  0.09859
+T3            -0.44929  0.08507
+T4            -1.02209  0.10899
+log-verosimiglianza: -1522.4
+Poisson: Transizioni divergenti: 0; superamenti di max_treedepth: 0
+  R-hat massimo: 1.0057
+ZIP: Transizioni divergenti: 0; superamenti di max_treedepth: 0
+  R-hat massimo: 1.0032
+                 media  mediana     sd     q5    q95   rhat  ess_bulk  ess_tail
+variabile                                                                      
+theta[1]         0.185    0.185  0.038  0.124  0.248  1.001  3391.230   2011.23
+theta[2]         0.216    0.218  0.087  0.066  0.356  1.001  3171.510   1970.90
+theta[3]         0.182    0.184  0.059  0.083  0.276  1.002  4063.800   1784.90
+theta[4]         0.267    0.273  0.099  0.091  0.419  1.000  3167.900   2121.85
+media_attesa[1]  1.331    1.322  0.154  1.091  1.605  1.002   845.800   1515.57
+media_attesa[2]  0.487    0.484  0.063  0.390  0.598  1.001  1077.390   1751.44
+media_attesa[3]  0.808    0.802  0.099  0.658  0.979  1.003   883.469   1563.51
+media_attesa[4]  0.394    0.391  0.055  0.310  0.489  1.002  1207.040   2041.52
+p_zero[1]        0.347    0.347  0.037  0.288  0.410  1.002  1193.140   1984.33
+p_zero[2]        0.639    0.641  0.036  0.578  0.697  1.002  1129.820   1727.46
+p_zero[3]        0.489    0.490  0.040  0.422  0.555  1.003  1240.690   2137.66
+p_zero[4]        0.697    0.699  0.034  0.639  0.752  1.002  1360.850   2231.34
+Zeri osservati per trattamento: [0.36  0.631 0.498 0.698]
+Zeri previsti, Poisson: [0.267 0.618 0.446 0.675]
+Zeri previsti, ZIP:     [0.347 0.639 0.489 0.697]
+LOO: elpd ZIP -1495.9, Poisson -1515.7; differenza Poisson - ZIP -19.8 (se 6.8)
+Grafico salvato: python\grafici\cap31.png

@@ -1,0 +1,36 @@
+18:25:37 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: normal_lpdf: Scale parameter is 0, but must be positive! (in '09_intercetta_casuale_centrata.stan', line 18, column 2 to column 25)
+Consider re-running with show_console=True if the above output is unclear!
+18:25:37 - cmdstanpy - WARNING - Some chains may have failed to converge.
+	Chain 1 had 15 divergent transitions (1.5%)
+	Chain 2 had 6 divergent transitions (0.6%)
+	Chain 3 had 9 divergent transitions (0.9%)
+	Chain 4 had 4 divergent transitions (0.4%)
+	Use the "diagnose()" method on the CmdStanMCMC object to see further information.
+18:25:37 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: normal_lpdf: Scale parameter is 0, but must be positive! (in '09_intercetta_casuale.stan', line 25, column 2 to column 36)
+Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '09_intercetta_casuale.stan', line 25, column 2 to column 36)
+Consider re-running with show_console=True if the above output is unclear!
+18:25:38 - cmdstanpy - WARNING - Some chains may have failed to converge.
+	Chain 1 had 2 divergent transitions (0.2%)
+	Chain 2 had 1 divergent transitions (0.1%)
+	Chain 4 had 3 divergent transitions (0.3%)
+	Use the "diagnose()" method on the CmdStanMCMC object to see further information.
+Medie dei blocchi (t/ha):
+rep
+R1    1.141674
+R2    1.118410
+R3    1.240251
+R4    1.236482
+Name: y, dtype: float64
+REML: sd blocchi 0.045597, sd residua 0.186145
+Versione centrata: divergenze per catena [15, 6, 9, 4]
+Versione non centrata: divergenze per catena [2, 1, 0, 3]
+Transizioni divergenti: 6; superamenti di max_treedepth: 0
+           media  mediana     sd     q5    q95   rhat  ess_bulk  ess_tail
+variabile                                                                
+sigma_b    0.083    0.066  0.070  0.008  0.224  1.011   560.788   1083.17
+sigma      0.191    0.189  0.019  0.162  0.226  1.001  2503.160   2811.83
+icc        0.174    0.110  0.184  0.002  0.577  1.011   551.255   1123.40
+Centrata: mediana di sigma_b nelle iterazioni divergenti 0.0174 contro 0.0703 in tutte
+Grafico salvato: python\grafici\cap09.png

@@ -1,0 +1,77 @@
+18:41:47 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: cholesky_decompose: Matrix m is not positive definite (in '45_kriging_suolo.stan', line 24, column 2 to column 70)
+	Exception: cholesky_decompose: Matrix m is not positive definite (in '45_kriging_suolo.stan', line 24, column 2 to column 70)
+	Exception: gp_exponential_cov: magnitude is 0, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+Exception: gp_exponential_cov: length scale is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+	Exception: cholesky_decompose: Matrix m is not positive definite (in '45_kriging_suolo.stan', line 24, column 2 to column 70)
+Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+	Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+	Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+	Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+	Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+	Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+	Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+	Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+	Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+	Exception: cholesky_decompose: A is not symmetric. A[1,2] = inf, but A[2,1] = inf (in '45_kriging_suolo.stan', line 24, column 2 to column 70)
+	Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+	Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+Consider re-running with show_console=True if the above output is unclear!
+18:42:00 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: cholesky_decompose: Matrix m is not positive definite (in '45_kriging_suolo.stan', line 24, column 2 to column 70)
+	Exception: cholesky_decompose: Matrix m is not positive definite (in '45_kriging_suolo.stan', line 24, column 2 to column 70)
+	Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+	Exception: cholesky_decompose: Matrix m is not positive definite (in '45_kriging_suolo.stan', line 24, column 2 to column 70)
+Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+	Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+	Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+	Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+	Exception: cholesky_decompose: A is not symmetric. A[1,2] = inf, but A[2,1] = inf (in '45_kriging_suolo.stan', line 24, column 2 to column 70)
+	Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+	Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+	Exception: cholesky_decompose: A is not symmetric. A[1,2] = inf, but A[2,1] = inf (in '45_kriging_suolo.stan', line 24, column 2 to column 70)
+Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+	Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+	Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+	Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+	Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+Consider re-running with show_console=True if the above output is unclear!
+count    65.00
+mean     17.15
+std       1.96
+min      12.38
+25%      15.92
+50%      17.01
+75%      18.76
+max      21.73
+Name: soc_g_kg, dtype: float64
+distanze tra campioni (m): [ 40.  576.3]
+ML: range (= rho) 424.0 m; pepita 0.0303; mu 17.262; sd totale 2.049
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+               media  mediana       sd       q5      q95   rhat  ess_bulk  ess_tail
+variabile                                                                          
+mu            17.187   17.168    1.244   15.215   19.274  1.003   1701.98  1463.560
+eta            1.858    1.778    0.430    1.323    2.643  1.004   1161.37  1429.410
+rho          322.273  275.880  181.919  144.509  662.450  1.005   1099.40  1362.760
+sigma          0.270    0.265    0.160    0.035    0.546  1.003   1427.93   899.452
+eta2_su_rho    0.012    0.012    0.003    0.007    0.018  1.001   2959.56  2475.030
+R-hat massimo 1.005; ESS minimo 1099 (bulk), 899 (coda)
+ampiezza media dell'intervallo al 95% (0 = non campionata, 1 = campionata):
+campionata
+0    2.816
+1    1.182
+celle con P(SOC < 15) > 0,8: 11; > 0,5: 16
+p_oltre_05    False  True 
+vero_sotto15              
+False            81      2
+True              3     14
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+n_stima        44.0000
+n_verifica     21.0000
+RMSE            0.9054
+RMSE_media      2.2852
+copertura95     0.9524
+ampiezza95      5.3673
+Grafico salvato: python\grafici\cap45.png

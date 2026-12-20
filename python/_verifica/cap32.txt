@@ -1,0 +1,64 @@
+C:\aaa_lavori\lav_manuali_stan\python\cap32.py:32: RuntimeWarning: overflow encountered in exp
+  F = lambda t: np.where(t > 0, d / (1 + np.exp(b * (np.log(np.maximum(t, 1e-12))
+18:32:27 - cmdstanpy - INFO - compiling stan file C:\aaa_lavori\lav_manuali_stan\python\_build\32_germinazione_tempo.stan to exe file C:\aaa_lavori\lav_manuali_stan\python\_build\32_germinazione_tempo.exe
+18:32:53 - cmdstanpy - INFO - compiled model executable: C:\aaa_lavori\lav_manuali_stan\python\_build\32_germinazione_tempo.exe
+18:32:55 - cmdstanpy - INFO - CmdStan start processing
+18:32:55 - cmdstanpy - INFO - Chain [1] start processing
+18:32:55 - cmdstanpy - INFO - Chain [2] start processing
+18:32:55 - cmdstanpy - INFO - Chain [3] start processing
+18:32:55 - cmdstanpy - INFO - Chain [4] start processing
+18:32:55 - cmdstanpy - INFO - Chain [1] done processing
+18:32:55 - cmdstanpy - INFO - Chain [4] done processing
+18:32:55 - cmdstanpy - INFO - Chain [2] done processing
+18:32:55 - cmdstanpy - INFO - Chain [3] done processing
+    start    end  count
+0     0.0   12.0      0
+1    12.0   22.0      0
+2    22.0   30.0      0
+3    30.0   36.0      0
+4    36.0   46.0      0
+5    46.0   54.0      0
+6    54.0   60.0      0
+7    60.0   71.0      0
+8    71.0   78.0      0
+9    78.0   84.0      0
+10   84.0   95.0      0
+11   95.0  103.0      0
+12  103.0  109.0      0
+13  109.0  120.0      0
+14  120.0  129.0      0
+15  129.0  133.0      0
+16  133.0  143.0      2
+17  143.0  151.0      0
+18  151.0  158.5      0
+19  158.5  169.5      0
+20  169.5  176.5      0
+21  176.5  182.5      3
+22  182.5  192.5     10
+23  192.5  200.5     11
+24  200.5  206.5      6
+25  206.5  216.5      5
+26  216.5  224.5      2
+27  224.5  230.5      0
+28  230.5  241.5      0
+29  241.5  249.5      0
+30  249.5  254.5      0
+31  254.5  266.5      0
+32  266.5  276.5      1
+33  276.5  281.5      0
+34  281.5    inf    160
+Semi in tutto: 200
+Massima verosimiglianza, log-logistica a 3 parametri (come drm LL.3):
+       stima       es
+b  -20.76739  2.94422
+d    0.20011  0.02830
+e  196.05299  2.50569
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+             media  mediana     sd       q5      q95  rhat  ess_bulk  ess_tail
+variabile                                                                     
+p            0.203    0.202  0.028    0.159    0.252   1.0   3446.91   2502.92
+t50        196.004  195.977  2.694  191.662  200.460   1.0   3634.88   2598.33
+b           19.798   19.716  2.848   15.359   24.499   1.0   3246.48   2645.42
+t10        175.026  175.264  3.745  168.540  180.692   1.0   3639.00   2964.48
+t90        219.557  219.108  4.810  212.541  228.256   1.0   3486.92   2610.65
+Grafico salvato: python\grafici\cap32.png

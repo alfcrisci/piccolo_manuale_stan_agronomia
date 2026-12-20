@@ -1,0 +1,51 @@
+18:28:09 - cmdstanpy - INFO - CmdStan start processing
+18:28:09 - cmdstanpy - INFO - Chain [1] start processing
+18:28:09 - cmdstanpy - INFO - Chain [2] start processing
+18:28:09 - cmdstanpy - INFO - Chain [3] start processing
+18:28:09 - cmdstanpy - INFO - Chain [4] start processing
+18:28:25 - cmdstanpy - INFO - Chain [3] done processing
+18:28:25 - cmdstanpy - INFO - Chain [4] done processing
+18:28:26 - cmdstanpy - INFO - Chain [1] done processing
+18:28:28 - cmdstanpy - INFO - Chain [2] done processing
+18:28:28 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: normal_lpdf: Location parameter[22] is nan, but must be finite! (in '20_dose_risposta_mista.stan', line 39, column 2 to column 23)
+Exception: normal_lpdf: Scale parameter is 0, but must be positive! (in '20_dose_risposta_mista.stan', line 39, column 2 to column 23)
+Exception: normal_lpdf: Scale parameter is 0, but must be positive! (in '20_dose_risposta_mista.stan', line 39, column 2 to column 23)
+Consider re-running with show_console=True if the above output is unclear!
+CURVE       1      2      3
+DOSE                       
+0.00    1.879  0.944  1.078
+0.15      NaN    NaN  0.960
+0.59      NaN    NaN  0.715
+0.62    1.203  0.619    NaN
+1.85    0.887  0.415    NaN
+2.34      NaN    NaN  0.533
+5.56    0.691  0.288    NaN
+9.38      NaN    NaN  0.346
+16.67   0.431  0.230    NaN
+37.50     NaN    NaN  0.280
+50.00   0.265  0.170    NaN
+150.00  0.157  0.130  0.148
+ED50 per saggio (curve_fit, come ED(mf, 50)):
+  e:1:50  1.46286  (ES 0.15777)
+  e:2:50  0.99415  (ES 0.24290)
+  e:3:50  1.76298  (ES 0.37425)
+pendenza comune b 0.603, asintoto inferiore c 0.088
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+            media  mediana     sd     q5    q95   rhat  ess_bulk  ess_tail
+variabile                                                                 
+b           0.595    0.593  0.042  0.529  0.667  1.001  2251.860   2369.53
+c           0.079    0.081  0.030  0.028  0.126  1.001  1992.120   1359.36
+ED50_medio  1.568    1.498  0.463  1.029  2.308  1.001  1708.950   1672.19
+tau_e       0.308    0.263  0.225  0.030  0.742  1.009   785.636   1097.59
+d0          1.327    1.318  0.308  0.833  1.839  1.002  1346.020   1771.64
+tau_d       0.539    0.498  0.207  0.284  0.944  1.001  1909.400   2177.87
+e_esp[1]    1.502    1.491  0.170  1.241  1.799  1.001  3645.430   3006.02
+e_esp[2]    1.240    1.224  0.287  0.808  1.733  1.002  1949.810   2481.25
+e_esp[3]    1.716    1.664  0.361  1.234  2.372  1.002  2634.690   2952.65
+d_esp[1]    1.872    1.871  0.034  1.817  1.928  1.000  3962.620   3519.80
+d_esp[2]    0.936    0.934  0.033  0.883  0.992  1.001  2938.090   3050.78
+d_esp[3]    1.104    1.104  0.030  1.055  1.154  1.003  3140.000   3244.80
+ED50_nuovo  1.754    1.495  1.770  0.770  3.299  1.004  2935.500   3012.42
+ED50 in un nuovo saggio, intervallo 90%: [0.77 3.3 ]
+Grafico salvato: python\grafici\cap20.png

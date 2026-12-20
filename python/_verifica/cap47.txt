@@ -1,0 +1,84 @@
+18:46:35 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '47_dose_variabile.stan', line 52, column 2 to column 23)
+	Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '47_dose_variabile.stan', line 52, column 2 to column 23)
+	Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '47_dose_variabile.stan', line 52, column 2 to column 23)
+	Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '47_dose_variabile.stan', line 52, column 2 to column 23)
+Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '47_dose_variabile.stan', line 52, column 2 to column 23)
+Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '47_dose_variabile.stan', line 52, column 2 to column 23)
+	Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '47_dose_variabile.stan', line 52, column 2 to column 23)
+	Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '47_dose_variabile.stan', line 52, column 2 to column 23)
+Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '47_dose_variabile.stan', line 52, column 2 to column 23)
+Consider re-running with show_console=True if the above output is unclear!
+18:46:48 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: cholesky_decompose: Matrix m is not positive definite (in '45_kriging_suolo.stan', line 24, column 2 to column 70)
+	Exception: cholesky_decompose: Matrix m is not positive definite (in '45_kriging_suolo.stan', line 24, column 2 to column 70)
+	Exception: gp_exponential_cov: magnitude is 0, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+Exception: gp_exponential_cov: length scale is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+	Exception: cholesky_decompose: Matrix m is not positive definite (in '45_kriging_suolo.stan', line 24, column 2 to column 70)
+Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+	Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+	Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+	Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+	Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+	Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+	Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+	Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+	Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+	Exception: cholesky_decompose: A is not symmetric. A[1,2] = inf, but A[2,1] = inf (in '45_kriging_suolo.stan', line 24, column 2 to column 70)
+	Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+	Exception: gp_exponential_cov: magnitude is inf, but must be positive finite! (in '45_kriging_suolo.stan', line 17, column 2 to column 80)
+Consider re-running with show_console=True if the above output is unclear!
+n_kg_ha   0     40    80    120   160   200
+zona                                       
+1        4.46  5.20  5.53  5.90  5.94  5.83
+2        4.61  5.28  5.98  6.16  5.96  6.11
+3        4.69  5.55  6.18  6.37  6.64  6.44
+4        5.00  6.02  6.34  6.76  6.82  6.83
+Riferimento frequentista: il capitolo non ne riporta uno (regressione quadratica per zona con dose economica per sostituzione).
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+                 media  mediana     sd       q5      q95   rhat  ess_bulk  ess_tail
+variabile                                                                          
+a[1]             4.436    4.435  0.072    4.318    4.554  1.000   3548.54   3518.59
+a[2]             4.616    4.614  0.068    4.505    4.727  1.001   4253.85   3384.76
+a[3]             4.768    4.768  0.070    4.651    4.884  1.000   3869.85   3575.85
+a[4]             5.085    5.086  0.070    4.965    5.197  1.000   4224.43   3980.83
+b[1]             2.033    2.038  0.125    1.825    2.229  1.000   3294.48   3078.40
+b[2]             2.073    2.074  0.116    1.883    2.266  1.000   3898.22   2954.89
+b[3]             2.195    2.190  0.123    2.000    2.407  1.000   3600.38   3218.86
+b[4]             2.179    2.176  0.122    1.987    2.387  1.000   3788.52   3483.54
+g[1]             0.674    0.675  0.057    0.580    0.766  1.001   3578.31   3320.63
+g[2]             0.684    0.684  0.054    0.596    0.773  1.000   3878.00   3319.93
+g[3]             0.672    0.672  0.056    0.581    0.764  1.000   3992.38   3190.48
+g[4]             0.664    0.664  0.056    0.571    0.756  1.000   3739.55   3414.59
+tau_a            0.416    0.358  0.216    0.181    0.851  1.000   1782.99   2308.78
+tau_b            0.162    0.130  0.131    0.020    0.415  1.000   1630.45   1812.02
+tau_g            0.076    0.056  0.074    0.005    0.215  1.002   1774.86   1748.00
+sigma            0.182    0.181  0.015    0.159    0.209  1.001   3589.17   2671.05
+n_max_resa[1]  151.319  150.974  6.082  141.683  161.597  1.001   3975.58   3608.16
+n_max_resa[2]  151.851  151.528  5.872  142.794  162.038  1.000   4421.41   3448.43
+n_max_resa[3]  163.785  163.320  6.816  153.403  175.457  1.000   4431.20   3728.12
+n_max_resa[4]  164.621  164.052  7.217  154.020  177.566  1.000   3870.76   3683.05
+R-hat massimo 1.002; ESS minimo 1630 (bulk), 1748 (coda)
+dose VR per zona: [120 120 130 130] ; migliore dose uniforme: 120
+media         0.7263
+5%           -0.2874
+50%           0.7260
+95%           1.7168
+P_positivo    0.8878
+P_oltre_23    0.0000
+FR (180 kg/ha) - migliore uniforme: -56.40 EUR/ha; P(FR peggio) = 1.000
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+perdita_oggi    201.9564
+cella            58.0000
+EVSI_lordo        3.4873
+EVSI_netto       -1.0127
+ cella     p0  evsi_lordo
+    58 0.1889      3.4873
+    85 0.4506      3.3720
+    80 0.1443      2.5565
+    68 0.6881      1.9067
+    76 0.6356      1.8040
+    57 0.0992      1.7412
+mediana EVSI lordo 0.0578; correlazione con la sd della cella -0.281; celle con EVSI netto > 0: 0 su 35
+Grafico salvato: python\grafici\cap47.png

@@ -36,4 +36,4 @@ for (k in c(1, 2, 4, 10)) {
 
 ![Grafico dell'esercizio 39](grafici/es39.png){width=100%}
 
-**Commento.** Con sd × 1, 2 e 4 il piccolo campione del 2001 non riesce a spostare la stima dal 1999. Con sd × 10 la stima scende verso il valore vero del 2001 e la probabilità di convenienza (0,57) è vicina a quella con tutti i dati. La prior vaga, invece, lascia troppo spazio al rumore dei 68 punti. La lezione: la prior informativa va allargata in proporzione a quanto gli anni possono differire, e il modo più solido per stimarlo è un modello gerarchico su più anni.
+**Commento.** Con sd × 1, 2 e 4 il piccolo campione del 2001 non riesce a spostare la stima dal 1999. Con sd × 10 la stima scende verso il valore vero del 2001 e la probabilità di convenienza (0,57) è vicina a quella con tutti i dati. La prior vaga, invece, lascia troppo spazio al rumore dei 69 punti. La lezione: la prior informativa va allargata in proporzione a quanto gli anni possono differire, e il modo più solido per stimarlo è un modello gerarchico su più anni.

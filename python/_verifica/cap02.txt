@@ -1,0 +1,33 @@
+   plate  gen   extract  germ   n  lotto
+0     P1  O75      bean    10  39      1
+1     P2  O75      bean    23  62      1
+2     P3  O75      bean    23  81      1
+3     P4  O75      bean    26  51      1
+4     P5  O75      bean    17  39      1
+5     P6  O73      bean     8  16      1
+6     P7  O73      bean    10  30      1
+7     P8  O73      bean     8  28      1
+8     P9  O73      bean    23  45      1
+9    P10  O73      bean     0   4      1
+10   P11  O75  cucumber     5   6      2
+11   P12  O75  cucumber    53  74      2
+12   P13  O75  cucumber    55  72      2
+13   P14  O75  cucumber    32  51      2
+14   P15  O75  cucumber    46  79      2
+15   P16  O75  cucumber    10  13      2
+16   P17  O73  cucumber     3  12      2
+17   P18  O73  cucumber    22  41      2
+18   P19  O73  cucumber    15  30      2
+19   P20  O73  cucumber    32  51      2
+20   P21  O73  cucumber     3   7      2
+proporzioni: bean 0.3747  cucumber 0.6330
+X-squared = 54.321, p-value = 1.7e-13; IC 95% di p1 - p2 [-0.3265, -0.1902]
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+                  media  mediana     sd     q5    q95   rhat  ess_bulk  ess_tail
+variabile                                                                       
+p[1]              0.375    0.375  0.023  0.338  0.413  1.000   3134.83   2402.62
+p[2]              0.632    0.632  0.023  0.594  0.669  1.003   3352.89   2428.32
+diff              0.257    0.257  0.033  0.203  0.311  1.000   2461.93   2168.43
+p_gruppo2_meglio  1.000    1.000  0.000  1.000  1.000    NaN       NaN       NaN
+p_sopra_soglia    1.000    1.000  0.000  1.000  1.000    NaN       NaN       NaN
+Grafico salvato: python\grafici\cap02.png

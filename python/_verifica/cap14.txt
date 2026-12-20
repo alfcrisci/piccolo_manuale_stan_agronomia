@@ -1,0 +1,39 @@
+18:10:46 - cmdstanpy - INFO - CmdStan start processing
+18:10:46 - cmdstanpy - INFO - Chain [1] start processing
+18:10:46 - cmdstanpy - INFO - Chain [2] start processing
+18:10:46 - cmdstanpy - INFO - Chain [3] start processing
+18:10:46 - cmdstanpy - INFO - Chain [4] start processing
+18:10:46 - cmdstanpy - INFO - Chain [3] done processing
+18:10:46 - cmdstanpy - INFO - Chain [4] done processing
+18:10:46 - cmdstanpy - INFO - Chain [2] done processing
+18:10:46 - cmdstanpy - INFO - Chain [1] done processing
+18:10:46 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '14_dose_risposta.stan', line 29, column 2 to column 23)
+Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '14_dose_risposta.stan', line 29, column 2 to column 23)
+Consider re-running with show_console=True if the above output is unclear!
+            count  mean   std  min   25%   50%   75%  max
+Herbicide                                                
+Bentazone    36.0  2.09  1.52  0.5  0.70  1.25  3.55  4.5
+Glyphosate   32.0  2.81  1.29  0.9  1.52  3.20  3.80  4.7
+b:Bentazone        5.058  (ES 1.016)
+b:Glyphosate       2.385  (ES 0.437)
+c                  0.716  (ES 0.087)
+d                  3.854  (ES 0.076)
+e:Bentazone       28.638  (ES 2.050)
+e:Glyphosate      66.933  (ES 5.990)
+errore standard residuo 0.3705
+EDcomp Bentazone/Glyphosate 50/50: 0.4279 (ES 0.0441)
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+                    media  mediana      sd       q5      q95   rhat  ess_bulk  ess_tail
+variabile                                                                              
+b[1]                5.201    4.869   1.623    3.401    7.943  1.001   3221.38   1879.58
+b[2]                2.376    2.302   0.523    1.684    3.280  1.000   3670.10   2622.08
+c                   0.707    0.708   0.092    0.555    0.855  1.001   3083.00   2512.31
+d                   3.861    3.860   0.079    3.734    3.994  0.999   3851.55   2885.85
+e[1]               28.791   28.715   2.188   25.375   32.518  1.000   3106.50   2262.21
+e[2]               67.345   66.836   6.508   57.337   78.645  1.000   3730.97   3010.96
+ED90[1]            45.580   45.126   6.086   36.617   56.257  1.001   3697.70   1974.85
+ED90[2]           180.754  173.432  42.978  124.736  262.010  1.000   3505.65   2734.26
+potenza_relativa    2.350    2.333   0.264    1.945    2.806  1.003   5199.25   3217.57
+P(bentazone più potente del glifosate) = P(potenza relativa > 1) = 1.000
+Grafico salvato: python\grafici\cap14.png

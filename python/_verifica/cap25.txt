@@ -1,0 +1,36 @@
+C:\Users\Admin\AppData\Local\Packages\PythonSoftwareFoundation.Python.3.12_qbz5n2kfra8p0\LocalCache\local-packages\Python312\site-packages\statsmodels\regression\mixed_linear_model.py:2237: ConvergenceWarning: The MLE may be on the boundary of the parameter space.
+  warnings.warn(msg, ConvergenceWarning)
+              count   mean
+state                     
+Colorado         32  2.268
+Kansas           32  2.480
+Montana          32  1.996
+Nebraska         32  2.595
+Oklahoma         32  2.027
+South Dakota     32  2.270
+Effetti fissi: {'Intercept': 2.2728, 'tc': 0.01477}
+              (Intercept)       tc
+Colorado          2.26575  0.00555
+Kansas            2.46309  0.01506
+Montana           2.01863  0.01488
+Nebraska          2.56960  0.01607
+Oklahoma          2.04207 -0.00011
+South Dakota      2.27769  0.03714
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+                        media  mediana     sd     q5    q95   rhat  ess_bulk  ess_tail
+variabile                                                                             
+b0                      0.014    0.014  0.009 -0.001  0.029  1.003   1104.76   1780.48
+tau_b                   0.019    0.017  0.010  0.008  0.037  1.005   1099.65   2000.62
+p_trend_medio_positivo  0.945    1.000  0.228  0.000  1.000    NaN       NaN       NaN
+b_nuova                 0.014    0.014  0.023 -0.022  0.049  1.002   2929.97   3089.21
+b0: media 0.01434, 90% [-0.00058, 0.02869]
+tau_b: media 0.01907, 90% [0.00842, 0.03677]
+b_nuova: media 0.01407, 90% [-0.02242, 0.04904]
+       stato  trend_separato  trend_gerarchico  P_positivo
+    Colorado         0.00309           0.00531     0.78650
+      Kansas         0.01433           0.01441     0.98375
+     Montana         0.01598           0.01581     0.99100
+    Nebraska         0.01517           0.01505     0.98800
+    Oklahoma        -0.00315           0.00001     0.49550
+South Dakota         0.04316           0.03792     1.00000
+Grafico salvato: python\grafici\cap25.png

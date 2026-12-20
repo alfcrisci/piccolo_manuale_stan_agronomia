@@ -1,0 +1,23 @@
+C:\Users\Admin\AppData\Local\Packages\PythonSoftwareFoundation.Python.3.12_qbz5n2kfra8p0\LocalCache\local-packages\Python312\site-packages\arviz_stats\loo\loo_helper.py:1169: UserWarning: Estimated shape parameter of Pareto distribution is greater than 0.70 for one or more samples. You should consider using a more robust model, this is because importance sampling is less likely to work well if the marginal posterior and LOO posterior are very different. This is more likely to happen with a non-robust model and highly influential observations.
+  warnings.warn(
+C:\Users\Admin\AppData\Local\Packages\PythonSoftwareFoundation.Python.3.12_qbz5n2kfra8p0\LocalCache\local-packages\Python312\site-packages\arviz_stats\loo\loo_helper.py:1169: UserWarning: Estimated shape parameter of Pareto distribution is greater than 0.70 for one or more samples. You should consider using a more robust model, this is because importance sampling is less likely to work well if the marginal posterior and LOO posterior are very different. This is more likely to happen with a non-robust model and highly influential observations.
+  warnings.warn(
+72 parcelle, 24 varietà, 18 blocchi incompleti
+sigma blocchi completi (OLS): 0.3669
+sigma alfa-lattice (MixedLM, REML): 0.2919; sd dei blocchi: 0.2489
+blocchi completi: Transizioni divergenti: 0; superamenti di max_treedepth: 0
+  R-hat massimo: 1.0042
+alfa-lattice: Transizioni divergenti: 0; superamenti di max_treedepth: 0
+  R-hat massimo: 1.0036
+           media  mediana     sd     q5    q95   rhat  ess_bulk  ess_tail
+variabile                                                                
+sigma      0.375    0.370  0.040  0.317  0.445  1.001   2736.35    2738.8
+se_diff    0.306    0.303  0.033  0.259  0.364  1.001   2736.29    2738.8
+           media  mediana     sd     q5    q95   rhat  ess_bulk  ess_tail
+variabile                                                                
+s_b        0.249    0.247  0.090  0.103  0.404  1.002   822.232   921.816
+sigma      0.308    0.305  0.042  0.248  0.384  1.002  1043.670  1634.850
+se_diff    0.252    0.249  0.034  0.202  0.314  1.002  1043.670  1634.850
+Osservazioni con Pareto k > 0,7: blocchi completi 2, alfa-lattice 10
+LOO: elpd alfa-lattice -40.3, blocchi completi -46.9; differenza blocchi completi - alfa -6.6 (se 3.7)
+Grafico salvato: python\grafici\cap35.png

@@ -27,3 +27,7 @@ revisione_contributo_napoli.md
 .Rproj.user/
 Thumbs.db
 desktop.ini
+
+# Python
+/python/_build/
+__pycache__/

@@ -1,0 +1,20 @@
+18:07:37 - cmdstanpy - INFO - CmdStan start processing
+18:07:37 - cmdstanpy - INFO - Chain [1] start processing
+18:07:37 - cmdstanpy - INFO - Chain [2] start processing
+18:07:37 - cmdstanpy - INFO - Chain [3] start processing
+18:07:37 - cmdstanpy - INFO - Chain [4] start processing
+18:07:37 - cmdstanpy - INFO - Chain [1] done processing
+18:07:37 - cmdstanpy - INFO - Chain [2] done processing
+18:07:37 - cmdstanpy - INFO - Chain [3] done processing
+18:07:37 - cmdstanpy - INFO - Chain [4] done processing
+[4.17 5.58 5.18 6.11 4.5  4.61 5.17 4.53 5.33 5.14]
+media 5.032  sd 0.583  IC 95% t-test [4.615, 5.449]
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+                media  mediana     sd     q5    q95   rhat  ess_bulk  ess_tail
+variabile                                                                     
+mu              5.028    5.029  0.204  4.701  5.355  1.001   2420.19   1909.18
+sigma           0.648    0.614  0.174  0.433  0.980  1.002   2152.42   1720.06
+cv              0.129    0.122  0.036  0.086  0.196  1.001   2142.28   1916.11
+p_sopra_soglia  0.557    1.000  0.497  0.000  1.000  1.000   3173.34   3173.34
+mu, intervallo credibile 95%: [4.612 5.425]
+Grafico salvato: python\grafici\cap01.png

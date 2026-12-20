@@ -1,0 +1,74 @@
+18:32:40 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: neg_binomial_2_log_lpmf: Precision parameter is 0, but must be positive finite! (in '13_negbin.stan', line 16, column 2 to column 45)
+Exception: neg_binomial_2_log_lpmf: Precision parameter is 0, but must be positive finite! (in '13_negbin.stan', line 16, column 2 to column 45)
+Exception: neg_binomial_2_log_lpmf: Precision parameter is 0, but must be positive finite! (in '13_negbin.stan', line 16, column 2 to column 45)
+Exception: neg_binomial_2_log_lpmf: Precision parameter is 0, but must be positive finite! (in '13_negbin.stan', line 16, column 2 to column 45)
+Consider re-running with show_console=True if the above output is unclear!
+         media  varianza
+spray                   
+A      14.5000   22.2727
+B      15.3333   18.2424
+C       2.0833    3.9015
+D       4.9167    6.2652
+E       3.5000    3.0000
+F      16.6667   38.6061
+Poisson (glm):
+               Coef.  Std.Err.          z          P>|z|
+Intercept   2.674149  0.075810  35.274443  1.448048e-272
+spray[T.B]  0.055880  0.105745   0.528448   5.971887e-01
+spray[T.C] -1.940179  0.213886  -9.071111   1.178092e-19
+spray[T.D] -1.081518  0.150653  -7.178875   7.028761e-13
+spray[T.E] -1.421386  0.171920  -8.267693   1.365763e-16
+spray[T.F]  0.139262  0.103668   1.343342   1.791612e-01
+Binomiale negativa (glm.nb):
+               Coef.  Std.Err.          z          P>|z|
+Intercept   2.674149  0.093344  28.648444  1.676197e-180
+spray[T.B]  0.055880  0.130819   0.427157   6.692647e-01
+spray[T.C] -1.940179  0.227330  -8.534639   1.405934e-17
+spray[T.D] -1.081518  0.169198  -6.392012   1.637168e-10
+spray[T.E] -1.421386  0.188384  -7.545160   4.517342e-14
+spray[T.F]  0.139262  0.129147   1.078323   2.808897e-01
+theta di glm.nb (= 1 / alpha di statsmodels): 28.1
+rapporto C / A con glm.nb: 0.144
+Poisson:
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+            media  mediana     sd      q5     q95   rhat  ess_bulk  ess_tail
+variabile                                                                   
+lambda[1]  14.478   14.435  1.109  12.721  16.331  1.001   5753.23   3176.68
+lambda[2]  15.351   15.314  1.135  13.566  17.223  1.001   6067.06   3010.44
+lambda[3]   2.112    2.087  0.400   1.502   2.808  1.001   5614.07   2988.49
+lambda[4]   4.934    4.908  0.650   3.900   6.043  1.000   5447.61   3051.49
+lambda[5]   3.516    3.486  0.537   2.683   4.452  1.001   6026.07   3037.68
+lambda[6]  16.684   16.647  1.167  14.816  18.662  1.000   5702.98   3371.47
+Binomiale negativa:
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+                   media  mediana     sd      q5     q95   rhat  ess_bulk  ess_tail
+variabile                                                                          
+lambda[1]         14.548   14.485  1.462  12.237  17.076  1.001   6433.94   2854.94
+lambda[2]         15.382   15.308  1.526  12.973  17.970  1.002   6034.19   2833.08
+lambda[3]          2.118    2.087  0.439   1.454   2.893  1.002   6955.21   3044.65
+lambda[4]          4.964    4.911  0.744   3.842   6.298  1.000   6047.52   2849.11
+lambda[5]          3.539    3.489  0.607   2.623   4.598  1.001   6712.39   3129.47
+lambda[6]         16.763   16.686  1.681  14.153  19.617  1.001   6283.15   2765.07
+phi               19.879   17.948  8.695   9.494  36.037  1.001   5011.62   3295.15
+rapporto_vs_1[1]   1.067    1.055  0.147   0.843   1.323  1.000   6658.06   2819.24
+rapporto_vs_1[2]   0.147    0.144  0.034   0.098   0.207  1.001   6344.90   2796.81
+rapporto_vs_1[3]   0.345    0.341  0.062   0.251   0.454  1.002   6002.47   2889.00
+rapporto_vs_1[4]   0.246    0.242  0.049   0.172   0.333  1.001   6368.78   2921.96
+rapporto_vs_1[5]   1.164    1.152  0.165   0.908   1.457  1.000   6456.24   3007.28
+phi: mediana 17.9, intervallo 90% [9.5, 36.0]
+P(C riduce gli insetti di almeno l'80% rispetto ad A) = 0.928
+modello spray  var_oss  var_rep_q05  var_rep_q95  P(var_rep >= var_oss)
+Poisson     A    22.27         5.91        26.43                   0.12
+Poisson     B    18.24         6.42        28.24                   0.30
+Poisson     C     3.90         0.75         4.15                   0.07
+Poisson     D     6.27         1.91         9.30                   0.24
+Poisson     E     3.00         1.30         6.63                   0.55
+Poisson     F    38.61         6.81        30.28                   0.01
+ BinNeg     A    22.27         9.48        56.61                   0.57
+ BinNeg     B    18.24        10.45        59.55                   0.75
+ BinNeg     C     3.90         0.81         5.00                   0.12
+ BinNeg     D     6.27         2.36        13.15                   0.44
+ BinNeg     E     3.00         1.55         8.82                   0.67
+ BinNeg     F    38.61        12.33        68.09                   0.31
+Grafico salvato: python\grafici\cap13.png

@@ -1,0 +1,87 @@
+18:23:26 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: normal_lpdf: Scale parameter is 0, but must be positive! (in '08_confronti_multipli.stan', line 27, column 2 to column 41)
+Consider re-running with show_console=True if the above output is unclear!
+          contrasto   stima    SE      t  p Tukey
+   COLOSSEO - CRESO  0.5667 0.263  2.156   0.4285
+  COLOSSEO - DUILIO  0.6533 0.263  2.486   0.2757
+  COLOSSEO - GRAZIA  0.5533 0.263  2.106   0.4555
+   COLOSSEO - IRIDE -0.0700 0.263 -0.266   1.0000
+COLOSSEO - SANCARLO  0.3900 0.263  1.484   0.8037
+  COLOSSEO - SIMETO  1.5533 0.263  5.911   0.0007
+   COLOSSEO - SOLEX  0.1033 0.263  0.393   0.9999
+     CRESO - DUILIO  0.0867 0.263  0.330   1.0000
+     CRESO - GRAZIA -0.0133 0.263 -0.051   1.0000
+      CRESO - IRIDE -0.6367 0.263 -2.423   0.3017
+   CRESO - SANCARLO -0.1767 0.263 -0.672   0.9965
+     CRESO - SIMETO  0.9867 0.263  3.755   0.0335
+      CRESO - SOLEX -0.4633 0.263 -1.763   0.6514
+    DUILIO - GRAZIA -0.1000 0.263 -0.381   0.9999
+     DUILIO - IRIDE -0.7233 0.263 -2.753   0.1847
+  DUILIO - SANCARLO -0.2633 0.263 -1.002   0.9665
+    DUILIO - SIMETO  0.9000 0.263  3.425   0.0600
+     DUILIO - SOLEX -0.5500 0.263 -2.093   0.4624
+     GRAZIA - IRIDE -0.6233 0.263 -2.372   0.3237
+  GRAZIA - SANCARLO -0.1633 0.263 -0.622   0.9979
+    GRAZIA - SIMETO  1.0000 0.263  3.805   0.0306
+     GRAZIA - SOLEX -0.4500 0.263 -1.712   0.6806
+   IRIDE - SANCARLO  0.4600 0.263  1.750   0.6587
+     IRIDE - SIMETO  1.6233 0.263  6.177   0.0005
+      IRIDE - SOLEX  0.1733 0.263  0.660   0.9969
+  SANCARLO - SIMETO  1.1633 0.263  4.427   0.0100
+   SANCARLO - SOLEX -0.2867 0.263 -1.091   0.9486
+     SIMETO - SOLEX -1.4500 0.263 -5.518   0.0014
+Riferimento R (multcomp::cld, dal capitolo): SIMETO a; DUILIO ab; tutti gli altri b
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+           media  mediana     sd     q5    q95   rhat  ess_bulk  ess_tail
+variabile                                                                
+mu0        4.425    4.431  0.231  4.029  4.793  1.007   824.135   1378.48
+tau        0.582    0.542  0.225  0.306  0.995  1.002   971.193   1349.48
+sigma      0.352    0.338  0.076  0.252  0.497  1.002  1306.710   1834.08
+          COLOSSEO  CRESO  DUILIO  GRAZIA  IRIDE  SANCARLO  SIMETO  SOLEX
+COLOSSEO       NaN   0.96    0.98    0.95   0.41      0.90    1.00   0.65
+CRESO         0.04    NaN    0.60    0.48   0.02      0.27    0.99   0.07
+DUILIO        0.02   0.40     NaN    0.38   0.02      0.19    0.99   0.04
+GRAZIA        0.05   0.52    0.62     NaN   0.03      0.30    0.99   0.08
+IRIDE         0.59   0.98    0.98    0.97    NaN      0.93    1.00   0.72
+SANCARLO      0.10   0.73    0.81    0.70   0.07       NaN    1.00   0.16
+SIMETO        0.00   0.01    0.01    0.01   0.00      0.00     NaN   0.00
+SOLEX         0.35   0.93    0.96    0.92   0.28      0.84    1.00    NaN
+                 coppia  P_maggiore   P_rope  P_minore
+0      COLOSSEO - CRESO     0.86700  0.12525   0.00775
+1     COLOSSEO - DUILIO     0.90650  0.08850   0.00500
+2     COLOSSEO - GRAZIA     0.84400  0.14725   0.00875
+3      COLOSSEO - IRIDE     0.14275  0.57400   0.28325
+4   COLOSSEO - SANCARLO     0.70100  0.27400   0.02500
+5     COLOSSEO - SIMETO     0.99450  0.00525   0.00025
+6      COLOSSEO - SOLEX     0.32875  0.54225   0.12900
+7        CRESO - DUILIO     0.29425  0.55400   0.15175
+8        CRESO - GRAZIA     0.19525  0.56275   0.24200
+9         CRESO - IRIDE     0.00475  0.09075   0.90450
+10     CRESO - SANCARLO     0.08750  0.48950   0.42300
+11       CRESO - SIMETO     0.97450  0.02475   0.00075
+12        CRESO - SOLEX     0.01750  0.20650   0.77600
+13      DUILIO - GRAZIA     0.12825  0.54900   0.32275
+14       DUILIO - IRIDE     0.00275  0.06900   0.92825
+15    DUILIO - SANCARLO     0.05475  0.41350   0.53175
+16      DUILIO - SIMETO     0.97100  0.02850   0.00050
+17       DUILIO - SOLEX     0.01275  0.14650   0.84075
+18       GRAZIA - IRIDE     0.00475  0.10300   0.89225
+19    GRAZIA - SANCARLO     0.10200  0.49150   0.40650
+20      GRAZIA - SIMETO     0.98200  0.01775   0.00025
+21       GRAZIA - SOLEX     0.01950  0.22150   0.75900
+22     IRIDE - SANCARLO     0.77450  0.20925   0.01625
+23       IRIDE - SIMETO     0.99525  0.00475   0.00000
+24        IRIDE - SOLEX     0.42675  0.47725   0.09600
+25    SANCARLO - SIMETO     0.98950  0.01000   0.00050
+26     SANCARLO - SOLEX     0.04825  0.37950   0.57225
+27       SIMETO - SOLEX     0.00050  0.00550   0.99400
+genotipo  P_migliore  rango_medio
+   IRIDE     0.48625      1.82375
+COLOSSEO     0.31475      2.15475
+   SOLEX     0.16850      2.73125
+SANCARLO     0.01675      4.43150
+  GRAZIA     0.00500      5.41275
+   CRESO     0.00525      5.52675
+  DUILIO     0.00325      5.94700
+  SIMETO     0.00025      7.97225
+Grafico salvato: python\grafici\cap08.png

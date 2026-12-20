@@ -1,0 +1,36 @@
+18:23:27 - cmdstanpy - INFO - CmdStan start processing
+18:23:27 - cmdstanpy - INFO - Chain [1] start processing
+18:23:27 - cmdstanpy - INFO - Chain [2] start processing
+18:23:27 - cmdstanpy - INFO - Chain [3] start processing
+18:23:27 - cmdstanpy - INFO - Chain [4] start processing
+18:23:28 - cmdstanpy - INFO - Chain [2] done processing
+18:23:28 - cmdstanpy - INFO - Chain [3] done processing
+18:23:28 - cmdstanpy - INFO - Chain [4] done processing
+18:23:28 - cmdstanpy - INFO - Chain [1] done processing
+              germ    n   prop
+trt                           
+O73.bean        49  123  0.398
+O73.cucumber    75  141  0.532
+O75.bean        99  272  0.364
+O75.cucumber   201  295  0.681
+Effetti fissi (logit): {'O73.bean': -0.4514, 'O75.bean': -0.5484, 'O73.cucumber': 0.0751, 'O75.cucumber': 0.7886}
+sd tra capsule (quadratura): 0.2362
+Riferimento R (lme4::glmer, Laplace, dal capitolo): fixef -0.4511 -0.5485 0.0757 0.7883; sd plate 0.23459
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+             media  mediana     sd     q5    q95   rhat  ess_bulk  ess_tail
+variabile                                                                  
+alpha[1]    -0.482   -0.476  0.264 -0.927 -0.077  1.001  2890.450   2152.69
+alpha[2]    -0.547   -0.547  0.210 -0.889 -0.209  1.002  2084.840   1985.63
+alpha[3]     0.044    0.055  0.248 -0.379  0.430  1.001  2639.340   2583.11
+alpha[4]     0.810    0.805  0.211  0.471  1.171  1.000  2223.470   2083.14
+sigma_u      0.338    0.327  0.148  0.114  0.596  1.003   953.915   1142.29
+p_tipica[1]  0.384    0.383  0.061  0.284  0.481  1.001  2890.470   2152.69
+p_tipica[2]  0.368    0.366  0.048  0.291  0.448  1.002  2084.840   1985.63
+p_tipica[3]  0.511    0.514  0.061  0.406  0.606  1.001  2639.340   2583.11
+p_tipica[4]  0.690    0.691  0.044  0.616  0.763  1.000  2223.480   2083.14
+p_media[1]   0.387    0.386  0.059  0.290  0.482  1.001  2985.540   2342.12
+p_media[2]   0.371    0.370  0.047  0.297  0.451  1.001  2086.600   2001.78
+p_media[3]   0.511    0.513  0.059  0.411  0.602  1.002  2637.060   2569.52
+p_media[4]   0.685    0.687  0.043  0.611  0.754  1.000  2284.900   2241.04
+Livelli: ['O73.bean', 'O75.bean', 'O73.cucumber', 'O75.cucumber']
+Grafico salvato: python\grafici\cap18.png

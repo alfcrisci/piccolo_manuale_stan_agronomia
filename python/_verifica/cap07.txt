@@ -1,0 +1,49 @@
+   Plot Block  Genotype  Yield
+0    57     A  COLOSSEO   4.31
+1    61     B  COLOSSEO   4.73
+2    11     C  COLOSSEO   5.64
+3    60     A     CRESO   3.99
+4    10     B     CRESO   4.82
+5    42     C     CRESO   4.17
+   Genotipo  emmean     SE
+0  COLOSSEO   4.893  0.186
+1     CRESO   4.327  0.186
+2    DUILIO   4.240  0.186
+3    GRAZIA   4.340  0.186
+4     IRIDE   4.963  0.186
+5  SANCARLO   4.503  0.186
+6    SIMETO   3.340  0.186
+7     SOLEX   4.790  0.186
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+           media  mediana     sd     q5    q95   rhat  ess_bulk  ess_tail
+variabile                                                                
+sigma      0.355    0.341  0.080  0.253  0.499  1.001  1086.620   1313.60
+mu[1]      4.889    4.889  0.213  4.542  5.229  1.004   825.659   1126.64
+mu[2]      4.327    4.330  0.211  3.977  4.677  1.000  5399.580   2555.23
+mu[3]      4.241    4.244  0.200  3.916  4.562  1.002  6023.090   2968.06
+mu[4]      4.345    4.345  0.206  4.011  4.686  1.004  5758.310   2536.42
+mu[5]      4.965    4.963  0.206  4.631  5.303  1.001  5995.220   3392.35
+mu[6]      4.504    4.508  0.214  4.150  4.851  1.003  4994.920   2824.05
+mu[7]      3.341    3.338  0.204  3.008  3.675  1.001  5283.860   2617.32
+mu[8]      4.794    4.790  0.212  4.450  5.138  1.005  6008.810   2482.51
+   Genotipo  emmeans    Stan
+0  COLOSSEO   4.8933  4.8892
+1     CRESO   4.3267  4.3275
+2    DUILIO   4.2400  4.2411
+3    GRAZIA   4.3400  4.3451
+4     IRIDE   4.9633  4.9646
+5  SANCARLO   4.5033  4.5041
+6    SIMETO   3.3400  3.3408
+7     SOLEX   4.7900  4.7940
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+E-BFMI per catena: [0.684 0.742 0.734 0.732]
+               etichetta  emmeans  media  mediana     sd     q5    q95   rhat  ess_bulk  ess_tail
+variabile                                                                                        
+mu[1]      COLOSSEO:1996    6.347  6.336    6.334  0.228  5.972  6.723  1.007   714.258   1556.24
+mu[2]         CRESO:1996    5.600  5.609    5.609  0.230  5.230  5.993  1.001  5019.810   2938.13
+mu[3]        DUILIO:1996    5.640  5.638    5.636  0.231  5.251  6.019  1.000  4529.860   3236.72
+mu[4]        GRAZIA:1996    6.267  6.271    6.271  0.226  5.902  6.643  1.001  5401.080   3135.08
+mu[5]         IRIDE:1996    6.040  6.041    6.040  0.225  5.671  6.422  1.000  4891.650   3013.02
+mu[6]      SANCARLO:1996    5.700  5.706    5.709  0.222  5.340  6.078  1.000  4200.820   2770.77
+Massima differenza |Stan - emmeans| sulle 56 medie: 0.010
+Grafico salvato: python\grafici\cap07.png

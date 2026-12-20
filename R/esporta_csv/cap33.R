@@ -1,0 +1,7 @@
+# Capitolo 33: agricolae::plrv, medie clone x località (con indici 1..K come in R)
+library(agricolae); library(dplyr)
+data(plrv)
+medie <- plrv |> group_by(Genotype, Locality) |> summarise(y = mean(Yield), .groups = "drop")
+medie$gen <- as.integer(medie$Genotype)
+medie$amb <- as.integer(medie$Locality)
+scrivi(as.data.frame(medie), "cap33_plrv_medie.csv")

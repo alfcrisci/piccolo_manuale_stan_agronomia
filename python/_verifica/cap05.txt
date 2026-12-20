@@ -1,0 +1,73 @@
+18:16:29 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+	Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+	Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+	Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+	Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+	Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+	Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+	Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+	Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+	Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+	Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+	Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+	Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+	Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+	Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+	Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+	Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+	Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+	Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+	Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+	Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+	Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+	Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+	Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+	Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+	Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+	Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+	Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+	Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+	Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+	Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+	Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+	Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+	Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+	Exception: normal_id_glm_lpdf: Scale vector is inf, but must be positive finite! (in '05_regressione_multipla.stan', line 18, column 2 to column 43)
+Consider re-running with show_console=True if the above output is unclear!
+topo
+E     64.82
+HT    53.39
+LO    71.22
+W     65.97
+Name: yield, dtype: float64
+      azoto      bv.1  topoHT  topoLO  topoW
+0  1.516918 -1.393241       0       0      1
+1  1.516918 -0.441487       0       0      1
+2  1.516918 -0.694805       0       0      1
+3  1.516918  0.305200       0       0      1
+4  1.516918 -0.324478       0       0      1
+            Coef.  Std.Err.           t          P>|t|
+const   64.759258  0.287275  225.426017   0.000000e+00
+azoto    3.031930  0.132231   22.929043  7.923500e-102
+bv.1    -1.651293  0.176310   -9.365842   2.264472e-20
+topoHT  -9.429004  0.459385  -20.525267   5.650953e-84
+topoLO   5.023483  0.408196   12.306536   1.991522e-33
+topoW    1.212309  0.370614    3.271086   1.092402e-03
+R2 classico: 0.615
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+            media  mediana     sd      q5     q95   rhat  ess_bulk  ess_tail
+variabile                                                                   
+alpha      64.765   64.758  0.290  64.290  65.257  1.002   1742.57   1905.60
+beta[1]     3.033    3.031  0.130   2.820   3.250  1.000   4123.43   2788.20
+beta[2]    -1.658   -1.657  0.176  -1.942  -1.373  1.000   2873.39   2791.96
+beta[3]    -9.417   -9.423  0.461 -10.157  -8.659  1.002   2163.80   2548.39
+beta[4]     5.001    5.007  0.401   4.328   5.654  1.001   2055.00   2279.06
+beta[5]     1.205    1.203  0.374   0.566   1.813  1.000   2040.86   2322.71
+sigma       5.507    5.504  0.096   5.350   5.665  1.001   3521.13   2443.76
+R2          0.614    0.614  0.012   0.594   0.634  1.001   4669.02   2984.65
+Effetto dell'azoto in q/ha per kg: mediana 0.0683, IC 90% [0.0636, 0.0733]
+Grafico salvato: python\grafici\cap05.png

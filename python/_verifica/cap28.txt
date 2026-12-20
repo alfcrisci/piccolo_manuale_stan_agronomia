@@ -1,0 +1,78 @@
+18:19:24 - cmdstanpy - INFO - CmdStan start processing
+18:19:24 - cmdstanpy - INFO - Chain [1] start processing
+18:19:24 - cmdstanpy - INFO - Chain [2] start processing
+18:19:24 - cmdstanpy - INFO - Chain [3] start processing
+18:19:24 - cmdstanpy - INFO - Chain [4] start processing
+18:19:49 - cmdstanpy - INFO - Chain [4] done processing
+18:19:49 - cmdstanpy - INFO - Chain [3] done processing
+18:19:50 - cmdstanpy - INFO - Chain [2] done processing
+18:19:51 - cmdstanpy - INFO - Chain [1] done processing
+18:19:51 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: normal_lpdf: Location parameter[1] is nan, but must be finite! (in '28_azoto_plateau.stan', line 34, column 2 to column 69)
+	Exception: normal_lpdf: Location parameter[29] is nan, but must be finite! (in '28_azoto_plateau.stan', line 34, column 2 to column 69)
+	Exception: normal_lpdf: Location parameter[29] is nan, but must be finite! (in '28_azoto_plateau.stan', line 34, column 2 to column 69)
+	Exception: normal_lpdf: Location parameter[1] is nan, but must be finite! (in '28_azoto_plateau.stan', line 34, column 2 to column 69)
+	Exception: normal_lpdf: Location parameter[1] is nan, but must be finite! (in '28_azoto_plateau.stan', line 34, column 2 to column 69)
+Exception: normal_lpdf: Location parameter[1] is nan, but must be finite! (in '28_azoto_plateau.stan', line 34, column 2 to column 69)
+	Exception: normal_lpdf: Location parameter[1] is nan, but must be finite! (in '28_azoto_plateau.stan', line 34, column 2 to column 69)
+	Exception: normal_lpdf: Location parameter[29] is nan, but must be finite! (in '28_azoto_plateau.stan', line 34, column 2 to column 69)
+	Exception: normal_lpdf: Location parameter[1] is nan, but must be finite! (in '28_azoto_plateau.stan', line 34, column 2 to column 69)
+	Exception: normal_lpdf: Location parameter[1] is nan, but must be finite! (in '28_azoto_plateau.stan', line 34, column 2 to column 69)
+	Exception: normal_lpdf: Location parameter[29] is nan, but must be finite! (in '28_azoto_plateau.stan', line 34, column 2 to column 69)
+	Exception: normal_lpdf: Location parameter[57] is nan, but must be finite! (in '28_azoto_plateau.stan', line 34, column 2 to column 69)
+	Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '28_azoto_plateau.stan', line 34, column 2 to column 69)
+Exception: normal_lpdf: Location parameter[1] is nan, but must be finite! (in '28_azoto_plateau.stan', line 34, column 2 to column 69)
+	Exception: normal_lpdf: Location parameter[57] is nan, but must be finite! (in '28_azoto_plateau.stan', line 34, column 2 to column 69)
+	Exception: normal_lpdf: Location parameter[1] is nan, but must be finite! (in '28_azoto_plateau.stan', line 34, column 2 to column 69)
+	Exception: normal_lpdf: Location parameter[1] is nan, but must be finite! (in '28_azoto_plateau.stan', line 34, column 2 to column 69)
+	Exception: normal_lpdf: Location parameter[1] is nan, but must be finite! (in '28_azoto_plateau.stan', line 34, column 2 to column 69)
+	Exception: normal_lpdf: Location parameter[1] is nan, but must be finite! (in '28_azoto_plateau.stan', line 34, column 2 to column 69)
+	Exception: normal_lpdf: Location parameter[1] is nan, but must be finite! (in '28_azoto_plateau.stan', line 34, column 2 to column 69)
+	Exception: normal_lpdf: Location parameter[1] is nan, but must be finite! (in '28_azoto_plateau.stan', line 34, column 2 to column 69)
+	Exception: normal_lpdf: Location parameter[1] is nan, but must be finite! (in '28_azoto_plateau.stan', line 34, column 2 to column 69)
+	Exception: normal_lpdf: Location parameter[1] is nan, but must be finite! (in '28_azoto_plateau.stan', line 34, column 2 to column 69)
+	Exception: normal_lpdf: Location parameter[1] is nan, but must be finite! (in '28_azoto_plateau.stan', line 34, column 2 to column 69)
+	Exception: normal_lpdf: Location parameter[1] is nan, but must be finite! (in '28_azoto_plateau.stan', line 34, column 2 to column 69)
+	Exception: normal_lpdf: Location parameter[113] is nan, but must be finite! (in '28_azoto_plateau.stan', line 34, column 2 to column 69)
+	Exception: normal_lpdf: Location parameter[57] is nan, but must be finite! (in '28_azoto_plateau.stan', line 34, column 2 to column 69)
+	Exception: normal_lpdf: Location parameter[57] is nan, but must be finite! (in '28_azoto_plateau.stan', line 34, column 2 to column 69)
+	Exception: normal_lpdf: Location parameter[1] is nan, but must be finite! (in '28_azoto_plateau.stan', line 34, column 2 to column 69)
+	Exception: normal_lpdf: Location parameter[1] is nan, but must be finite! (in '28_azoto_plateau.stan', line 34, column 2 to column 69)
+Consider re-running with show_console=True if the above output is unclear!
+18:19:51 - cmdstanpy - WARNING - Some chains may have failed to converge.
+	Chain 1 had 1 iterations at max treedepth (0.1%)
+	Use the "diagnose()" method on the CmdStanMCMC object to see further information.
+site      S1     S2     S3     S4     S5
+nitro                                   
+0.0     4.15   8.48   8.56   7.65   8.79
+33.6    8.02   9.74   9.96    NaN  10.17
+44.8     NaN    NaN    NaN   9.15    NaN
+67.2   10.34  11.66  11.85    NaN  11.80
+89.6     NaN    NaN    NaN  11.49    NaN
+100.8  11.99  12.21  12.38    NaN  13.71
+134.4  11.38  12.52  13.52  12.92  14.56
+168.0  10.86  12.82  13.07    NaN  14.67
+179.2    NaN    NaN    NaN  13.57    NaN
+201.6  10.96  12.95  12.87    NaN    NaN
+224.0    NaN    NaN    NaN  12.84    NaN
+268.8    NaN    NaN    NaN  13.46    NaN
+r = 0.5 Mg di granella per 100 kg di N
+Sito S1, quadratico-plateau con minimi quadrati (a, b, c): [ 4.1389466e+00  1.3828720e-01 -6.6920000e-04]
+  plateau da 103.3 kg/ha
+Transizioni divergenti: 0; superamenti di max_treedepth: 1
+R-hat massimo: lp__ 1.012, parametri 1.006
+                   media  mediana      sd       q5      q95   rhat  ess_bulk  ess_tail
+variabile                                                                             
+plateau_kg[1]    137.242  137.212  18.264  108.266  167.297  1.003   1040.54   2351.41
+plateau_kg[2]    142.423  140.417  19.690  114.474  175.754  1.001   3878.92   2889.49
+plateau_kg[3]    145.540  144.682  17.033  119.944  174.364  1.000   4291.45   3321.09
+plateau_kg[4]    179.152  177.362  20.612  149.037  215.370  1.001   1868.99   2915.40
+plateau_kg[5]    185.448  178.590  33.971  147.876  244.059  1.001   2537.67   3182.70
+EONR_kg[1]       129.265  129.313  15.995  103.655  155.282  1.003   1083.07   2557.59
+EONR_kg[2]       131.316  129.860  16.945  106.983  159.806  1.001   3983.77   3005.20
+EONR_kg[3]       134.507  134.076  14.751  112.054  159.496  1.000   4335.85   3268.83
+EONR_kg[4]       165.713  164.312  17.709  139.256  196.600  1.001   1917.11   3030.25
+EONR_kg[5]       172.065  166.068  30.014  138.518  223.903  1.001   2550.88   3236.30
+EONR_nuovo_sito  158.577  143.134  85.536   67.771  294.881  1.002   3354.09   2322.77
+EONR per un sito nuovo, intervallo 90%: [ 67.8 294.9] kg/ha (il più largo: include la variabilità tra siti)
+Grafico salvato: python\grafici\cap28.png

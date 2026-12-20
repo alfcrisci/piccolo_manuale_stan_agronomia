@@ -1,0 +1,114 @@
+18:47:44 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: neg_binomial_2_log_lpmf: Precision parameter is 0, but must be positive finite! (in '13_negbin.stan', line 16, column 2 to column 45)
+Exception: neg_binomial_2_log_lpmf: Precision parameter is 0, but must be positive finite! (in '13_negbin.stan', line 16, column 2 to column 45)
+Exception: neg_binomial_2_log_lpmf: Precision parameter is 0, but must be positive finite! (in '13_negbin.stan', line 16, column 2 to column 45)
+Exception: neg_binomial_2_log_lpmf: Precision parameter is 0, but must be positive finite! (in '13_negbin.stan', line 16, column 2 to column 45)
+Consider re-running with show_console=True if the above output is unclear!
+18:48:00 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: normal_lpdf: Scale parameter is 0, but must be positive! (in '16_validazione_gruppi.stan', line 64, column 2 to line 65, column 67)
+Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '16_validazione_gruppi.stan', line 64, column 2 to line 65, column 67)
+Consider re-running with show_console=True if the above output is unclear!
+18:48:19 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: normal_lpdf: Scale parameter is 0, but must be positive! (in '16_validazione_gruppi.stan', line 64, column 2 to line 65, column 67)
+Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '16_validazione_gruppi.stan', line 64, column 2 to line 65, column 67)
+Consider re-running with show_console=True if the above output is unclear!
+18:48:49 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: normal_lpdf: Scale parameter is 0, but must be positive! (in '16_validazione_gruppi.stan', line 64, column 2 to line 65, column 67)
+Consider re-running with show_console=True if the above output is unclear!
+18:48:58 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: normal_lpdf: Scale parameter is 0, but must be positive! (in '16_validazione_gruppi.stan', line 64, column 2 to line 65, column 67)
+Consider re-running with show_console=True if the above output is unclear!
+18:49:25 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '16_validazione_gruppi.stan', line 64, column 2 to line 65, column 67)
+	Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '16_validazione_gruppi.stan', line 64, column 2 to line 65, column 67)
+	Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '16_validazione_gruppi.stan', line 64, column 2 to line 65, column 67)
+Consider re-running with show_console=True if the above output is unclear!
+18:49:41 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '16_validazione_gruppi.stan', line 64, column 2 to line 65, column 67)
+	Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '16_validazione_gruppi.stan', line 64, column 2 to line 65, column 67)
+	Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '16_validazione_gruppi.stan', line 64, column 2 to line 65, column 67)
+Consider re-running with show_console=True if the above output is unclear!
+18:49:49 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '16_validazione_gruppi.stan', line 64, column 2 to line 65, column 67)
+Consider re-running with show_console=True if the above output is unclear!
+18:50:00 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '16_validazione_gruppi.stan', line 64, column 2 to line 65, column 67)
+Consider re-running with show_console=True if the above output is unclear!
+18:50:10 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '16_validazione_gruppi.stan', line 64, column 2 to line 65, column 67)
+	Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '16_validazione_gruppi.stan', line 64, column 2 to line 65, column 67)
+	Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '16_validazione_gruppi.stan', line 64, column 2 to line 65, column 67)
+Consider re-running with show_console=True if the above output is unclear!
+18:50:24 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '16_validazione_gruppi.stan', line 64, column 2 to line 65, column 67)
+Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '16_validazione_gruppi.stan', line 64, column 2 to line 65, column 67)
+Consider re-running with show_console=True if the above output is unclear!
+18:50:37 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '16_validazione_gruppi.stan', line 64, column 2 to line 65, column 67)
+Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '16_validazione_gruppi.stan', line 64, column 2 to line 65, column 67)
+Consider re-running with show_console=True if the above output is unclear!
+18:50:57 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '16_validazione_gruppi.stan', line 64, column 2 to line 65, column 67)
+Consider re-running with show_console=True if the above output is unclear!
+18:51:11 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '16_validazione_gruppi.stan', line 64, column 2 to line 65, column 67)
+Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '16_validazione_gruppi.stan', line 64, column 2 to line 65, column 67)
+Consider re-running with show_console=True if the above output is unclear!
+18:51:31 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '16_validazione_gruppi.stan', line 64, column 2 to line 65, column 67)
+Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '16_validazione_gruppi.stan', line 64, column 2 to line 65, column 67)
+Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '16_validazione_gruppi.stan', line 64, column 2 to line 65, column 67)
+Consider re-running with show_console=True if the above output is unclear!
+18:51:44 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: normal_lpdf: Scale parameter is 0, but must be positive! (in '16_validazione_gruppi.stan', line 64, column 2 to line 65, column 67)
+Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '16_validazione_gruppi.stan', line 64, column 2 to line 65, column 67)
+Consider re-running with show_console=True if the above output is unclear!
+18:52:14 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '16_validazione_gruppi.stan', line 64, column 2 to line 65, column 67)
+Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '16_validazione_gruppi.stan', line 64, column 2 to line 65, column 67)
+Consider re-running with show_console=True if the above output is unclear!
+Prior predictive: 0.11 delle 100 rette scende sotto zero (q/ha) tra 0 e 130 kg N/ha
+AIC Poisson 376.6   AIC binomiale negativa 374.2
+Dispersione di Pearson (Poisson): 1.51
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+          elpd   se  p_loo  elpd_diff  se_diff
+negbin  -187.2  7.6    6.2        0.0      0.0
+poisson -189.9  9.5    8.5       -2.7      2.6
+Poisson: Pareto k massimo 0.45; sopra 0,7: 0
+binomiale negativa: Pareto k massimo 0.50; sopra 0,7: 0
+Stima: 192 parcelle; verifica: nuova_annata 48, nuovo_sito 48, nuovo_sito_annata 12
+M0: Transizioni divergenti: 0; superamenti di max_treedepth: 0
+M1: Transizioni divergenti: 0; superamenti di max_treedepth: 0
+M1: R-hat massimo 1.007, ESS bulk minimo 720
+LOO puntuale sulle 192 parcelle di stima:
+    elpd   se  p_loo  elpd_diff  se_diff
+M1 -85.1  9.0   12.7        0.0      0.0
+M0 -89.0  9.6    9.7       -3.9      4.7
+Pareto k massimo: M0 0.29, M1 0.39
+Parcelle escluse (sito 5, annata 2025, sito 5 nel 2025):
+                              n    MAE  distorsione  copertura95    elpd   CRPS
+insieme           modello                                                      
+nuova_annata      M0       48.0  0.882        0.881        0.979 -71.035  0.590
+                  M1       48.0  0.364        0.175        0.979 -29.119  0.245
+nuovo_sito        M0       48.0  0.362       -0.149        1.000 -36.637  0.265
+                  M1       48.0  0.443        0.396        0.958 -40.584  0.318
+nuovo_sito_annata M0       12.0  0.890        0.890        1.000 -16.923  0.570
+                  M1       12.0  0.557        0.557        1.000 -11.177  0.362
+Divergenze nei 16 rifit: 0
+Validazione incrociata per gruppi (togli un sito / togli un'annata):
+                    n    MAE  distorsione  copertura95     elpd   CRPS
+schema modello                                                        
+anno   M0       192.0  0.658       -0.004        1.000 -223.965  0.436
+       M1       192.0  0.371        0.031        0.995 -125.898  0.257
+sito   M0       192.0  0.562        0.003        0.958 -217.411  0.404
+       M1       192.0  0.377       -0.009        1.000 -135.516  0.267
+Grafico salvato: python\grafici\cap16.png
+modello                  M0     M1
+unita                             
+sito 5 nel 2025       0.890  0.557
+nuovo sito 5          0.362  0.443
+nuova annata 2025     0.882  0.364
+togli un sito (CV)    0.562  0.377
+togli un'annata (CV)  0.658  0.371
+Grafico salvato: python\grafici\cap16_validazione.png

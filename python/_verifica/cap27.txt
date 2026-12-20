@@ -1,0 +1,67 @@
+18:47:12 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: normal_lpdf: Scale parameter is 0, but must be positive! (in '27_spaziale.stan', line 53, column 2 to column 22)
+Consider re-running with show_console=True if the above output is unclear!
+C:\Users\Admin\AppData\Local\Packages\PythonSoftwareFoundation.Python.3.12_qbz5n2kfra8p0\LocalCache\local-packages\Python312\site-packages\arviz_stats\loo\loo_helper.py:1169: UserWarning: Estimated shape parameter of Pareto distribution is greater than 0.70 for one or more samples. You should consider using a more robust model, this is because importance sampling is less likely to work well if the marginal posterior and LOO posterior are very different. This is more likely to happen with a non-robust model and highly influential observations.
+  warnings.warn(
+Resa media per riga (la resa cambia molto da una riga all'altra):
+row
+1     543.5333
+2     570.5333
+3     554.9333
+4     561.4667
+5     591.8000
+6     569.8000
+7     589.0667
+8     593.0667
+9     554.6000
+10    589.9333
+11    635.7333
+12    602.3333
+13    611.2667
+14    602.3333
+15    543.2667
+16    580.4667
+17    602.5333
+18    601.7333
+19    634.6000
+20    633.4000
+21    605.7333
+22    646.8000
+m0: deviazioni standard REML {'gen': np.float64(43.982), 'residuo': np.float64(115.451)}
+m1: deviazioni standard REML {'colonna': np.float64(109.572), 'gen': np.float64(51.755), 'riga': np.float64(24.735), 'residuo': np.float64(51.502)}
+Riferimento R (lme4, dal capitolo): m0 gen 43.983, residuo 115.451; m1 gen 51.756, riga 24.735, colonna 109.576, residuo 51.502
+
+Modello senza tendenze spaziali
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+           media  mediana     sd     q5    q95   rhat  ess_bulk  ess_tail
+variabile                                                                
+s_g        0.262    0.272  0.087  0.098  0.387  1.004   563.279   687.255
+s_e        0.757    0.756  0.037  0.699  0.820  1.003  1268.950  2163.560
+H2         0.271    0.281  0.123  0.045  0.458  1.005   543.752   689.635
+
+Modello spaziale (passeggiate aleatorie lungo righe e colonne)
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+           media  mediana     sd     q5    q95   rhat  ess_bulk  ess_tail
+variabile                                                                
+s_g        0.328    0.327  0.033  0.274  0.385  1.004  1188.190   2336.21
+s_e        0.343    0.342  0.018  0.314  0.375  1.009  1264.630   2477.70
+s_r        0.131    0.126  0.046  0.064  0.214  1.005   989.208   1498.81
+s_c        0.742    0.726  0.137  0.548  0.987  1.005   800.538   1197.92
+H2         0.728    0.733  0.050  0.639  0.803  1.008   890.441   1985.72
+
+Confronto LOO (come loo_compare):
+elpd_loo spaziale -1836.9, solo blocchi -2056.2; differenza -219.3 (se 13.6) per il modello senza tendenze
+
+Correlazione di Spearman tra i ranghi senza e con modello spaziale: 0.709
+         varieta       vg1
+16     EXCALIBUR  694.6809
+98         WI221  686.7484
+42        RAC710  666.5086
+41        RAC696  660.7998
+0   (WWH*MM)*WR*  660.6279
+93         VG701  657.5170
+95         VG878  655.8213
+97         WI216  654.9770
+54        RAC806  650.4126
+59        RAC811  650.1107
+Grafico salvato: python\grafici\cap27.png

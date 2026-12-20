@@ -1,0 +1,29 @@
+18:12:53 - cmdstanpy - INFO - CmdStan start processing
+18:12:53 - cmdstanpy - INFO - Chain [1] start processing
+18:12:53 - cmdstanpy - INFO - Chain [2] start processing
+18:12:53 - cmdstanpy - INFO - Chain [3] start processing
+18:12:53 - cmdstanpy - INFO - Chain [4] start processing
+18:12:53 - cmdstanpy - INFO - Chain [4] done processing
+18:12:53 - cmdstanpy - INFO - Chain [1] done processing
+18:12:53 - cmdstanpy - INFO - Chain [2] done processing
+18:12:53 - cmdstanpy - INFO - Chain [3] done processing
+42 anni, 1970-2011; resa media 2.40 t/ha
+lm  (senza AR1): trend 0.014495 ES 0.004734
+gls (AR1, REML): trend 0.014135 ES 0.005685  phi 0.187
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+                  media  mediana     sd     q5    q95   rhat  ess_bulk  ess_tail
+variabile                                                                       
+a                 2.403    2.404  0.079  2.278  2.531  1.002   3249.90   2106.09
+b                 0.014    0.014  0.006  0.004  0.024  1.001   3873.55   2380.99
+phi               0.177    0.174  0.166 -0.094  0.455  1.002   3053.55   2215.37
+sigma             0.384    0.381  0.044  0.319  0.463  1.000   3143.19   2727.80
+p_trend_positivo  0.981    1.000  0.136  1.000  1.000  1.000   1861.23   1861.23
+b (t/ha per anno): media 0.01399, sd 0.00632, 90% [0.00357, 0.02408]
+Previsione 2012-2016 (t/ha):
+ anno  media   q5  q95
+ 2012   2.65 1.96 3.33
+ 2013   2.70 1.99 3.38
+ 2014   2.73 2.02 3.43
+ 2015   2.75 2.01 3.43
+ 2016   2.76 2.04 3.46
+Grafico salvato: python\grafici\cap15.png

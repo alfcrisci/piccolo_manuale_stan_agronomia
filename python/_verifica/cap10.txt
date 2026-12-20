@@ -1,0 +1,26 @@
+18:27:28 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: normal_lpdf: Location parameter is inf, but must be finite! (in '10_split_plot.stan', line 35, column 4 to column 68)
+Consider re-running with show_console=True if the above output is unclear!
+nitro          0.0    0.2    0.4    0.6
+Variety                                
+Golden Rain  1.793  2.208  2.570  2.798
+Marvellous   1.943  2.432  2.627  2.843
+Victory      1.603  2.010  2.485  2.656
+C(Variety)             SS 0.8977  F 1.4853
+C(nitro)               SS 10.0607  F 37.6856
+C(Variety):C(nitro)    SS 0.1617  F 0.3028
+REML: sd blocchi 0.32830, sd parcelle principali 0.23086, sd residua 0.29831
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+            media  mediana     sd     q5    q95   rhat  ess_bulk  ess_tail
+variabile                                                                 
+media_A[1]  2.383    2.372  0.216  2.037  2.741  1.006   709.444   754.949
+media_A[2]  2.504    2.490  0.213  2.183  2.849  1.006   612.297   715.164
+media_A[3]  2.227    2.219  0.213  1.895  2.581  1.003   653.323   848.373
+media_V[1]  1.821    1.813  0.198  1.522  2.155  1.005   559.942   627.086
+media_V[2]  2.257    2.246  0.198  1.959  2.579  1.007   579.227   659.913
+media_V[3]  2.601    2.590  0.198  2.299  2.933  1.004   567.698   601.266
+media_V[4]  2.805    2.797  0.198  2.504  3.128  1.006   504.342   641.495
+sigma_b     0.366    0.344  0.172  0.124  0.677  1.006   739.568   725.842
+sigma_w     0.262    0.250  0.096  0.123  0.435  1.007   786.025   921.398
+sigma       0.309    0.306  0.034  0.258  0.370  1.003  1642.140  2058.190
+Grafico salvato: python\grafici\cap10.png

@@ -1,0 +1,36 @@
+18:12:38 - cmdstanpy - INFO - CmdStan start processing
+18:12:38 - cmdstanpy - INFO - Chain [1] start processing
+18:12:38 - cmdstanpy - INFO - Chain [2] start processing
+18:12:38 - cmdstanpy - INFO - Chain [3] start processing
+18:12:38 - cmdstanpy - INFO - Chain [4] start processing
+18:12:40 - cmdstanpy - INFO - Chain [1] done processing
+18:12:40 - cmdstanpy - INFO - Chain [2] done processing
+18:12:40 - cmdstanpy - INFO - Chain [4] done processing
+18:12:41 - cmdstanpy - INFO - Chain [3] done processing
+18:12:41 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '38_meta_analisi.stan', line 20, column 2 to column 28)
+Consider re-running with show_console=True if the above output is unclear!
+  env   stima      se
+0  E1 -0.0342  0.0231
+1  E2  0.4007  0.0980
+2  E3  0.2432  0.1132
+3  E4  0.2968  0.1830
+4  E5  0.1440  0.0148
+5  E6  0.3839  0.1316
+Differenza massima con le stime di R (emmeans): 3.33e-15
+REML: tau^2 0.0259  tau 0.1609  mu 0.2097  se 0.0767  IC 95% [0.0594, 0.3599]
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+                  media  mediana     sd     q5    q95   rhat  ess_bulk  ess_tail
+variabile                                                                       
+mu                0.206    0.204  0.102  0.044  0.376  1.002  1221.080   1384.90
+tau               0.210    0.188  0.097  0.097  0.396  1.003   857.889   1058.07
+theta[1]         -0.029   -0.029  0.023 -0.067  0.009  1.001  3827.150   2736.01
+theta[2]          0.353    0.350  0.093  0.203  0.510  1.000  4763.260   3082.48
+theta[3]          0.233    0.232  0.101  0.070  0.403  1.000  3886.010   2800.74
+theta[4]          0.252    0.248  0.139  0.023  0.482  1.000  2901.810   2730.50
+theta[5]          0.144    0.144  0.015  0.120  0.169  1.001  4204.470   3260.89
+theta[6]          0.321    0.316  0.117  0.139  0.516  1.002  3724.460   2966.49
+theta_nuova       0.202    0.198  0.262 -0.193  0.597  1.002  2836.090   2281.52
+p_positivo        0.977    1.000  0.150  1.000  1.000  1.003  1243.620   1243.62
+p_nuova_positiva  0.824    1.000  0.381  0.000  1.000  1.002  2905.290   2905.29
+Grafico salvato: python\grafici\cap38.png

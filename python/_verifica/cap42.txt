@@ -1,0 +1,59 @@
+18:26:18 - cmdstanpy - INFO - CmdStan start processing
+18:26:18 - cmdstanpy - INFO - Chain [1] start processing
+18:26:18 - cmdstanpy - INFO - Chain [2] start processing
+18:26:18 - cmdstanpy - INFO - Chain [3] start processing
+18:26:18 - cmdstanpy - INFO - Chain [4] start processing
+18:26:18 - cmdstanpy - INFO - Chain [1] done processing
+18:26:18 - cmdstanpy - INFO - Chain [2] done processing
+18:26:18 - cmdstanpy - INFO - Chain [4] done processing
+18:26:18 - cmdstanpy - INFO - Chain [3] done processing
+18:26:18 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '42_decisione_economica.stan', line 32, column 2 to column 49)
+Consider re-running with show_console=True if the above output is unclear!
+18:26:19 - cmdstanpy - INFO - Chain [1] start processing
+18:26:19 - cmdstanpy - INFO - Chain [2] start processing
+18:26:19 - cmdstanpy - INFO - Chain [3] start processing
+18:26:19 - cmdstanpy - INFO - Chain [4] start processing
+18:26:19 - cmdstanpy - INFO - Chain [1] done processing
+18:26:19 - cmdstanpy - INFO - Chain [2] done processing
+18:26:19 - cmdstanpy - INFO - Chain [3] done processing
+18:26:19 - cmdstanpy - INFO - Chain [4] done processing
+  trattamento  dose_N_kg_ha  costo_oper_eur_ha
+0          FR           180                 12
+1          VR           125                 35
+2          ZR            70                  8
+trattamento
+FR    6.085500
+VR    6.004333
+ZR    5.499500
+Name: resa_t_ha, dtype: float64
+                    stima      se       t       p
+trattamento[T.VR] -0.0812  0.1708 -0.4751  0.6449
+trattamento[T.ZR] -0.5860  0.1708 -3.4300  0.0064
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+                     media   mediana       sd        q5       q95   rhat  ess_bulk  ess_tail
+variabile                                                                                   
+mu[1]                6.100     6.101    0.208     5.758     6.441  1.002  1004.330  1191.750
+mu[2]                6.018     6.023    0.205     5.681     6.343  1.003  1041.720  1080.180
+mu[3]                5.521     5.514    0.212     5.180     5.877  1.002  1099.620  1181.280
+sigma                0.336     0.323    0.085     0.225     0.494  1.006   939.881  1923.330
+tau                  0.352     0.334    0.168     0.101     0.661  1.002   710.119   743.306
+margine_medio[1]  1357.951  1358.330   54.050  1269.170  1446.730  1.002  1004.320  1198.550
+margine_medio[2]  1379.726  1380.915   53.306  1292.079  1464.160  1.003  1041.720  1091.650
+margine_medio[3]  1343.387  1341.740   55.166  1254.698  1435.990  1.002  1099.660  1184.260
+margine_nuovo[1]  1356.959  1326.980  328.725   878.289  1936.504  1.000  3779.000  3868.240
+margine_nuovo[2]  1380.048  1345.885  324.816   910.093  1943.024  0.999  3856.110  3825.350
+margine_nuovo[3]  1339.814  1309.765  302.838   896.507  1881.379  1.000  3726.420  3550.930
+delta_VR_FR         23.089    26.387  136.841  -200.671   244.577  0.999  4213.150  3684.050
+R-hat massimo 1.006; ESS bulk minimo 710
+             FR     VR     ZR
+sd_medio   54.1   53.3   55.2
+sd_nuovo  328.7  324.8  302.8
+P(VR > FR): margine medio 0.6867; parcella nuova 0.5785
+       media  P_sotto_1000   CVaR10  EC_a0.001  EC_a0.005  P_migliore  rimpianto
+FR  1356.959         0.128  856.925   1306.243   1150.210       0.309     83.856
+VR  1380.048         0.108  887.402   1330.621   1178.601       0.432     60.767
+ZR  1339.814         0.121  879.864   1296.628   1162.341       0.260    101.000
+EVPI = 60.77 EUR/ha (uguale al rimpianto atteso di VR)
+Prezzo 400 EUR/t: dM_VR_FR = 10.35 EUR/ha; P(VR meglio) = 0.5605
+Grafico salvato: python\grafici\cap42.png

@@ -1,0 +1,42 @@
+18:25:16 - cmdstanpy - INFO - CmdStan start processing
+18:25:16 - cmdstanpy - INFO - Chain [1] start processing
+18:25:16 - cmdstanpy - INFO - Chain [2] start processing
+18:25:16 - cmdstanpy - INFO - Chain [3] start processing
+18:25:16 - cmdstanpy - INFO - Chain [4] start processing
+18:25:18 - cmdstanpy - INFO - Chain [1] done processing
+18:25:18 - cmdstanpy - INFO - Chain [3] done processing
+18:25:18 - cmdstanpy - INFO - Chain [4] done processing
+18:25:18 - cmdstanpy - INFO - Chain [2] done processing
+col   1  2  3  4  5
+row                
+1     3  2  5  1  4
+2     6  0  6  4  4
+3     4  9  1  6  5
+4    17  8  8  9  0
+5     4  4  2  4  8
+trt
+K    1.2
+M    6.2
+N    7.0
+O    5.8
+P    4.6
+Name: worms, dtype: float64
+glm Poisson (righe e colonne fisse), rapporti rispetto a K: [5.32, 5.54, 4.86, 3.97]
+  dispersione di Pearson 1.50
+Riferimento R (lme4::glmer, dal capitolo): fixef K 0.139, M 1.781, N 1.897, O 1.713, P 1.480; sd oss 0.087, col 0.00001 (fit singolare), row 0.284
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+                  media  mediana     sd     q5     q95   rhat  ess_bulk  ess_tail
+variabile                                                                        
+lambda_tipico[1]  1.178    1.101  0.515  0.495   2.114  1.000  3619.520   2896.09
+lambda_tipico[2]  5.770    5.586  1.713  3.385   8.842  1.000  2399.390   2428.20
+lambda_tipico[3]  6.176    5.979  1.793  3.560   9.403  1.000  2246.790   2138.67
+lambda_tipico[4]  5.342    5.190  1.641  3.006   8.376  1.000  2527.860   2677.85
+lambda_tipico[5]  4.288    4.106  1.395  2.329   6.819  1.002  2791.720   2415.18
+rapporto_vs_1[1]  5.774    5.082  3.049  2.447  11.195  1.001  5337.990   2893.62
+rapporto_vs_1[2]  6.174    5.463  3.208  2.644  12.108  1.000  5241.500   2980.02
+rapporto_vs_1[3]  5.350    4.695  2.843  2.204  10.772  1.001  5520.310   3096.91
+rapporto_vs_1[4]  4.305    3.719  2.456  1.790   8.706  1.000  5627.850   3156.55
+sigma_r           0.319    0.298  0.189  0.046   0.659  1.000  1289.150   1189.28
+sigma_c           0.166    0.132  0.141  0.013   0.444  1.000  2055.690   2403.49
+sigma_e           0.275    0.257  0.170  0.032   0.579  1.001   939.136   1823.13
+Grafico salvato: python\grafici\cap19.png

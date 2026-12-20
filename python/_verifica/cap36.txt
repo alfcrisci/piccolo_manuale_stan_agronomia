@@ -1,0 +1,42 @@
+Parcelle con testimoni (Y) e linee nuove (N): {'N': 17, 'Y': 13}
+Effetti dei blocchi (dai testimoni): {'B1': 87.115, 'B2': 26.115, 'B3': -90.585}
+Errore dai testimoni: sigma = 274.3 kg/ha
+Linee nuove, medie corrette (le prime 6 in ordine alfabetico):
+      gen  yield block  media_corretta
+     Bert   4595    B3        4685.585
+   BSR101   4244    B2        4217.885
+    Coles   4148    B2        4121.885
+     Hark   4384    B2        4357.885
+   Harlon   3250    B1        3162.885
+Hodgson78   4167    B3        4257.585
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+R-hat massimo: 1.0039
+           media  mediana     sd     q5    q95   rhat  ess_bulk  ess_tail
+variabile                                                                
+s_g        0.874    0.900  0.306  0.263  1.332  1.003    484.04   712.449
+s_b        0.211    0.157  0.185  0.016  0.582  1.003   2043.67  2268.780
+sigma      0.645    0.604  0.204  0.383  1.041  1.003    443.39  1037.380
+ gen_i       gen  testimone       resa  P_batte_testimoni
+     2      Bert          0 4302.21904            0.65150
+     5      Hark          0 4150.04885            0.47725
+     1    BSR101          0 4064.91409            0.35050
+     7 Hodgson78          0 4037.36810            0.32250
+     3     Coles          0 4001.58125            0.26475
+    16    Steele          0 3956.63162            0.22175
+     9    Lakota          0 3950.22350            0.21175
+    10    Leslie          0 3909.04346            0.16850
+    18    Vinton          0 3836.01833            0.11650
+    19  Vinton81          0 3813.99328            0.11075
+    14   Rampage          0 3796.98184            0.09400
+    12  Mandarin          0 3603.37362            0.03600
+    13    Norsoy          0 3466.17632            0.02300
+     6    Harlon          0 3452.18311            0.01775
+    20   W.Black          0 3298.42635            0.01375
+    17     T.Egg          0 2776.14178            0.00525
+    11   Man.507          0 2963.11673            0.00500
+     4    Hardin          1 3957.71802            0.00000
+     8      Kato          1 3796.80640            0.00000
+    15    Sibley          1 4047.08326            0.00000
+    21     Weber          1 4067.26752            0.00000
+Shrinkage: dispersione delle linee nuove 687 kg/ha con l'analisi classica, 417 kg/ha con la gerarchia
+Grafico salvato: python\grafici\cap36.png

@@ -1,0 +1,30 @@
+raccolta      0   1
+trattamento        
+FR           16  14
+VR           10  20
+ZR           15  15
+quota di parcelle perse: 0.4556
+trattamento
+FR    6.4043
+VR    6.5312
+ZR    6.3640
+Name: resa_t_ha, dtype: float64
+                    stima      se
+Intercept          6.3977  0.1766
+trattamento[T.VR]  0.1384  0.2243
+trattamento[T.ZR] -0.0505  0.2386
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+           media  mediana     sd     q5    q95   rhat  ess_bulk  ess_tail
+variabile                                                                
+VR_FR      0.139    0.138  0.223 -0.229  0.513  1.000   5483.94   2666.64
+ZR_FR     -0.051   -0.050  0.234 -0.438  0.329  1.000   5824.97   3136.58
+sigma      0.633    0.626  0.078  0.515  0.768  1.000   2296.40   2041.35
+s_blocco   0.216    0.209  0.128  0.027  0.437  1.001   1247.00   1755.99
+ gamma1   VR_FR    q2.5  q97.5  P_VR_meglio   ZR_FR  resa_perse  divergenze  rhat_max  ess_min
+  -1.50 -0.0814 -0.5839 0.3753       0.3628 -0.0766      7.1312           0    1.0026 1416.710
+  -0.75  0.0166 -0.4590 0.4708       0.5300 -0.0723      6.7656           0    1.0034 1502.730
+   0.00  0.1446 -0.3009 0.5815       0.7382 -0.0543      6.3987           0    1.0023 1128.900
+   0.75  0.2546 -0.1921 0.7052       0.8606 -0.0266      6.0360           0    1.0014 1005.410
+   1.50  0.3249 -0.1264 0.7985       0.9211 -0.0050      5.7014           0    1.0077  923.772
+Verità: VR - FR sulle 90 parcelle complete = 0.335 t/ha; resa media vera delle parcelle perse = 5.51 t/ha
+Grafico salvato: python\grafici\cap43.png

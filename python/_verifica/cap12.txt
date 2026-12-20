@@ -1,0 +1,26 @@
+extract      bean  cucumber
+gen                        
+O73      0.398374  0.531915
+O75      0.363971  0.681356
+                                   Coef.  Std.Err.         z     P>|z|
+Intercept                      -0.412245  0.184178 -2.238291  0.025202
+gen[T.O75]                     -0.145927  0.223166 -0.653894  0.513180
+extract[T.cucumber]             0.540078  0.249813  2.161930  0.030624
+gen[T.O75]:extract[T.cucumber]  0.778104  0.306433  2.539228  0.011110
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+               media  mediana     sd     q5    q95   rhat  ess_bulk  ess_tail
+variabile                                                                    
+alpha         -0.416   -0.418  0.180 -0.721 -0.113  1.004   1226.10   1479.91
+beta[1]       -0.133   -0.133  0.215 -0.490  0.211  1.004   1299.85   1649.56
+beta[2]        0.548    0.548  0.236  0.156  0.933  1.002   1257.50   1661.05
+beta[3]        0.752    0.755  0.286  0.284  1.225  1.002   1297.54   1755.34
+odds_ratio[1]  0.896    0.876  0.194  0.612  1.235  1.004   1299.86   1649.56
+odds_ratio[2]  1.780    1.730  0.429  1.169  2.541  1.002   1257.48   1661.05
+odds_ratio[3]  2.210    2.128  0.647  1.328  3.404  1.002   1297.55   1755.34
+p_base         0.398    0.397  0.043  0.327  0.472  1.004   1226.11   1479.91
+       O73_fagiolo  O75_fagiolo  O73_cetriolo  O75_cetriolo
+0.025         0.32         0.31          0.45          0.63
+0.500         0.40         0.37          0.53          0.68
+0.975         0.49         0.42          0.61          0.73
+P(interazione positiva) = 0.99575
+Grafico salvato: python\grafici\cap12.png

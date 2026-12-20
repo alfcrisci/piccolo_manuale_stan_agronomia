@@ -1,0 +1,38 @@
+18:29:33 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '11_pendenze_casuali.stan', line 25, column 2 to column 27)
+Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '11_pendenze_casuali.stan', line 25, column 2 to column 27)
+	Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '11_pendenze_casuali.stan', line 25, column 2 to column 27)
+	Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '11_pendenze_casuali.stan', line 25, column 2 to column 27)
+	Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '11_pendenze_casuali.stan', line 25, column 2 to column 27)
+	Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '11_pendenze_casuali.stan', line 25, column 2 to column 27)
+	Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '11_pendenze_casuali.stan', line 25, column 2 to column 27)
+Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '11_pendenze_casuali.stan', line 25, column 2 to column 27)
+	Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '11_pendenze_casuali.stan', line 25, column 2 to column 27)
+	Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '11_pendenze_casuali.stan', line 25, column 2 to column 27)
+Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '11_pendenze_casuali.stan', line 25, column 2 to column 27)
+Consider re-running with show_console=True if the above output is unclear!
+30 osservazioni, 10 campi; dosi [0, 67, 134] kg/ha
+Effetti fissi: {'Intercept': 43.75667, 'x': 20.34328}
+REML: sd intercette 14.5369, sd pendenze 9.4410, correlazione -0.632, sd residua 4.6355
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+            media  mediana     sd      q5     q95   rhat  ess_bulk  ess_tail
+variabile                                                                   
+a          44.198   44.089  5.224  35.650  52.704  1.004  1341.970  1853.130
+b          19.867   19.958  3.615  13.763  25.785  1.003  1719.690  1671.700
+tau[1]     15.060   14.454  4.457   9.067  23.331  1.002  1068.710  1742.170
+tau[2]      9.052    8.872  3.951   2.557  15.669  1.008   562.382   757.061
+rho        -0.338   -0.393  0.321  -0.767   0.288  1.001  2201.220  2091.060
+sigma       5.569    5.290  1.545   3.580   8.527  1.011   431.008  1200.760
+            campo  pendenza
+0    Jackson 1962   19.3595
+1    Jackson 1963   29.8969
+2    Jackson 1964   19.8732
+3    Jackson 1965   23.6572
+4    Jackson 1966   21.2424
+5  Knoxville 1962   21.9865
+6  Knoxville 1963   28.2482
+7  Knoxville 1964   18.2064
+8  Knoxville 1965   12.2809
+9  Knoxville 1966    7.7769
+P(rho < 0) = 0.850
+Grafico salvato: python\grafici\cap11.png

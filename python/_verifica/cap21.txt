@@ -1,0 +1,55 @@
+18:31:19 - cmdstanpy - INFO - CmdStan start processing
+18:31:19 - cmdstanpy - INFO - Chain [1] start processing
+18:31:19 - cmdstanpy - INFO - Chain [2] start processing
+18:31:19 - cmdstanpy - INFO - Chain [3] start processing
+18:31:19 - cmdstanpy - INFO - Chain [4] start processing
+18:31:41 - cmdstanpy - INFO - Chain [3] done processing
+18:31:50 - cmdstanpy - INFO - Chain [2] done processing
+18:31:53 - cmdstanpy - INFO - Chain [1] done processing
+18:31:58 - cmdstanpy - INFO - Chain [4] done processing
+18:31:58 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '21_multi_ambiente.stan', line 50, column 2 to column 29)
+	Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '21_multi_ambiente.stan', line 50, column 2 to column 29)
+Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '21_multi_ambiente.stan', line 50, column 2 to column 29)
+	Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '21_multi_ambiente.stan', line 50, column 2 to column 29)
+	Exception: normal_lpdf: Scale parameter is 0, but must be positive! (in '21_multi_ambiente.stan', line 49, column 2 to column 36)
+	Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '21_multi_ambiente.stan', line 50, column 2 to column 29)
+Exception: normal_lpdf: Scale parameter is 0, but must be positive! (in '21_multi_ambiente.stan', line 49, column 2 to column 36)
+Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '21_multi_ambiente.stan', line 50, column 2 to column 29)
+	Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '21_multi_ambiente.stan', line 50, column 2 to column 29)
+	Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '21_multi_ambiente.stan', line 50, column 2 to column 29)
+	Exception: normal_lpdf: Scale parameter is 0, but must be positive! (in '21_multi_ambiente.stan', line 49, column 2 to column 36)
+	Exception: normal_lpdf: Location parameter[1] is inf, but must be finite! (in '21_multi_ambiente.stan', line 50, column 2 to column 29)
+Consider re-running with show_console=True if the above output is unclear!
+sd della resa per ambiente:
+Locality
+Ayac       7.053
+Hyo-02    14.629
+LM-02      8.370
+LM-03     16.339
+SR-02      5.495
+SR-03      4.989
+Name: Yield, dtype: float64
+MixedLM (REML): sd ambiente 16.981, clone x ambiente 6.806, replica 1.441, residua 6.085
+Riferimento R (lme4, dal capitolo): Genotype:Locality 6.8064, Locality:Rep 1.4407, Locality 16.9812, Residual 6.0854
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+                media  mediana     sd      q5     q95   rhat  ess_bulk  ess_tail
+variabile                                                                       
+s_a            18.710   17.604  5.576  11.693  29.407  1.000  3961.370   2963.25
+s_ga            5.881    5.873  0.603   4.896   6.899  1.001  1035.890   1710.23
+s_b             1.293    1.251  0.602   0.367   2.327  1.002   762.969   1210.45
+sigma[1]        6.439    6.403  0.579   5.544   7.455  1.002  4276.150   2751.14
+sigma[2]        7.161    7.076  0.838   5.934   8.669  1.000  2039.810   2508.00
+sigma[3]        5.323    5.289  0.513   4.568   6.216  1.001  2370.920   3300.22
+sigma[4]       10.413   10.310  1.121   8.725  12.399  1.001  2024.890   2599.04
+sigma[5]        3.687    3.661  0.354   3.158   4.311  1.000  3132.370   2743.36
+sigma[6]        3.250    3.222  0.319   2.777   3.820  1.001  3338.600   2626.85
+rapporto_GA_G   1.124    1.089  0.272   0.749   1.614  1.000  1514.210   2306.86
+ambiente  sd_residua
+    Ayac       6.439
+  Hyo-02       7.161
+   LM-02       5.323
+   LM-03      10.413
+   SR-02       3.687
+   SR-03       3.250
+Grafico salvato: python\grafici\cap21.png

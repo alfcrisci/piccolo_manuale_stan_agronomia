@@ -1,0 +1,12 @@
+# Capitolo 30: agridat::lee.potatoblight, 1987, rilievo del 21 dicembre
+# (in agridat 1.27 le date sono fattori: si filtra con as.character(date) come nel capitolo)
+library(agridat)
+data(lee.potatoblight)
+dat <- subset(lee.potatoblight, year == 1987 & as.character(date) == "1987-12-21")
+dat <- droplevels(dat)
+dat$gen <- factor(dat$gen)
+dat$y_i <- as.integer(dat$y)
+dat$gen_i <- as.integer(dat$gen)
+dat$rep_i <- as.integer(factor(dat$rep))
+dat$date <- as.character(dat$date)
+scrivi(dat, "cap30_potatoblight.csv")

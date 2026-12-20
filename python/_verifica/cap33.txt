@@ -1,0 +1,20 @@
+18:34:54 - cmdstanpy - WARNING - Some chains may have failed to converge.
+	Chain 4 had 1 divergent transitions (0.1%)
+	Use the "diagnose()" method on the CmdStanMCMC object to see further information.
+Quota d'interazione spiegata (%): {'PC1': 56.3, 'PC2': 27.1, 'PC3': 9.4, 'PC4': 4.3, 'PC5': 2.9}
+PC1 ambienti, SVD sulle medie: {'Ayac': 2.3, 'Hyo-02': -3.85, 'LM-02': 1.15, 'LM-03': -5.35, 'SR-02': 2.59, 'SR-03': 3.17}
+Transizioni divergenti: 1; superamenti di max_treedepth: 0
+R-hat massimo: 1.0037 (alpha_raw[21])
+             media  mediana     sd      q5     q95   rhat  ess_bulk  ess_tail
+variabile                                                                    
+lambda      56.938   57.108  6.593  45.952  67.462  1.000   3900.44   2895.88
+sigma        5.841    5.826  0.406   5.214   6.535  1.000   2826.76   3347.35
+pc1_amb[1]   2.002    2.018  0.695   0.828   3.142  1.000   3687.32   2176.38
+pc1_amb[2]  -3.459   -3.486  0.859  -4.787  -1.996  1.001   3787.45   3099.77
+pc1_amb[3]   0.991    1.016  0.754  -0.268   2.216  1.000   4987.39   3239.49
+pc1_amb[4]  -4.766   -4.815  0.748  -5.914  -3.458  1.000   3955.32   3478.59
+pc1_amb[5]   2.243    2.275  0.694   1.076   3.339  1.001   4556.16   3299.88
+pc1_amb[6]   2.990    3.014  0.683   1.817   4.069  1.000   3876.30   3193.52
+Cloni con intervallo al 90% di PC1 che contiene lo zero (stabili): 17
+104.22, 121.31, 157.26, 221.19, 233.11, 235.6, 241.2, 317.6, 342.15, 351.26, 364.21, 402.7, 406.12, 427.7, 450.3, 506.2, Unica
+Grafico salvato: python\grafici\cap33.png

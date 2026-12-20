@@ -1,0 +1,30 @@
+trattamento     FR  VR
+schema                
+osservazionale  71  49
+randomizzato    55  65
+                            suolo_pre  pendenza_pre  ndvi_post  resa_t_ha
+schema         trattamento                                               
+osservazionale FR             -0.4084        0.2474     0.0215     5.1849
+               VR              0.5507       -0.1173     1.4048     6.2897
+randomizzato   FR             -0.0754        0.2015     0.1832     5.4457
+               VR              0.0329        0.0113     1.0288     5.8665
+mixedlm randomizzato: effetto VR = 0.3016
+mixedlm osservazionale: effetto VR = 0.4351
+        schema  analisi  effetto_vr    q2.5  q97.5  divergenze  rhat_max  ess_min
+  randomizzato    naive      0.4052  0.1272 0.6874           0    1.0013  2431.49
+  randomizzato      pre      0.2967  0.1616 0.4336           0    1.0013  1890.09
+  randomizzato con_ndvi      0.1039 -0.1029 0.3144           0    1.0029  1941.75
+osservazionale    naive      1.0718  0.8192 1.3120           0    1.0021  2317.81
+osservazionale      pre      0.4294  0.2702 0.5830           1    1.0013  1995.04
+osservazionale con_ndvi      0.3116  0.1000 0.5284           0    1.0029  1643.71
+LOO, disegno randomizzato:
+           elpd  se  elpd_diff  dse   p
+con_ndvi  -56.0 7.2        0.0  0.0 9.1
+pre       -57.0 7.8       -1.7  2.4 8.1
+naive    -140.0 9.5      -87.0 10.0 5.0
+LOO, disegno osservazionale:
+           elpd  se  elpd_diff  dse   p
+pre       -55.0 7.1        0.0  0.0 7.9
+con_ndvi  -56.0 7.1       -0.0  1.5 8.8
+naive    -130.0 9.6      -72.0 10.0 5.2
+Grafico salvato: python\grafici\cap44.png

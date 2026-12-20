@@ -1,0 +1,27 @@
+285 osservazioni, 5 varietà, 57 ambienti
+Effetti fissi (statsmodels MixedLM, REML):
+C(gen)[Glabron]         1.8355
+C(gen)[Manchuria]       1.7558
+C(gen)[Peatland]        1.8721
+C(gen)[Trebi]           2.1768
+C(gen)[Velvet]          1.8247
+C(gen)[Glabron]:xs      0.1996
+C(gen)[Manchuria]:xs    0.2154
+C(gen)[Peatland]:xs     0.3270
+C(gen)[Trebi]:xs        0.2256
+C(gen)[Velvet]:xs       0.2804
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+R-hat massimo: 1.0183 (quota_clima) - come nel capitolo (1,02): b0 si confonde in parte con gli effetti ambiente u_e, che possono assorbire la pioggia
+             media  mediana     sd     q5    q95   rhat  ess_bulk  ess_tail
+variabile                                                                  
+b0           0.241    0.240  0.092  0.094  0.391  1.014   383.123   484.127
+tau_b        0.062    0.052  0.046  0.010  0.149  1.003   802.979   722.597
+beta[1]      0.211    0.210  0.090  0.065  0.361  1.016   390.159   601.396
+beta[2]      0.221    0.221  0.088  0.075  0.367  1.015   389.089   620.668
+beta[3]      0.292    0.291  0.091  0.143  0.440  1.013   397.100   552.656
+beta[4]      0.228    0.225  0.088  0.084  0.374  1.018   372.750   528.745
+beta[5]      0.262    0.262  0.089  0.118  0.407  1.016   384.469   565.267
+s_e          0.634    0.629  0.063  0.540  0.746  1.010   258.377   580.380
+quota_clima  0.137    0.127  0.082  0.020  0.282  1.018   385.684   604.283
+P(beta > 0) per varietà: {'Glabron': 0.991, 'Manchuria': 0.992, 'Peatland': 0.999, 'Trebi': 0.994, 'Velvet': 0.997}
+Grafico salvato: python\grafici\cap34.png

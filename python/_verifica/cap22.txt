@@ -1,0 +1,31 @@
+18:33:25 - cmdstanpy - INFO - CmdStan start processing
+18:33:25 - cmdstanpy - INFO - Chain [1] start processing
+18:33:25 - cmdstanpy - INFO - Chain [2] start processing
+18:33:25 - cmdstanpy - INFO - Chain [3] start processing
+18:33:25 - cmdstanpy - INFO - Chain [4] start processing
+18:33:28 - cmdstanpy - INFO - Chain [1] done processing
+18:33:28 - cmdstanpy - INFO - Chain [4] done processing
+18:33:28 - cmdstanpy - INFO - Chain [2] done processing
+18:33:29 - cmdstanpy - INFO - Chain [3] done processing
+18:33:29 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: normal_lpdf: Scale parameter is 0, but must be positive! (in '22_spline.stan', line 25, column 2 to column 33)
+Exception: normal_lpdf: Scale parameter is 0, but must be positive! (in '22_spline.stan', line 25, column 2 to column 33)
+Consider re-running with show_console=True if the above output is unclear!
+146 anni (1866-2011), base B-spline 15 funzioni
+P-spline con GCV: lambda 3.57, gradi di libertà effettivi 6.7, sd residua 0.274 t/ha
+Riferimento R (mgcv::gam, dal capitolo): sd residua circa 0,27 t/ha
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+           media  mediana     sd     q5    q95   rhat  ess_bulk  ess_tail
+variabile                                                                
+tau        0.324    0.309  0.082  0.218  0.479  1.002   1991.48   2500.56
+sigma      0.277    0.276  0.017  0.251  0.306  1.002   5438.80   2501.69
+Anni con P(crescita > 0,01 t/ha/anno) > 0,9: 1947-1979
+  1900: P(crescita > 0,01) = 0.06
+  1930: P(crescita > 0,01) = 0.11
+  1940: P(crescita > 0,01) = 0.57
+  1950: P(crescita > 0,01) = 0.99
+  1960: P(crescita > 0,01) = 1.00
+  1970: P(crescita > 0,01) = 1.00
+  1990: P(crescita > 0,01) = 0.86
+  2010: P(crescita > 0,01) = 0.35
+Grafico salvato: python\grafici\cap22.png

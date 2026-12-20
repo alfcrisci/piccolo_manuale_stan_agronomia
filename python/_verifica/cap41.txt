@@ -1,0 +1,78 @@
+18:24:31 - cmdstanpy - INFO - CmdStan start processing
+18:24:31 - cmdstanpy - INFO - Chain [1] start processing
+18:24:31 - cmdstanpy - INFO - Chain [2] start processing
+18:24:31 - cmdstanpy - INFO - Chain [3] start processing
+18:24:31 - cmdstanpy - INFO - Chain [4] start processing
+18:24:36 - cmdstanpy - INFO - Chain [3] done processing
+18:24:36 - cmdstanpy - INFO - Chain [2] done processing
+18:24:36 - cmdstanpy - INFO - Chain [4] done processing
+18:24:36 - cmdstanpy - INFO - Chain [1] done processing
+18:24:36 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '41_risposte_correlate.stan', line 32, column 2 to column 33)
+	Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '41_risposte_correlate.stan', line 32, column 2 to column 33)
+	Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '41_risposte_correlate.stan', line 32, column 2 to column 33)
+	Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '41_risposte_correlate.stan', line 32, column 2 to column 33)
+	Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '41_risposte_correlate.stan', line 32, column 2 to column 33)
+	Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '41_risposte_correlate.stan', line 32, column 2 to column 33)
+	Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '41_risposte_correlate.stan', line 32, column 2 to column 33)
+	Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '41_risposte_correlate.stan', line 32, column 2 to column 33)
+Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '41_risposte_correlate.stan', line 32, column 2 to column 33)
+	Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '41_risposte_correlate.stan', line 32, column 2 to column 33)
+	Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '41_risposte_correlate.stan', line 32, column 2 to column 33)
+	Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '41_risposte_correlate.stan', line 32, column 2 to column 33)
+	Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '41_risposte_correlate.stan', line 32, column 2 to column 33)
+	Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '41_risposte_correlate.stan', line 32, column 2 to column 33)
+	Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '41_risposte_correlate.stan', line 32, column 2 to column 33)
+Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '41_risposte_correlate.stan', line 32, column 2 to column 33)
+	Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '41_risposte_correlate.stan', line 32, column 2 to column 33)
+	Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '41_risposte_correlate.stan', line 32, column 2 to column 33)
+	Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '41_risposte_correlate.stan', line 32, column 2 to column 33)
+	Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '41_risposte_correlate.stan', line 32, column 2 to column 33)
+	Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '41_risposte_correlate.stan', line 32, column 2 to column 33)
+	Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '41_risposte_correlate.stan', line 32, column 2 to column 33)
+	Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '41_risposte_correlate.stan', line 32, column 2 to column 33)
+	Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '41_risposte_correlate.stan', line 32, column 2 to column 33)
+	Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '41_risposte_correlate.stan', line 32, column 2 to column 33)
+Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '41_risposte_correlate.stan', line 32, column 2 to column 33)
+	Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '41_risposte_correlate.stan', line 32, column 2 to column 33)
+	Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '41_risposte_correlate.stan', line 32, column 2 to column 33)
+	Exception: lkj_corr_cholesky_lpdf: Random variable[2] is 0, but must be positive! (in '41_risposte_correlate.stan', line 32, column 2 to column 33)
+Consider re-running with show_console=True if the above output is unclear!
+             resa_t_ha  proteina_pct
+trattamento                         
+FR            5.993833     13.291667
+VR            6.062167     13.548333
+ZR            5.050000     12.793333
+correlazione grezza 0.138; a parità di trattamento e blocco -0.659
+mixedlm resa_t_ha: VR - FR = 0.0683
+mixedlm proteina_pct: VR - FR = 0.2567
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+            media  mediana     sd      q5     q95   rhat  ess_bulk  ess_tail
+variabile                                                                   
+mu[1,1]     6.000    6.003  0.201   5.658   6.316  1.001   2309.79   2172.01
+mu[2,1]     6.064    6.065  0.200   5.738   6.391  1.002   2267.83   2049.25
+mu[3,1]     5.064    5.069  0.203   4.733   5.387  1.000   2304.64   2588.73
+mu[1,2]    13.297   13.295  0.279  12.833  13.745  1.001   3018.78   2540.75
+mu[2,2]    13.554   13.545  0.274  13.115  14.006  1.002   3239.68   2493.01
+mu[3,2]    12.792   12.790  0.276  12.341  13.246  1.001   3015.05   2252.42
+sigma[1]    0.387    0.375  0.085   0.274   0.545  1.000   1985.43   2471.49
+sigma[2]    0.597    0.582  0.118   0.434   0.810  1.001   2559.05   2315.80
+tau[1]      0.261    0.237  0.160   0.039   0.552  1.002   1105.28   1285.46
+tau[2]      0.261    0.239  0.180   0.024   0.599  1.002   1344.17   1169.05
+rho_res    -0.454   -0.478  0.215  -0.764  -0.052  1.001   2565.53   2813.90
+delta[1]    0.064    0.065  0.230  -0.316   0.431  1.001   4186.02   2912.45
+delta[2]    0.257    0.257  0.354  -0.309   0.838  1.001   3989.72   2653.10
+successo    0.664    1.000  0.472   0.000   1.000  1.001   2714.55   2714.55
+R-hat massimo 1.002; ESS bulk minimo 1105
+rho_res: intervallo 95% [-0.79, 0.02]; P(rho < 0) = 0.968
+p_resa       0.8780
+p_prot       0.7802
+prodotto     0.6851
+congiunta    0.6645
+correlazione tra i due contrasti: -0.478
+Parcella nuova VR (resa >= 6 t/ha e proteina >= 13,5%):
+p_resa        0.5485
+p_proteina    0.5255
+prodotto      0.2882
+congiunta     0.2370
+Grafico salvato: python\grafici\cap41.png

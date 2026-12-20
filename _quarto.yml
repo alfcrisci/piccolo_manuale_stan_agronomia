@@ -115,6 +115,8 @@ book:
         - esercizi/es46.qmd
         - esercizi/es47.qmd
         - esercizi/es48.qmd
+  appendices:
+    - appendice_python.qmd
     - autori.qmd
 
 lang: it

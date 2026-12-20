@@ -1,0 +1,5 @@
+# Capitolo 4: agridat::lasrosas.corn, solo il 1999 (1738 punti di mappa di resa)
+library(agridat)
+data(lasrosas.corn)
+dat <- subset(lasrosas.corn, year == 1999)
+scrivi(dat, "cap04_lasrosas_1999.csv")

@@ -41,6 +41,9 @@ install.packages(c("dplyr", "emmeans", "lme4", "drc", "MASS", "nlme",
 
 - `stan/`: un file `.stan` per capitolo
 - `NN_nome.qmd`: testo e codice R di ogni capitolo
+- `python/`: la versione Python (CmdStanPy) di ogni capitolo, con gli stessi modelli Stan; come
+  passare da R a Python, e come usare la GPU su JupyterHub, è spiegato nell'appendice
+  [Da R a Python](appendice_python.qmd)
 
 Tutti i capitoli usano lo stesso flusso:
 

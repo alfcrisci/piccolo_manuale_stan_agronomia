@@ -1,0 +1,69 @@
+18:27:14 - cmdstanpy - INFO - CmdStan start processing
+18:27:14 - cmdstanpy - INFO - Chain [1] start processing
+18:27:14 - cmdstanpy - INFO - Chain [2] start processing
+18:27:14 - cmdstanpy - INFO - Chain [3] start processing
+18:27:14 - cmdstanpy - INFO - Chain [4] start processing
+18:27:21 - cmdstanpy - INFO - Chain [4] done processing
+18:27:21 - cmdstanpy - INFO - Chain [2] done processing
+18:27:21 - cmdstanpy - INFO - Chain [1] done processing
+18:27:21 - cmdstanpy - INFO - Chain [3] done processing
+18:27:21 - cmdstanpy - WARNING - Non-fatal error during sampling:
+Exception: ordered_logistic: Cut-points is not a valid ordered vector. The element at 2 is -71.4737, but should be greater than the previous element, -71.4737 (in '30_ordinale.stan', line 26, column 2 to column 54)
+	Exception: ordered_logistic: Cut-points is not a valid ordered vector. The element at 2 is -71.9612, but should be greater than the previous element, -71.9612 (in '30_ordinale.stan', line 26, column 2 to column 54)
+	Exception: ordered_logistic: Cut-points is not a valid ordered vector. The element at 2 is -16.7563, but should be greater than the previous element, -16.7563 (in '30_ordinale.stan', line 26, column 2 to column 54)
+	Exception: ordered_logistic: Cut-points is not a valid ordered vector. The element at 2 is -13979.8, but should be greater than the previous element, -13979.8 (in '30_ordinale.stan', line 26, column 2 to column 54)
+	Exception: ordered_logistic: Cut-points is not a valid ordered vector. The element at 2 is -389.82, but should be greater than the previous element, -389.82 (in '30_ordinale.stan', line 26, column 2 to column 54)
+Exception: ordered_logistic: Cut-points is not a valid ordered vector. The element at 2 is -60.9593, but should be greater than the previous element, -60.9593 (in '30_ordinale.stan', line 26, column 2 to column 54)
+	Exception: ordered_logistic: Cut-points is not a valid ordered vector. The element at 2 is -61.9682, but should be greater than the previous element, -61.9682 (in '30_ordinale.stan', line 26, column 2 to column 54)
+	Exception: ordered_logistic: Cut-points is not a valid ordered vector. The element at 3 is -13.9112, but should be greater than the previous element, -13.9112 (in '30_ordinale.stan', line 26, column 2 to column 54)
+	Exception: ordered_logistic: Cut-points is not a valid ordered vector. The element at 2 is -9063.6, but should be greater than the previous element, -9063.6 (in '30_ordinale.stan', line 26, column 2 to column 54)
+	Exception: ordered_logistic: Cut-points is not a valid ordered vector. The element at 4 is 3.82277e+14, but should be greater than the previous element, 3.82277e+14 (in '30_ordinale.stan', line 26, column 2 to column 54)
+Exception: ordered_logistic: Cut-points is not a valid ordered vector. The element at 3 is -46.906, but should be greater than the previous element, -46.906 (in '30_ordinale.stan', line 26, column 2 to column 54)
+	Exception: ordered_logistic: Cut-points is not a valid ordered vector. The element at 3 is -47.1279, but should be greater than the previous element, -47.1279 (in '30_ordinale.stan', line 26, column 2 to column 54)
+	Exception: ordered_logistic: Cut-points is not a valid ordered vector. The element at 5 is -11.5948, but should be greater than the previous element, -11.5948 (in '30_ordinale.stan', line 26, column 2 to column 54)
+	Exception: ordered_logistic: Cut-points is not a valid ordered vector. The element at 3 is inf, but should be greater than the previous element, inf (in '30_ordinale.stan', line 26, column 2 to column 54)
+	Exception: ordered_logistic: Cut-points is not a valid ordered vector. The element at 3 is 1.31024e+22, but should be greater than the previous element, 1.31024e+22 (in '30_ordinale.stan', line 26, column 2 to column 54)
+Exception: ordered_logistic: Cut-points is not a valid ordered vector. The element at 6 is -34.9809, but should be greater than the previous element, -34.9809 (in '30_ordinale.stan', line 26, column 2 to column 54)
+	Exception: ordered_logistic: Cut-points is not a valid ordered vector. The element at 6 is -36.2184, but should be greater than the previous element, -36.2184 (in '30_ordinale.stan', line 26, column 2 to column 54)
+	Exception: ordered_logistic: Cut-points is not a valid ordered vector. The element at 2 is -2756.37, but should be greater than the previous element, -2756.37 (in '30_ordinale.stan', line 26, column 2 to column 54)
+	Exception: ordered_logistic: Cut-points is not a valid ordered vector. The element at 2 is -65.5653, but should be greater than the previous element, -65.5653 (in '30_ordinale.stan', line 26, column 2 to column 54)
+Consider re-running with show_console=True if the above output is unclear!
+Frequenze dei punteggi:
+y_i
+1    22
+2    21
+3    17
+4    22
+5    18
+6    11
+7    15
+8    13
+9    36
+Riferimento R (ordinal::clmm, dal capitolo): sd genotipi 4.161; soglie -5.99 -4.03 -2.74 -1.25 0.01 0.90 2.21 3.29; repliche 2-5 rispetto alla 1: -0.25 -0.96 -0.73 -1.50
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+R-hat massimo: 1.0113 (cut[2])
+           media  mediana     sd     q5    q95   rhat  ess_bulk  ess_tail
+variabile                                                                
+cut[1]    -5.360   -5.361  0.814 -6.694 -4.052  1.009   706.061  1108.740
+cut[2]    -3.382   -3.382  0.746 -4.579 -2.143  1.011   563.120  1050.220
+cut[3]    -2.067   -2.070  0.721 -3.228 -0.872  1.011   532.936   825.136
+cut[4]    -0.586   -0.599  0.704 -1.703  0.575  1.011   517.229   726.407
+cut[5]     0.679    0.661  0.702 -0.428  1.870  1.010   523.283   727.594
+cut[6]     1.596    1.565  0.711  0.466  2.786  1.011   540.764   786.590
+cut[7]     2.933    2.900  0.748  1.755  4.215  1.009   607.475   955.603
+cut[8]     4.047    4.028  0.771  2.833  5.337  1.010   636.934  1138.520
+s_g        4.149    4.105  0.583  3.265  5.168  1.001   996.247  1395.770
+I dieci più resistenti:
+    genotipo  punteggio_atteso
+13  2070(50)            8.8633
+15  2070(59)            8.8620
+14  2070(54)            8.8609
+30    P.DELL            8.5822
+1     1463.1            8.2716
+10  2070(31)            8.0072
+0     065.27            7.9536
+19    2424a5            7.9338
+34       WHA            7.7438
+7     1647b1            7.7362
+Probabilità dei punteggi per 2070(50): [0.    0.    0.    0.001 0.003 0.006 0.024 0.05  0.915]
+Grafico salvato: python\grafici\cap30.png

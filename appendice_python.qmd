@@ -1,0 +1,161 @@
+# Da R a Python {#sec-python}
+
+Tutto il manuale è scritto in R con `cmdstanr`, ma Stan non appartiene a R: è un linguaggio a sé,
+compilato in C++ da CmdStan, e lo stesso file `.stan` si usa da Python, Julia o dalla riga di
+comando. Per chi lavora in Python la cartella `python/` del progetto contiene una versione
+compagna dei 48 capitoli: uno script `capNN.py` per capitolo, che usa **gli stessi file `.stan`**,
+gli stessi dati e lo stesso seme, ed è stato eseguito per controllare che i numeri tornino con
+quelli del libro.
+
+## Che cosa c'è nella cartella `python/`
+
+- `comune.py`: gli strumenti condivisi. Trova CmdStan e (su Windows) il compilatore di Rtools,
+  compila i modelli in `python/_build/` senza toccare gli eseguibili usati da R, campiona con le
+  impostazioni del libro (4 catene in parallelo, `seed = 123`), stampa riassunti e diagnostiche
+  come `fit$summary()` e imposta lo stile dei grafici alla Tufte.
+- `cap01.py` … `cap48.py`: un capitolo ciascuno, con le stesse sezioni del libro (dati, riferimento
+  frequentista, stima con Stan, grafico). I grafici vanno in `python/grafici/`, l'output della
+  verifica in `python/_verifica/`.
+- I dati dei pacchetti R (`agridat`, `datasets`, `statforbiology`, …) non esistono in Python: sono
+  esportati in CSV nella cartella `dati/python/` dallo script `R/esporta_dati_python.R`, che ripete
+  la preparazione dei dati di ogni capitolo (`R/esporta_csv/capNN.R`). I CSV sono già nel
+  repository; serve rilanciare lo script solo se si cambia la preparazione dei dati.
+
+## Installazione
+
+```{.bash}
+pip install "cmdstanpy==1.3.2" pandas numpy scipy statsmodels arviz matplotlib
+python -m cmdstanpy.install_cmdstan --version 2.36.0
+```
+
+I numeri del libro sono stati verificati con CmdStan 2.36 e CmdStanPy 1.3.2 (le versioni 2.x di
+CmdStanPy richiedono CmdStan 2.37 o più recente: vanno bene anche loro, con differenze minime nei
+decimali). Su Windows serve un compilatore C++: il più semplice è Rtools (lo stesso di R), che
+`comune.py` trova da solo in `C:\rtools4x`. Poi, dalla cartella del progetto:
+
+```{.bash}
+python python/cap01.py
+```
+
+## Le corrispondenze
+
+| In R (`cmdstanr`, …) | In Python (`cmdstanpy`, …) |
+|---|---|
+| `mod <- cmdstan_model("stan/01_media.stan")` | `mod = CmdStanModel(stan_file="stan/01_media.stan")` |
+| `list(N = length(y), y = y)` | `{"N": len(y), "y": y}` (un dizionario) |
+| `mod$sample(data, chains = 4, seed = 123)` | `mod.sample(data=dati, chains=4, seed=123)` |
+| `adapt_delta = 0.95`, `max_treedepth = 12` | gli stessi nomi: `adapt_delta=0.95`, `max_treedepth=12` |
+| `iter_warmup`, `iter_sampling`, `refresh = 0` | `iter_warmup`, `iter_sampling`, `show_progress=False` |
+| `fit$summary("mu")` | `fit.summary()` (tutte le variabili) o `riassunto(fit, "mu")` di `comune.py` |
+| `fit$draws("mu", format = "matrix")` | `fit.stan_variable("mu")` (array NumPy) o `fit.draws_pd()` |
+| `fit$diagnostic_summary()` | `fit.diagnose()`, `fit.divergences`, `fit.max_treedepths` |
+| `posterior`, `bayesplot` | `arviz` (`az.from_cmdstanpy(fit)`, `az.plot_ppc`, `az.plot_trace`) |
+| `loo::loo(fit$draws("log_lik"))` | `az.loo(az.from_cmdstanpy(fit, log_likelihood="log_lik"))` |
+| `lm`, `glm` | `statsmodels.formula.api.ols`, `glm` (stesse formule) |
+| `lme4::lmer(y ~ x + (1 | blocco))` | `statsmodels.formula.api.mixedlm("y ~ x", groups="blocco")` |
+| `nls`, `drc::drm` | `scipy.optimize.curve_fit` |
+| `ggplot2` | `matplotlib` |
+
+Il modello Stan non cambia di una virgola: cambia solo il modo di passargli i dati e di leggere i
+campioni. Il capitolo 1, per esempio, in Python diventa:
+
+```{.python}
+from comune import modello, campiona, riassunto, leggi_csv
+
+pg = leggi_csv("cap01_plantgrowth.csv")
+y = pg.loc[pg["group"] == "ctrl", "weight"].to_numpy()
+
+mod = modello("01_media")                         # compila stan/01_media.stan
+fit = campiona(mod, {"N": len(y), "y": y, "soglia": 5})
+print(riassunto(fit, ["mu", "sigma", "cv", "p_sopra_soglia"]))
+```
+
+## Tre trappole nel passaggio
+
+- **Gli indici.** Stan conta da 1, Python da 0. Un fattore trasformato in codici con
+  `pd.factorize` o `.cat.codes` va spostato di uno: `blocco = df["blocco"].cat.codes + 1`.
+- **L'ordine dei livelli.** R ordina i livelli di un fattore in ordine alfabetico; pandas li
+  ordina come li incontra, a meno di dichiararlo. Se il capitolo confronta "il genotipo 3", in
+  Python deve essere lo stesso genotipo: `pd.Categorical(x, categories=sorted(x.unique()))`.
+- **Il seme.** Con lo stesso `seed` e gli stessi dati CmdStanPy e cmdstanr producono catene molto
+  simili ma non sempre identiche (inizializzazioni e ordine dei dati possono differire): le stime
+  coincidono entro l'errore Monte Carlo, l'ultimo decimale può cambiare. I numeri generati in R con
+  `set.seed` (dati simulati) non si riproducono in NumPy: per questo anche i dati simulati sono
+  esportati in CSV.
+
+## Calcolo su GPU con JupyterHub
+
+### Che cos'è JupyterHub
+
+JupyterHub è un servizio che dà a ogni utente il proprio ambiente Jupyter dentro il browser, su
+un server condiviso: niente da installare sul proprio computer, i notebook e i file restano sul
+server, si lavora in Python, in R o dal terminale. Molti enti di ricerca e università lo offrono ai
+propri ricercatori, spesso con la possibilità di scegliere all'avvio una macchina con più processori,
+più memoria o una **scheda grafica (GPU)**; anche il CNR mette a disposizione un servizio
+JupyterHub. Per un manuale come questo è comodo due volte: gli script girano uguali senza
+preoccuparsi del compilatore C++ sul portatile, e i modelli più pesanti si possono spostare su una
+macchina più grande.
+
+### Come si usa
+
+1. **Accesso.** Si apre nel browser l'indirizzo del servizio e si entra con le credenziali
+   dell'ente (di solito l'accesso istituzionale unico).
+2. **Scelta del server.** Al primo avvio si sceglie il profilo della macchina: per Stan conta il
+   numero di processori (almeno 4, una catena per processore); per la GPU si sceglie il profilo
+   che la include.
+3. **Ambiente.** Dal *Launcher* si apre un terminale e si prepara l'ambiente nel proprio spazio
+   utente: `pip install --user cmdstanpy pandas scipy statsmodels arviz matplotlib`, poi
+   `python -m cmdstanpy.install_cmdstan`. Su Linux il compilatore c'è quasi sempre già; CmdStan
+   resta installato nella propria cartella e serve farlo una volta sola.
+4. **Il progetto.** Si porta la cartella del manuale sul server, per esempio con
+   `git clone https://github.com/alfcrisci/piccolo_manuale_stan_agronomia`, oppure caricando i
+   file dal pannello a sinistra.
+5. **Lavoro.** Si apre un notebook Python (o un terminale) e si lanciano gli script:
+   `python python/cap45.py`. Chi preferisce R trova di solito anche un kernel R, dove `cmdstanr`
+   funziona come sul proprio computer.
+
+Una regola di buon vicinato: il server è condiviso, quindi si chiude la sessione (*File → Hub
+Control Panel → Stop My Server*) quando non serve, soprattutto se occupa una GPU.
+
+### Stan e la GPU
+
+Stan usa la GPU attraverso **OpenCL**. Va attivato quando si compila il modello, indicando quale
+piattaforma e quale dispositivo usare.
+
+```{.bash}
+# nel terminale del server: controllare che la GPU ci sia
+nvidia-smi          # schede NVIDIA
+clinfo -l           # piattaforme e dispositivi OpenCL disponibili
+```
+
+```{.python}
+from comune import modello, campiona
+
+# STAN_OPENCL attiva il codice OpenCL; piattaforma e dispositivo sono quelli di `clinfo -l`
+mod = modello("45_kriging_suolo",
+              cpp_options={"STAN_OPENCL": True,
+                           "OPENCL_PLATFORM_ID": 0, "OPENCL_DEVICE_ID": 0})
+fit = campiona(mod, dati)
+```
+
+Da R, con `cmdstanr`, l'equivalente è
+`cmdstan_model(file, cpp_options = list(stan_opencl = TRUE))` e poi
+`mod$sample(..., opencl_ids = c(0, 0))`.
+
+La GPU **non accelera qualunque modello**. Conviene quando il tempo di calcolo è dominato da
+poche operazioni grandi e parallele:
+
+- le verosimiglianze vettorizzate per modelli lineari generalizzati con molti dati
+  (`normal_id_glm`, `bernoulli_logit_glm`, `poisson_log_glm`, …);
+- le operazioni su matrici grandi: la decomposizione di Cholesky e le covarianze dei processi
+  gaussiani (`gp_exp_quad_cov`, `cholesky_decompose`), come nel kriging del capitolo 45 quando i
+  punti diventano centinaia o migliaia.
+
+Per i modelli piccoli di gran parte del manuale (decine o poche centinaia di osservazioni)
+trasferire i dati alla scheda costa più di quanto si guadagna, e quattro catene in parallelo su
+quattro processori restano la scelta più veloce. Due consigli pratici: la scheda deve lavorare bene
+in **doppia precisione** (Stan non usa la singola), e il guadagno va sempre misurato, stimando lo
+stesso modello con e senza `STAN_OPENCL` e confrontando i tempi (`fit.time` in CmdStanPy,
+`fit$time()` in cmdstanr). Se la GPU non c'è, su un server con molti processori si ottiene spesso
+di più parallelizzando *dentro* ciascuna catena con `reduce_sum` e `STAN_THREADS`: è l'altra
+strada che la guida di Stan descrive per i modelli grandi.

@@ -1,0 +1,19 @@
+146 anni (1866-2011); resa da 0.94 a 11.42 t/ha
+a       2.739986  (ES 0.152636)
+b1      0.007847  (ES 0.003037)
+b2      0.125621  (ES 0.004404)
+cp   1947.108272  (ES 1.847496)
+Transizioni divergenti: 0; superamenti di max_treedepth: 0
+                    media   mediana     sd        q5       q95   rhat  ess_bulk  ess_tail
+variabile                                                                                
+cp               1947.581  1947.650  2.209  1944.130  1951.010  1.004   1183.68   1300.06
+a                   2.772     2.771  0.167     2.496     3.045  1.004   1139.11   1419.23
+b1                  0.008     0.008  0.003     0.003     0.013  1.003   1208.47   1711.39
+b2                  0.126     0.126  0.005     0.119     0.134  1.003   1881.28   2027.45
+cambio_pendenza     0.118     0.118  0.005     0.109     0.127  1.003   2813.55   2514.35
+p_rallentamento     0.000     0.000  0.000     0.000     0.000    NaN       NaN       NaN
+cp: mediana 1947.7, intervallo 95% 1943.0-1951.6
+b1: media 0.00832 t/ha per anno, 90% [0.00298, 0.01348]
+b2: media 0.12640 t/ha per anno, 90% [0.11869, 0.13416]
+Medie di cp per catena (catene bloccate?): [1947.6, 1947.72, 1947.38, 1947.62]
+Grafico salvato: python\grafici\cap23.png

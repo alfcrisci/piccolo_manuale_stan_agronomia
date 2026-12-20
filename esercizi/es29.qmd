@@ -15,7 +15,10 @@ verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni
 **Soluzione.** `esercizi/stan/es29_interazione.stan` aggiunge `matrix[G, E] z_ge` e una deviazione standard `s_ge`.
 
 ```{r}
-fit_ge <- cmdstan_model("esercizi/stan/es29_interazione.stan")$sample(data = lista, seed = 123)
+lista <- list(N = n, G = nlevels(dat$gen), E = nlevels(dat$env),
+              gen = as.integer(dat$gen), amb = as.integer(dat$env), y = dat$y2)   # come nel capitolo
+fit_ge <- cmdstan_model("esercizi/stan/es29_interazione.stan")$sample(data = lista, seed = 123,
+                                                                      adapt_delta = 0.95)
 r0 <- colMeans(fit$draws("rango", format = "matrix"))      # capitolo 29
 r1 <- colMeans(fit_ge$draws("rango", format = "matrix"))
 cor(r0, r1, method = "spearman")

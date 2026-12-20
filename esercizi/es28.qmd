@@ -15,7 +15,10 @@ verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni
 **Soluzione.** Il modello del capitolo riceve il rapporto prezzi `r` come dato; si rilancia con `r` doppio.
 
 ```{r}
-f2 <- m27$sample(data = modifyList(lista, list(r = 2 * lista$r)), seed = 123, adapt_delta = 0.99)
+m28 <- cmdstan_model("stan/28_azoto_plateau.stan")
+lista <- list(N = nrow(dat), S = nlevels(dat$site), sito = as.integer(dat$site),
+              x = dat$nitro / 100, y = dat$yield, r = r)               # come nel capitolo
+f2 <- m28$sample(data = modifyList(lista, list(r = 2 * lista$r)), seed = 123, adapt_delta = 0.99)
 f2$summary(c("EONR_kg", "EONR_nuovo_sito"))
 ```
 

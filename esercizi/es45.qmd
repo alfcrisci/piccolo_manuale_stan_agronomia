@@ -21,14 +21,32 @@ argomento della funzione.
 ```{r}
 k_exp <- function(D, eta, rho) eta^2 * exp(-D / rho)
 k_m32 <- function(D, eta, rho) eta^2 * (1 + sqrt(3) * D / rho) * exp(-sqrt(3) * D / rho)
-# in predici_gp() sostituire eta^2 * exp(-D / rho) con kernel(D, eta, rho)
+# predici_gp() del capitolo con il kernel come argomento (k_exp riproduce il capitolo)
+predici_gp_k <- function(fit, oss, nuovi, kernel, n_draw = 1000, rumore = FALSE) {
+  dr <- unclass(fit$draws(c("mu", "eta", "rho", "sigma"), format = "matrix"))
+  dr <- dr[round(seq(1, nrow(dr), length.out = n_draw)), ]
+  xo <- as.matrix(oss[, c("x_m", "y_m")]); xn <- as.matrix(nuovi[, c("x_m", "y_m")])
+  D_oo <- as.matrix(dist(xo))
+  D_no <- sqrt(outer(xn[, 1], xo[, 1], "-")^2 + outer(xn[, 2], xo[, 2], "-")^2)
+  sim <- matrix(NA, n_draw, nrow(xn))
+  for (s in 1:n_draw) {
+    mu <- dr[s, "mu"]; eta <- dr[s, "eta"]; rho <- dr[s, "rho"]; sig <- dr[s, "sigma"]
+    R <- chol(kernel(D_oo, eta, rho) + diag(sig^2, nrow(xo)))
+    A <- backsolve(R, t(kernel(D_no, eta, rho)), transpose = TRUE)
+    b <- backsolve(R, oss$soc_g_kg - mu, transpose = TRUE)
+    media  <- mu + drop(crossprod(A, b))
+    varianza <- eta^2 - colSums(A^2) + if (rumore) sig^2 else 0
+    sim[s, ] <- rnorm(nrow(xn), media, sqrt(pmax(varianza, 1e-10)))
+  }
+  sim
+}
 
 dati_b <- list(N = nrow(stima), coord = as.matrix(stima[, c("x_m", "y_m")]), y = stima$soc_g_kg)
 fit_m32 <- cmdstan_model("esercizi/stan/es45_matern32.stan")$sample(
   data = dati_b, chains = 4, parallel_chains = 4, seed = 123, refresh = 0)
 fit_m32$diagnostic_summary()
 set.seed(123)
-sim_m32 <- predici_gp(fit_m32, stima, verifica, k_m32, rumore = TRUE)
+sim_m32 <- predici_gp_k(fit_m32, stima, verifica, kernel = k_m32, rumore = TRUE)
 inf <- apply(sim_m32, 2, quantile, 0.025); sup <- apply(sim_m32, 2, quantile, 0.975)
 c(RMSE = sqrt(mean((apply(sim_m32, 2, median) - verifica$soc_g_kg)^2)),
   copertura95 = mean(verifica$soc_g_kg >= inf & verifica$soc_g_kg <= sup),

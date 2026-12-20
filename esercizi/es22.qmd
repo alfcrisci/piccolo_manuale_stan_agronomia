@@ -17,7 +17,8 @@ verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni
 ```{r}
 B <- splines::bs(dat$year, df = 30, intercept = TRUE)
 fit30 <- cmdstan_model("stan/22_spline.stan")$sample(
-  data = list(T = nrow(dat), K = 30, Bmat = B, y = dat$y), seed = 123)
+  data = list(T = nrow(dat), K = 30, Bmat = unclass(B), y = dat$y),
+  chains = 4, parallel_chains = 4, seed = 123, refresh = 0, adapt_delta = 0.95)   # come nel capitolo
 fit30$summary(c("tau", "sigma"))
 ```
 

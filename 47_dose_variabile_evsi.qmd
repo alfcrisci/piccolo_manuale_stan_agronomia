@@ -48,7 +48,7 @@ fit$summary(c("a", "b", "g", "tau_a", "tau_b", "tau_g", "sigma", "n_max_resa"))
 Nessuna transizione divergente (con `adapt_delta = 0.99`); E-BFMI tra 0,68 e 0,79; R-hat massimo
 1,003; ESS minimo 1.028 (bulk) e 1.150 (coda).
 
-| Zona | $a_z$ (t/ha) | $b_z$ | $g_z$ | Dose di massima resa (kg/ha), 90% |
+| Zona | $a_z$ (t/ha) | $b_z$ | $g_z$ | Dose di massima resa (kg/ha), media e 90% |
 | --- | --- | --- | --- | --- |
 | 1 | 4,44 | 2,03 | 0,67 | 151 (142 … 162) |
 | 2 | 4,62 | 2,07 | 0,68 | 152 (143 … 162) |

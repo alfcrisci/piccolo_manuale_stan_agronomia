@@ -35,12 +35,20 @@ cat(readLines("stan/37_lineare_plateau.stan"), sep = "\n")
 fit_m <- cmdstan_model("stan/37_mitscherlich.stan")$sample(
   data = lista, chains = 4, parallel_chains = 4, seed = 123, refresh = 0, adapt_delta = 0.99)
 fit_l <- cmdstan_model("stan/37_lineare_plateau.stan")$sample(
-  data = lista, chains = 4, parallel_chains = 4, seed = 123, refresh = 0, adapt_delta = 0.99)
+  data = lista, chains = 4, parallel_chains = 4, seed = 123, refresh = 0, adapt_delta = 0.99,
+  max_treedepth = 12)
+fit_l$diagnostic_summary()
 fit_m$summary(c("A0", "B0", "dose_95")); fit_l$summary(c("a0", "plateau_kg"))
 lm_ <- fit_m$loo(); ll_ <- fit_l$loo()
 loo::loo_compare(lm_, ll_)
 loo::pareto_k_table(lm_)
 ```
+
+Il lineare-plateau ha un angolo: vicino al punto di rottura la posteriori è stretta e curva, e il
+campionatore ha bisogno di traiettorie lunghe. Con il valore predefinito `max_treedepth = 10` più di
+600 iterazioni su 4000 toccano il limite (le stime restano buone, ma l'esplorazione è meno
+efficiente); con 12 i superamenti spariscono, le stime non cambiano e il tempo resta quasi lo stesso.
+Un superamento di treedepth non è un errore come una divergenza: è un avviso di efficienza.
 
 Con 6 dosi per campo alcune osservazioni sono molto influenti (Pareto k > 0,7): il LOO
 approssimato per quelle osservazioni non è affidabile, e `loo(moment_match = TRUE)` o una

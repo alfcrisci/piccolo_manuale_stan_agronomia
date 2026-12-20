@@ -17,9 +17,9 @@ verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni
 ```{r}
 lista <- list(N = 25, J = 5, R = 5, C = 5, g = as.integer(dat$trt),
               riga = dat$row, colonna = dat$col, y = dat$worms)
-m18 <- cmdstan_model("esercizi/stan/es19_oss.stan")
-f1 <- m18$sample(data = c(lista, oss = 1), seed = 123, adapt_delta = 0.99)
-f0 <- m18$sample(data = c(lista, oss = 0), seed = 123, adapt_delta = 0.99)
+m_oss <- cmdstan_model("esercizi/stan/es19_oss.stan")
+f1 <- m_oss$sample(data = c(lista, oss = 1), seed = 123, adapt_delta = 0.99)
+f0 <- m_oss$sample(data = c(lista, oss = 0), seed = 123, adapt_delta = 0.99)
 loo::loo_compare(f1$loo(), f0$loo())
 ```
 

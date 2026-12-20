@@ -38,7 +38,8 @@ Versione **centrata** (`stan/24_trend_locale_centrata.stan`): gli stati sono par
 
 Quale scegliere? Dipende da quanto i dati informano gli stati. Su questi dati la soia cresce in
 modo quasi rettilineo: `sigma_l` e `sigma_s` sono vicine a zero e la versione centrata ha la
-stessa geometria a imbuto del capitolo 9 (nelle prove: R-hat 1,25). La non centrata funziona.
+stessa geometria a imbuto del capitolo 9 (con seme 123: R-hat 1,98 ed ESS 6, vedi l'esercizio).
+La non centrata funziona.
 Con serie più irregolari, in cui ogni anno sposta davvero il livello, vale il contrario.
 
 Le priors su `sigma_l` e soprattutto `sigma_s` sono strette di proposito: dicono che il livello

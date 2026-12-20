@@ -15,8 +15,13 @@ verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni
 **Soluzione.** Per vedere l'effetto in modo netto, togliamo al primo clone metà degli ambienti e confrontiamo la sua pendenza con quella ottenuta con tutti gli ambienti.
 
 ```{r}
-fit_full <- m25$sample(data = lista, seed = 123)           # tutti i dati
-fit_meno <- m25$sample(data = lista_ridotta, seed = 123)   # clone 1 solo in 3 ambienti
+m26 <- cmdstan_model("stan/26_stabilita.stan")
+dati_stan <- function(d) list(N = nrow(d), G = nlevels(d$Genotype), E = nlevels(d$Locality),
+                              gen = as.integer(d$Genotype), amb = as.integer(d$Locality), y = d$y)
+primo <- levels(medie$Genotype)[1]
+ridotte <- subset(medie, !(Genotype == primo & as.integer(Locality) > 3))  # clone 1 solo in 3 ambienti
+fit_full <- m26$sample(data = dati_stan(medie), seed = 123, adapt_delta = 0.95)    # tutti i dati
+fit_meno <- m26$sample(data = dati_stan(ridotte), seed = 123, adapt_delta = 0.95)
 ```
 
 **Risultato sui dati reali** (`agricolae::plrv`, pendenza del primo clone)

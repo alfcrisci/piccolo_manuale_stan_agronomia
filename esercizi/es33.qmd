@@ -15,8 +15,9 @@ verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni
 **Soluzione.**
 
 ```{r}
-stab_ammi <- colMeans(fit32$draws("stabilita", format = "matrix"))
-s_g <- colMeans(exp(fit25$draws("log_s", format = "matrix")))
+# In ogni capitolo il fit si chiama `fit`: salva quelli dei capitoli 26 e 33 come fit26 e fit33.
+stab_ammi <- colMeans(fit33$draws("stabilita", format = "matrix"))
+s_g <- colMeans(fit26$draws("s", format = "matrix"))
 cor(stab_ammi, s_g, method = "spearman")
 ```
 

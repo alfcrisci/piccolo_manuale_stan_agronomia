@@ -15,14 +15,15 @@ verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni
 **Soluzione.**
 
 ```{r}
-p17 <- fit$draws("p_media", format = "matrix")      # capitolo 18
-d11 <- fit11$draws(c("alpha", "beta"), format = "df")    # capitolo 12
-p11 <- with(d11, cbind(plogis(alpha),                             # O73 : bean
+# In ogni capitolo il fit si chiama `fit`: salva quelli dei capitoli 12 e 18 come fit12 e fit18.
+p18 <- fit18$draws("p_media", format = "matrix")    # capitolo 18
+d12 <- fit12$draws(c("alpha", "beta"), format = "df")    # capitolo 12
+p12 <- with(d12, cbind(plogis(alpha),                             # O73 : bean
                        plogis(alpha + `beta[2]`),                 # O73 : cucumber
                        plogis(alpha + `beta[1]`),                 # O75 : bean
                        plogis(alpha + `beta[1]` + `beta[2]` + `beta[3]`)))
 larghezza <- function(x) diff(quantile(x, c(0.025, 0.975)))
-apply(p17, 2, larghezza) / apply(p11, 2, larghezza)
+apply(p18, 2, larghezza) / apply(p12, 2, larghezza)
 ```
 
 **Risultato sui dati reali** (ampiezza dell'intervallo 95% della probabilità di germinazione)

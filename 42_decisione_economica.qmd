@@ -162,7 +162,7 @@ c(dM_VR_FR = mean(Mm[, 2] - Mm[, 1]), P_VR_meglio = mean(Mm[, 2] > Mm[, 1]))
 ```
 
 Con la granella a 400 €/t ogni tonnellata persa pesa di più, e il vantaggio di VR sul margine
-medio scende da 23 a 10 €/ha e P(VR > FR) da 0,69 a 0,56. La resa si compra con l'azoto solo quando il prezzo
+medio scende da 22 a 10 €/ha e P(VR > FR) da 0,69 a 0,56. La resa si compra con l'azoto solo quando il prezzo
 è alto: è l'idea della dose economicamente ottimale del capitolo 28.
 
 Lo stesso schema vale per qualunque quantità che dipende dai parametri: un premio per la

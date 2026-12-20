@@ -16,7 +16,8 @@ verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni
 
 ```{r}
 s5 <- subset(stime, env != "E6")
-f5 <- m37$sample(data = list(K = nrow(s5), stima = s5$stima, se = s5$se),
+m38 <- cmdstan_model("stan/38_meta_analisi.stan")
+f5 <- m38$sample(data = list(K = nrow(s5), stima = s5$stima, se = s5$se),
                  seed = 123, adapt_delta = 0.99)
 ```
 

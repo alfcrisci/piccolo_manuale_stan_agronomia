@@ -12,7 +12,7 @@ verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni
 
 **Testo.** Usa tutte le date del 1987 e aggiungi il tempo, con una velocità di peggioramento per genotipo.
 
-**Soluzione.** `esercizi/stan/es30_tempo.stan`: per ogni genotipo un livello `u_g` e una velocità `v_g` (gerarchici), più un andamento medio per data.
+**Soluzione.** `esercizi/stan/es30_tempo.stan`: per ogni genotipo un livello `u_g` e una velocità `v_g` (gerarchici), più un andamento medio per data. È una versione semplificata del modello di Lee (2009): la velocità entra in modo lineare sulla scala logit invece che come curva logistica completa per genotipo.
 
 ```{r}
 d87 <- subset(lee.potatoblight, year == 1987 & y >= 1)

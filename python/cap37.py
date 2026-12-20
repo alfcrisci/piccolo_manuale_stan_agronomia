@@ -53,14 +53,14 @@ for nome in rss:
 
 # --- Stima con Stan e confronto ------------------------------------------------------------------
 fit_m = campiona(modello("37_mitscherlich"), lista, adapt_delta=0.99)
-fit_l = campiona(modello("37_lineare_plateau"), lista, adapt_delta=0.99)
+fit_l = campiona(modello("37_lineare_plateau"), lista, adapt_delta=0.99, max_treedepth=12)
 for nome, f in (("Mitscherlich", fit_m), ("lineare-plateau", fit_l)):
     rh = f.summary()["R_hat"].drop("lp__").dropna()
     print(f"{nome}: ", end="")
     diagnostica(f)
     print(f"  R-hat massimo: {rh.max():.4f}")
-print("Nota: il lineare-plateau tocca spesso max_treedepth (il gomito di fmin rende la "
-      "geometria difficile); stesse impostazioni e stessi numeri del capitolo.")
+# Il gomito del lineare-plateau richiede traiettorie lunghe: con max_treedepth = 10 oltre 600
+# iterazioni su 4000 toccano il limite; con 12 nessuna, a parità di stime (come nel capitolo).
 print(riassunto(fit_m, ["A0", "B0", "dose_95"]))
 print(riassunto(fit_l, ["a0", "plateau_kg"]))
 loo_m = az.loo(az.from_cmdstanpy(fit_m, log_likelihood="log_lik"))

@@ -15,7 +15,10 @@ verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni
 **Soluzione.** `esercizi/stan/es36_fissi.stan`: ogni genotipo ha una media con prior vaga, senza `m0` e `s_g`.
 
 ```{r}
-f_fix <- cmdstan_model("esercizi/stan/es36_fissi.stan")$sample(data = lista, seed = 123)
+lista <- list(N = nrow(dat), G = length(gen), B = 3, gen = as.integer(factor(dat$gen, gen)),
+              blk = as.integer(dat$block), testimone = testimone, y = dat$yield)  # come nel capitolo
+f_fix <- cmdstan_model("esercizi/stan/es36_fissi.stan")$sample(data = lista, seed = 123,
+                                                               adapt_delta = 0.95)
 ```
 
 **Risultato sui dati reali** (`agridat::scott.augmented`, kg/ha)

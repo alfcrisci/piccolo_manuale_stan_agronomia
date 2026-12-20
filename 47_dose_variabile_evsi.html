@@ -1,0 +1,1721 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="it" xml:lang="it"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.7.31">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>47&nbsp; Dose variabile e valore dell’informazione – Piccolo manuale di Stan per la ricerca agronomica</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./48_sensibilita_priori.html" rel="next">
+<link href="./46_fusione_sensori.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-e1a5c8363afafaef2c763b6775fbf3ca.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-852dfcc9e527ffa8b731a1b325fc693a.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "Nessun risultato",
+    "search-matching-documents-text": "documenti trovati",
+    "search-copy-link-title": "Copiare il link nella ricerca",
+    "search-hide-matches-text": "Nascondere i risultati aggiuntivi",
+    "search-more-match-text": "ci sono altri risultati in questo documento",
+    "search-more-matches-text": "ulteriori risultati in questo documento",
+    "search-clear-button-title": "Pulire",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancellare",
+    "search-submit-button-title": "Inviare",
+    "search-label": "Ricerca"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN") {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="nav-sidebar floating slimcontent quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Attiva/disattiva la barra laterale" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./41_risposte_correlate.html">Dalla stima alla decisione</a></li><li class="breadcrumb-item"><a href="./47_dose_variabile_evsi.html"><span class="chapter-number">47</span>&nbsp; <span class="chapter-title">Dose variabile e valore dell’informazione</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Attiva/disattiva la barra laterale" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Ricerca" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">Piccolo manuale di Stan per la ricerca agronomica</a> 
+        <div class="sidebar-tools-main">
+    <a href="./piccolo_manuale_stan_agronomia.pdf" title="Download PDF" class="quarto-navigation-tool px-1" aria-label="Download PDF"><i class="bi bi-file-pdf"></i></a>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Ricerca"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Introduzione</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./premessa.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Premessa: perché Stan nella ricerca agronomica</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./01_media.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Stimare media e deviazione standard</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./02_binomiale.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Proporzione binomiale: germinazione dei semi</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./03_regressione_robusta.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Regressione robusta con errori Student t</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./04_regressione.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Regressione lineare: resa e azoto</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05_regressione_multipla.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Regressione multipla in forma matriciale</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./06_anova_una_via.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">ANOVA a una via</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./07_anova_generica.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Blocchi randomizzati: il modello generico Y, X, K</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./08_confronti_multipli.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Confronti multipli bayesiani</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./09_intercetta_casuale.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Modello misto: blocchi come effetto casuale</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./10_split_plot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Split-plot</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./11_pendenze_casuali.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Pendenze casuali: la risposta all’azoto varia tra luoghi e anni</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12_logistica.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Regressione logistica: germinazione di Orobanche</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./13_conteggi.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Conteggi: Poisson e binomiale negativa</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./14_dose_risposta.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Dose-risposta log-logistica: ED50 e potenza relativa</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./15_trend_ar1.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Analisi di tendenza: trend lineare con errori AR(1)</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./16_controllo_modello.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Controllare il modello</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./17_misure_ripetute.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Misure ripetute nel tempo</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./18_logistica_mista.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Regressione logistica mista</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./19_poisson_misto.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Poisson misto: quadrato latino con conteggi</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./20_dose_risposta_mista.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Dose-risposta non lineare mista</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./21_multi_ambiente.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Prove multi-ambiente</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./22_spline.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Trend non lineare con spline penalizzate</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./23_punto_cambiamento.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Punto di cambiamento</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./24_trend_locale.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Trend locale lineare</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./25_trend_gerarchico.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Trend gerarchico: più stati</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./26_stabilita.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stabilità genotipo × ambiente: Finlay-Wilkinson e varianza di stabilità</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./27_spaziale.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Analisi spaziale di una prova di campo ed ereditabilità</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./28_azoto_plateau.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Risposta all’azoto e dose economicamente ottimale</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./29_beta.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Percentuali di malattia: regressione beta</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./30_ordinale.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Punteggi ordinali di resistenza</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./31_zero_inflazionata.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Conteggi con molti zeri: Poisson zero-inflazionata</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./32_germinazione_tempo.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">32</span>&nbsp; <span class="chapter-title">Tempo alla germinazione con dati censurati</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./33_ammi.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">33</span>&nbsp; <span class="chapter-title">AMMI bayesiano</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./34_regressione_clima.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">34</span>&nbsp; <span class="chapter-title">Regressione congiunta con una covariata climatica</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./35_alfa_lattice.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">35</span>&nbsp; <span class="chapter-title">Disegno alfa-lattice: blocchi incompleti</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./36_augmented.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">36</span>&nbsp; <span class="chapter-title">Disegno aumentato: testimoni ripetuti e linee nuove</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./37_mitscherlich.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">37</span>&nbsp; <span class="chapter-title">Mitscherlich e lineare-plateau a confronto</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./38_meta_analisi.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">38</span>&nbsp; <span class="chapter-title">Meta-analisi bayesiana di più prove</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./39_priori_informative.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">39</span>&nbsp; <span class="chapter-title">Priors da un esperimento precedente</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./40_numerosita.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">40</span>&nbsp; <span class="chapter-title">Numerosità campionaria per simulazione</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Dalla stima alla decisione</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Attiva/disattiva sezione">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./41_risposte_correlate.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">41</span>&nbsp; <span class="chapter-title">Più risposte insieme: resa e proteina</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./42_decisione_economica.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">42</span>&nbsp; <span class="chapter-title">Dalla posteriori alla decisione: margine e rischio</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./43_dati_mancanti.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">43</span>&nbsp; <span class="chapter-title">Dati mancanti non casuali</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./44_causalita.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">44</span>&nbsp; <span class="chapter-title">Effetti causali: randomizzare o aggiustare</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./45_kriging_suolo.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">45</span>&nbsp; <span class="chapter-title">Mappare il suolo: processo gaussiano e validazione a blocchi</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./46_fusione_sensori.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">46</span>&nbsp; <span class="chapter-title">Più sensori, una misura: errore di misura</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./47_dose_variabile_evsi.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">47</span>&nbsp; <span class="chapter-title">Dose variabile e valore dell’informazione</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./48_sensibilita_priori.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">48</span>&nbsp; <span class="chapter-title">Sensibilità alle priors e robustezza</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Esercizi svolti</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Attiva/disattiva sezione">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es01.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">49</span>&nbsp; <span class="chapter-title">Esercizio 1 — La media e la sua incertezza</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es02.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">50</span>&nbsp; <span class="chapter-title">Esercizio 2 — Una proporzione: la binomiale</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es03.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">51</span>&nbsp; <span class="chapter-title">Esercizio 3 — Regressione robusta con errori Student t</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es04.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">52</span>&nbsp; <span class="chapter-title">Esercizio 4 — Regressione lineare semplice</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es05.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">53</span>&nbsp; <span class="chapter-title">Esercizio 5 — Regressione multipla</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es06.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">54</span>&nbsp; <span class="chapter-title">Esercizio 6 — ANOVA a una via</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es07.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">55</span>&nbsp; <span class="chapter-title">Esercizio 7 — ANOVA con un modello generico</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es08.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">56</span>&nbsp; <span class="chapter-title">Esercizio 8 — Confronti multipli</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es09.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">57</span>&nbsp; <span class="chapter-title">Esercizio 9 — Modello a intercetta casuale</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es10.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">58</span>&nbsp; <span class="chapter-title">Esercizio 10 — Split-plot</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es11.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">59</span>&nbsp; <span class="chapter-title">Esercizio 11 — Pendenze casuali</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es12.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">60</span>&nbsp; <span class="chapter-title">Esercizio 12 — Regressione logistica</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es13.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">61</span>&nbsp; <span class="chapter-title">Esercizio 13 — Conteggi: Poisson e binomiale negativa</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es14.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">62</span>&nbsp; <span class="chapter-title">Esercizio 14 — Dose-risposta</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es15.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">63</span>&nbsp; <span class="chapter-title">Esercizio 15 — Trend con errori AR(1)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es16.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">64</span>&nbsp; <span class="chapter-title">Esercizio 16 — Controllare il modello</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es17.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">65</span>&nbsp; <span class="chapter-title">Esercizio 17 — Misure ripetute</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es18.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">66</span>&nbsp; <span class="chapter-title">Esercizio 18 — Logistica a effetti misti</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es19.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">67</span>&nbsp; <span class="chapter-title">Esercizio 19 — Conteggi con effetti casuali</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es20.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">68</span>&nbsp; <span class="chapter-title">Esercizio 20 — Dose-risposta a effetti misti</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es21.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">69</span>&nbsp; <span class="chapter-title">Esercizio 21 — Prove multi-ambiente</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es22.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">70</span>&nbsp; <span class="chapter-title">Esercizio 22 — Spline penalizzate</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es23.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">71</span>&nbsp; <span class="chapter-title">Esercizio 23 — Punto di cambiamento</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es24.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">72</span>&nbsp; <span class="chapter-title">Esercizio 24 — Trend locale lineare</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es25.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">73</span>&nbsp; <span class="chapter-title">Esercizio 25 — Trend gerarchico</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es26.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">74</span>&nbsp; <span class="chapter-title">Esercizio 26 — Stabilità (Finlay-Wilkinson e Shukla)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es27.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">75</span>&nbsp; <span class="chapter-title">Esercizio 27 — Modelli spaziali</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es28.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">76</span>&nbsp; <span class="chapter-title">Esercizio 28 — Risposta all’azoto con plateau</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es29.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">77</span>&nbsp; <span class="chapter-title">Esercizio 29 — Proporzioni continue: la regressione beta</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es30.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">78</span>&nbsp; <span class="chapter-title">Esercizio 30 — Punteggi ordinali</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es31.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">79</span>&nbsp; <span class="chapter-title">Esercizio 31 — Conteggi con molti zeri</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es32.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">80</span>&nbsp; <span class="chapter-title">Esercizio 32 — Tempo alla germinazione</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es33.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">81</span>&nbsp; <span class="chapter-title">Esercizio 33 — AMMI bayesiano</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es34.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">82</span>&nbsp; <span class="chapter-title">Esercizio 34 — Regressione congiunta con il clima</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es35.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">83</span>&nbsp; <span class="chapter-title">Esercizio 35 — Alfa-lattice</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es36.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">84</span>&nbsp; <span class="chapter-title">Esercizio 36 — Disegni aumentati</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es37.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">85</span>&nbsp; <span class="chapter-title">Esercizio 37 — Mitscherlich e lineare-plateau</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es38.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">86</span>&nbsp; <span class="chapter-title">Esercizio 38 — Meta-analisi</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es39.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">87</span>&nbsp; <span class="chapter-title">Esercizio 39 — Priors informative</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es40.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">88</span>&nbsp; <span class="chapter-title">Esercizio 40 — Numerosità campionaria</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es41.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">89</span>&nbsp; <span class="chapter-title">Esercizio 41 — Più risposte insieme: resa e proteina</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es42.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">90</span>&nbsp; <span class="chapter-title">Esercizio 42 — Dalla posteriori alla decisione</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es43.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">91</span>&nbsp; <span class="chapter-title">Esercizio 43 — Dati mancanti non casuali</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es44.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">92</span>&nbsp; <span class="chapter-title">Esercizio 44 — Effetti causali: randomizzare o aggiustare</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es45.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">93</span>&nbsp; <span class="chapter-title">Esercizio 45 — Mappare il suolo: processo gaussiano e validazione a blocchi</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es46.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">94</span>&nbsp; <span class="chapter-title">Esercizio 46 — Più sensori, una misura: errore di misura</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es47.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">95</span>&nbsp; <span class="chapter-title">Esercizio 47 — Dose variabile e valore dell’informazione</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es48.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">96</span>&nbsp; <span class="chapter-title">Esercizio 48 — Sensibilità alle priors</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Appendici</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Attiva/disattiva sezione">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./appendice_python.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">A</span>&nbsp; <span class="chapter-title">Da R a Python</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./autori.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Gli autori</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Indice</h2>
+   
+  <ul>
+  <li><a href="#dati" id="toc-dati" class="nav-link active" data-scroll-target="#dati"><span class="header-section-number">47.1</span> Dati</a></li>
+  <li><a href="#modello-stan" id="toc-modello-stan" class="nav-link" data-scroll-target="#modello-stan"><span class="header-section-number">47.2</span> Modello Stan</a></li>
+  <li><a href="#stima" id="toc-stima" class="nav-link" data-scroll-target="#stima"><span class="header-section-number">47.3</span> Stima</a></li>
+  <li><a href="#dalla-posteriori-alla-dose" id="toc-dalla-posteriori-alla-dose" class="nav-link" data-scroll-target="#dalla-posteriori-alla-dose"><span class="header-section-number">47.4</span> Dalla posteriori alla dose</a></li>
+  <li><a href="#il-guadagno-della-dose-variabile-draw-per-draw" id="toc-il-guadagno-della-dose-variabile-draw-per-draw" class="nav-link" data-scroll-target="#il-guadagno-della-dose-variabile-draw-per-draw"><span class="header-section-number">47.5</span> Il guadagno della dose variabile, draw per draw</a></li>
+  <li><a href="#il-valore-dellinformazione-campionaria" id="toc-il-valore-dellinformazione-campionaria" class="nav-link" data-scroll-target="#il-valore-dellinformazione-campionaria"><span class="header-section-number">47.6</span> Il valore dell’informazione campionaria</a></li>
+  <li><a href="#bayesiano-e-frequentista-a-confronto" id="toc-bayesiano-e-frequentista-a-confronto" class="nav-link" data-scroll-target="#bayesiano-e-frequentista-a-confronto"><span class="header-section-number">47.7</span> Bayesiano e frequentista a confronto</a></li>
+  <li><a href="#il-grafico" id="toc-il-grafico" class="nav-link" data-scroll-target="#il-grafico"><span class="header-section-number">47.8</span> Il grafico</a></li>
+  <li><a href="#esercizio" id="toc-esercizio" class="nav-link" data-scroll-target="#esercizio"><span class="header-section-number">47.9</span> Esercizio</a></li>
+  <li><a href="#prompt-ai" id="toc-prompt-ai" class="nav-link" data-scroll-target="#prompt-ai"><span class="header-section-number">47.10</span> Prompt AI</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content page-columns page-full" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./41_risposte_correlate.html">Dalla stima alla decisione</a></li><li class="breadcrumb-item"><a href="./47_dose_variabile_evsi.html"><span class="chapter-number">47</span>&nbsp; <span class="chapter-title">Dose variabile e valore dell’informazione</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">47</span>&nbsp; <span class="chapter-title">Dose variabile e valore dell’informazione</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p><strong>Dati simulati:</strong> <code>dati/47_prove_dose.csv</code> (con <code>dati/45_suolo_campioni.csv</code> e <code>dati/45_griglia.csv</code> per l’ultima parte), generati a partire da dati di campo di M. Napoli (DAGRI, Università di Firenze): realistici, ma non sono dati sperimentali reali.</p>
+<p><strong>Idee nuove:</strong> <em>curve di risposta quadratiche gerarchiche per zona; dalla posteriori alla dose che massimizza il margine atteso; confronto con la migliore dose uniforme draw per draw; valore atteso dell’informazione campionaria (EVSI): conviene prelevare un altro campione?</em></p>
+<p><span class="math display">\[y_{i} = a_{z} + b_{z}\,n_i - g_{z}\,n_i^2 + u_{z,k} + \varepsilon_i, \qquad n = N/100, \qquad (a_z, b_z, \log g_z) \text{ gerarchici}\]</span></p>
+<p><span class="math display">\[M_z(N) = P \cdot E[y_z(N) \mid \text{dati}] - C_N \cdot N\]</span></p>
+<section id="dati" class="level2" data-number="47.1">
+<h2 data-number="47.1" class="anchored" data-anchor-id="dati"><span class="header-section-number">47.1</span> Dati</h2>
+<p>Quattro zone di gestione dello stesso campo di frumento duro. In ogni zona sei dosi di azoto (0–200 kg/ha, passo 40) in quattro blocchi: 96 parcelle con dosi randomizzate. Le sigle dei trattamenti sono quelle dei capitoli 41–44: <strong>FR</strong> è la dose fissa uniforme aziendale (180 kg/ha, riferimento), <strong>VR</strong> la dose variabile (qui: una dose per zona), <strong>ZR</strong> la dose ridotta (70 kg/ha). Costi operativi: FR 12 €/ha, VR 35 €/ha.</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(cmdstanr); <span class="fu">library</span>(posterior)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>prove <span class="ot">&lt;-</span> <span class="fu">read.csv</span>(<span class="st">"dati/47_prove_dose.csv"</span>)</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="fu">round</span>(<span class="fu">tapply</span>(prove<span class="sc">$</span>resa_t_ha, <span class="fu">list</span>(<span class="at">zona =</span> prove<span class="sc">$</span>zona, <span class="at">N =</span> prove<span class="sc">$</span>n_kg_ha), mean), <span class="dv">2</span>)</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>    N
+zona    0   40   80  120  160  200
+   1 4.46 5.20 5.53 5.90 5.94 5.83
+   2 4.61 5.28 5.98 6.16 5.96 6.11
+   3 4.69 5.55 6.18 6.37 6.64 6.44
+   4 5.00 6.02 6.34 6.76 6.82 6.83</code></pre>
+</div>
+</div>
+<p>Le zone differiscono soprattutto nel livello: a dose zero la zona 4 produce circa mezza tonnellata più della zona 1. Le curve però hanno forma simile, con il massimo osservato tra 120 e 200 kg/ha. La domanda è se queste differenze giustifichino una dose diversa per zona, e quanto valga farlo.</p>
+</section>
+<section id="modello-stan" class="level2" data-number="47.2">
+<h2 data-number="47.2" class="anchored" data-anchor-id="modello-stan"><span class="header-section-number">47.2</span> Modello Stan</h2>
+<div class="cell">
+<div class="cell-output cell-output-stdout">
+<pre><code>// Capitolo 47 - Curve di risposta all'azoto quadratiche per zona, gerarchiche.
+// resa = a_z + b_z * n - g_z * n^2 + blocco, con n = N / 100 (kg/ha / 100).
+// I blocchi sono annidati nelle zone: 4 blocchi per zona, a somma zero entro zona,
+// cosi' non si confondono con l'intercetta di zona.
+data {
+  int&lt;lower=1&gt; N;
+  int&lt;lower=2&gt; Z;                                 // zone
+  int&lt;lower=2&gt; B;                                 // blocchi per zona
+  array[N] int&lt;lower=1, upper=Z&gt; zona;
+  array[N] int&lt;lower=1, upper=B&gt; blocco;
+  vector&lt;lower=0&gt;[N] n100;                        // dose di N / 100
+  vector[N] y;                                    // resa, t/ha
+}
+parameters {
+  real a_mu;
+  real b_mu;
+  real&lt;lower=0&gt; g_mu;
+  real&lt;lower=0&gt; tau_a;
+  real&lt;lower=0&gt; tau_b;
+  real&lt;lower=0&gt; tau_g;
+  vector[Z] z_a;
+  vector[Z] z_b;
+  vector[Z] z_g;
+  real&lt;lower=0&gt; tau_blocco;
+  array[Z] sum_to_zero_vector[B] z_blocco;
+  real&lt;lower=0&gt; sigma;
+}
+transformed parameters {
+  vector[Z] a = a_mu + tau_a * z_a;               // resa a dose zero, t/ha
+  vector[Z] b = b_mu + tau_b * z_b;               // pendenza iniziale
+  vector[Z] g = g_mu * exp(tau_g * z_g);          // curvatura, positiva
+  matrix[Z, B] u_blocco;
+  for (z in 1:Z) u_blocco[z] = tau_blocco * z_blocco[z]';
+}
+model {
+  vector[N] m;
+  for (i in 1:N)
+    m[i] = a[zona[i]] + b[zona[i]] * n100[i] - g[zona[i]] * square(n100[i])
+           + u_blocco[zona[i], blocco[i]];
+  a_mu ~ normal(5, 2);
+  b_mu ~ normal(1.7, 0.7);
+  g_mu ~ normal(0.65, 0.3);
+  tau_a ~ normal(0, 0.8);
+  tau_b ~ normal(0, 0.5);
+  tau_g ~ normal(0, 0.3);
+  z_a ~ std_normal();
+  z_b ~ std_normal();
+  z_g ~ std_normal();
+  tau_blocco ~ normal(0, 0.3);
+  for (z in 1:Z) z_blocco[z] ~ std_normal();
+  sigma ~ normal(0, 0.4);
+  y ~ normal(m, sigma);
+}
+generated quantities {
+  // dose di massima resa per zona (kg/ha), limitata alle dosi provate 0-200
+  vector[Z] n_max_resa;
+  vector[N] log_lik;
+  for (z in 1:Z) n_max_resa[z] = fmin(200, fmax(0, 100 * b[z] / (2 * g[z])));
+  for (i in 1:N)
+    log_lik[i] = normal_lpdf(y[i] | a[zona[i]] + b[zona[i]] * n100[i]
+                                    - g[zona[i]] * square(n100[i])
+                                    + u_blocco[zona[i], blocco[i]], sigma);
+}</code></pre>
+</div>
+</div>
+</section>
+<section id="stima" class="level2" data-number="47.3">
+<h2 data-number="47.3" class="anchored" data-anchor-id="stima"><span class="header-section-number">47.3</span> Stima</h2>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>fit <span class="ot">&lt;-</span> <span class="fu">cmdstan_model</span>(<span class="st">"stan/47_dose_variabile.stan"</span>)<span class="sc">$</span><span class="fu">sample</span>(</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">data =</span> <span class="fu">list</span>(<span class="at">N =</span> <span class="fu">nrow</span>(prove), <span class="at">Z =</span> <span class="dv">4</span>, <span class="at">B =</span> <span class="dv">4</span>, <span class="at">zona =</span> prove<span class="sc">$</span>zona, <span class="at">blocco =</span> prove<span class="sc">$</span>blocco,</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>              <span class="at">n100 =</span> prove<span class="sc">$</span>n_kg_ha <span class="sc">/</span> <span class="dv">100</span>, <span class="at">y =</span> prove<span class="sc">$</span>resa_t_ha),</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">chains =</span> <span class="dv">4</span>, <span class="at">parallel_chains =</span> <span class="dv">4</span>, <span class="at">seed =</span> <span class="dv">123</span>, <span class="at">refresh =</span> <span class="dv">0</span>, <span class="at">adapt_delta =</span> <span class="fl">0.99</span>)</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Running MCMC with 4 parallel chains...</code></pre>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Chain 1 finished in 11.2 seconds.
+Chain 2 finished in 13.0 seconds.
+Chain 3 finished in 12.3 seconds.
+Chain 4 finished in 13.2 seconds.
+
+All 4 chains finished successfully.
+Mean chain execution time: 12.5 seconds.
+Total execution time: 17.6 seconds.</code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>fit<span class="sc">$</span><span class="fu">diagnostic_summary</span>()</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>$num_divergent
+[1] 0 0 0 0
+
+$num_max_treedepth
+[1] 0 0 0 0
+
+$ebfmi
+[1] 0.6767097 0.7907978 0.7693226 0.7856579</code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb9"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>fit<span class="sc">$</span><span class="fu">summary</span>(<span class="fu">c</span>(<span class="st">"a"</span>, <span class="st">"b"</span>, <span class="st">"g"</span>, <span class="st">"tau_a"</span>, <span class="st">"tau_b"</span>, <span class="st">"tau_g"</span>, <span class="st">"sigma"</span>, <span class="st">"n_max_resa"</span>))</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 20 × 10
+   variable          mean   median     sd    mad       q5     q95  rhat ess_bulk
+   &lt;chr&gt;            &lt;dbl&gt;    &lt;dbl&gt;  &lt;dbl&gt;  &lt;dbl&gt;    &lt;dbl&gt;   &lt;dbl&gt; &lt;dbl&gt;    &lt;dbl&gt;
+ 1 a[1]            4.44     4.44   0.0716 0.0722  4.32e+0   4.55  1.00     3549.
+ 2 a[2]            4.62     4.61   0.0683 0.0684  4.51e+0   4.73  1.00     4254.
+ 3 a[3]            4.77     4.77   0.0703 0.0715  4.65e+0   4.88  1.00     3870.
+ 4 a[4]            5.08     5.09   0.0702 0.0693  4.97e+0   5.20  1.00     4224.
+ 5 b[1]            2.03     2.04   0.125  0.121   1.83e+0   2.23  1.00     3294.
+ 6 b[2]            2.07     2.07   0.116  0.110   1.88e+0   2.27  1.00     3898.
+ 7 b[3]            2.20     2.19   0.123  0.122   2.00e+0   2.41  1.000    3600.
+ 8 b[4]            2.18     2.18   0.122  0.120   1.99e+0   2.39  1.000    3789.
+ 9 g[1]            0.674    0.675  0.0572 0.0561  5.80e-1   0.766 1.00     3578.
+10 g[2]            0.684    0.684  0.0539 0.0510  5.96e-1   0.773 1.00     3878.
+11 g[3]            0.672    0.672  0.0558 0.0544  5.81e-1   0.764 1.000    3992.
+12 g[4]            0.664    0.664  0.0562 0.0555  5.71e-1   0.756 1.000    3740.
+13 tau_a           0.416    0.358  0.216  0.157   1.81e-1   0.851 1.000    1783.
+14 tau_b           0.162    0.130  0.131  0.0964  2.03e-2   0.415 1.00     1630.
+15 tau_g           0.0763   0.0559 0.0737 0.0531  5.06e-3   0.215 1.00     1775.
+16 sigma           0.182    0.181  0.0152 0.0151  1.59e-1   0.209 1.00     3589.
+17 n_max_resa[1] 151.     151.     6.08   5.90    1.42e+2 162.    1.00     3976.
+18 n_max_resa[2] 152.     152.     5.87   5.68    1.43e+2 162.    1.00     4421.
+19 n_max_resa[3] 164.     163.     6.82   6.51    1.53e+2 175.    1.00     4431.
+20 n_max_resa[4] 165.     164.     7.22   6.87    1.54e+2 178.    1.000    3871.
+# ℹ 1 more variable: ess_tail &lt;dbl&gt;</code></pre>
+</div>
+</div>
+<p>Nessuna transizione divergente (con <code>adapt_delta = 0.99</code>); E-BFMI tra 0,68 e 0,79; R-hat massimo 1,003; ESS minimo 1.028 (bulk) e 1.150 (coda).</p>
+<table class="table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Zona</th>
+<th><span class="math inline">\(a_z\)</span> (t/ha)</th>
+<th><span class="math inline">\(b_z\)</span></th>
+<th><span class="math inline">\(g_z\)</span></th>
+<th>Dose di massima resa (kg/ha), 90%</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>4,44</td>
+<td>2,03</td>
+<td>0,67</td>
+<td>151 (142 … 162)</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>4,62</td>
+<td>2,07</td>
+<td>0,68</td>
+<td>152 (143 … 162)</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>4,77</td>
+<td>2,20</td>
+<td>0,67</td>
+<td>164 (153 … 175)</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>5,08</td>
+<td>2,18</td>
+<td>0,66</td>
+<td>165 (154 … 178)</td>
+</tr>
+</tbody>
+</table>
+<p>Le zone si separano nell’intercetta (<span class="math inline">\(\tau_a\)</span> = 0,42), molto meno nella pendenza (<span class="math inline">\(\tau_b\)</span> = 0,16, con intervallo al 90% da 0,02 a 0,42) e quasi per nulla nella curvatura (<span class="math inline">\(\tau_g\)</span> = 0,08). È la prima lezione: <strong>una zona più produttiva non è una zona che risponde diversamente all’azoto.</strong> Le mappe di suolo e di resa (capitolo 45 e i suoi esercizi) indicano dove il campo produce di più, non dove serve più azoto. Per saperlo servono dosi randomizzate in ogni zona, come qui.</p>
+<p>I blocchi sono annidati nelle zone: il blocco 1 della zona 1 non è il blocco 1 della zona 2. Il modello ha quindi 16 effetti di blocco, a somma zero entro ciascuna zona, così che non si confondano con l’intercetta <span class="math inline">\(a_z\)</span>.</p>
+</section>
+<section id="dalla-posteriori-alla-dose" class="level2" data-number="47.4">
+<h2 data-number="47.4" class="anchored" data-anchor-id="dalla-posteriori-alla-dose"><span class="header-section-number">47.4</span> Dalla posteriori alla dose</h2>
+<p>Prezzo della granella P = 260 €/t, costo dell’azoto C<sub>N</sub> = 1,20 €/kg, dosi candidate da 0 a 200 kg/ha con passo 10. Per ogni draw, zona e dose calcoliamo il margine; poi scegliamo la dose che massimizza il margine <strong>atteso</strong>.</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>P <span class="ot">&lt;-</span> <span class="dv">260</span>; CN <span class="ot">&lt;-</span> <span class="fl">1.20</span>; dosi <span class="ot">&lt;-</span> <span class="fu">seq</span>(<span class="dv">0</span>, <span class="dv">200</span>, <span class="at">by =</span> <span class="dv">10</span>)</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>a <span class="ot">&lt;-</span> fit<span class="sc">$</span><span class="fu">draws</span>(<span class="st">"a"</span>, <span class="at">format =</span> <span class="st">"matrix"</span>); b <span class="ot">&lt;-</span> fit<span class="sc">$</span><span class="fu">draws</span>(<span class="st">"b"</span>, <span class="at">format =</span> <span class="st">"matrix"</span>)</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>g <span class="ot">&lt;-</span> fit<span class="sc">$</span><span class="fu">draws</span>(<span class="st">"g"</span>, <span class="at">format =</span> <span class="st">"matrix"</span>)</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>margine <span class="ot">&lt;-</span> <span class="fu">array</span>(<span class="cn">NA</span>, <span class="fu">c</span>(<span class="fu">nrow</span>(a), <span class="dv">4</span>, <span class="fu">length</span>(dosi)))           <span class="co"># draw x zona x dose, €/ha</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (z <span class="cf">in</span> <span class="dv">1</span><span class="sc">:</span><span class="dv">4</span>) <span class="cf">for</span> (j <span class="cf">in</span> <span class="fu">seq_along</span>(dosi)) {</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>  n <span class="ot">&lt;-</span> dosi[j] <span class="sc">/</span> <span class="dv">100</span></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>  margine[, z, j] <span class="ot">&lt;-</span> P <span class="sc">*</span> (a[, z] <span class="sc">+</span> b[, z] <span class="sc">*</span> n <span class="sc">-</span> g[, z] <span class="sc">*</span> n<span class="sc">^</span><span class="dv">2</span>) <span class="sc">-</span> CN <span class="sc">*</span> dosi[j]</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>atteso <span class="ot">&lt;-</span> <span class="fu">apply</span>(margine, <span class="fu">c</span>(<span class="dv">2</span>, <span class="dv">3</span>), mean)                      <span class="co"># zona x dose</span></span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>dose_vr <span class="ot">&lt;-</span> dosi[<span class="fu">apply</span>(atteso, <span class="dv">1</span>, which.max)]                 <span class="co"># dose VR per zona</span></span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>dose_unif <span class="ot">&lt;-</span> dosi[<span class="fu">which.max</span>(<span class="fu">colMeans</span>(atteso))]               <span class="co"># migliore dose uniforme (zone di pari area)</span></span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>dose_vr; dose_unif</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 120 120 130 130</code></pre>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 120</code></pre>
+</div>
+</div>
+</section>
+<section id="il-guadagno-della-dose-variabile-draw-per-draw" class="level2" data-number="47.5">
+<h2 data-number="47.5" class="anchored" data-anchor-id="il-guadagno-della-dose-variabile-draw-per-draw"><span class="header-section-number">47.5</span> Il guadagno della dose variabile, draw per draw</h2>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>guadagno <span class="ot">&lt;-</span> <span class="fu">rowMeans</span>(<span class="fu">sapply</span>(<span class="dv">1</span><span class="sc">:</span><span class="dv">4</span>, <span class="cf">function</span>(z)</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>  margine[, z, dosi <span class="sc">==</span> dose_vr[z]] <span class="sc">-</span> margine[, z, dosi <span class="sc">==</span> dose_unif]))   <span class="co"># €/ha, per draw</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">media =</span> <span class="fu">mean</span>(guadagno), <span class="fu">quantile</span>(guadagno, <span class="fu">c</span>(<span class="fl">0.05</span>, <span class="fl">0.5</span>, <span class="fl">0.95</span>)),</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">P_positivo =</span> <span class="fu">mean</span>(guadagno <span class="sc">&gt;</span> <span class="dv">0</span>), <span class="at">P_oltre_23 =</span> <span class="fu">mean</span>(guadagno <span class="sc">&gt;</span> <span class="dv">23</span>))</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>     media         5%        50%        95% P_positivo P_oltre_23 
+ 0.7263149 -0.2874482  0.7259806  1.7167724  0.8877500  0.0000000 </code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>fr <span class="ot">&lt;-</span> <span class="fu">rowMeans</span>(<span class="fu">sapply</span>(<span class="dv">1</span><span class="sc">:</span><span class="dv">4</span>, <span class="cf">function</span>(z) margine[, z, dosi <span class="sc">==</span> <span class="dv">180</span>] <span class="sc">-</span> margine[, z, dosi <span class="sc">==</span> dose_unif]))</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">FR_meno_uniforme =</span> <span class="fu">mean</span>(fr), <span class="at">P_FR_peggio =</span> <span class="fu">mean</span>(fr <span class="sc">&lt;</span> <span class="dv">0</span>))</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>FR_meno_uniforme      P_FR_peggio 
+       -56.40155          1.00000 </code></pre>
+</div>
+</div>
+<p>La dose VR è 120 kg/ha nelle zone 1 e 2 e 130 nelle zone 3 e 4; la migliore dose uniforme è 120 kg/ha. Le dosi economiche stanno 30–35 kg/ha sotto quelle di massima resa: l’ultimo chilo di azoto costa più della granella che produce.</p>
+<table class="table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th>Media</th>
+<th>Intervallo al 90%</th>
+<th>P(&gt; 0)</th>
+<th>P(&gt; 23 €/ha)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Guadagno VR − migliore uniforme (€/ha)</td>
+<td>0,73</td>
+<td>−0,29 … 1,72</td>
+<td>0,89</td>
+<td>0,00</td>
+</tr>
+<tr class="even">
+<td>FR (180 kg/ha) − migliore uniforme (€/ha)</td>
+<td>−56,4</td>
+<td></td>
+<td>0,00</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Il guadagno atteso non è la prova.</strong> La dose VR massimizza il margine atteso zona per zona; la dose uniforme è un caso particolare di VR (la stessa dose ovunque). Quindi il guadagno atteso della VR è maggiore o uguale a zero <em>per costruzione</em>, qualunque siano i dati. La quantità informativa è un’altra: per ogni draw confrontiamo il margine delle due scelte fissate e contiamo quante volte la VR vince. Succede nell’89% dei draw: nell’11% la prescrizione variabile, fatta con questi dati, perde.</p>
+<p><strong>Il guadagno è minuscolo.</strong> In media la VR guadagna 0,73 €/ha, perché le risposte delle zone sono quasi uguali. Il costo operativo in più della VR (35 contro 12 €/ha, cioè 23 €/ha) non viene mai coperto: in nessun draw il guadagno supera 23 €/ha. Con questi dati la VR non conviene. È un risultato, non un fallimento: l’eterogeneità di risposta va misurata prima di comprare la tecnologia per sfruttarla.</p>
+<p><strong>Il denaro sta nel livello della dose.</strong> La dose fissa aziendale di 180 kg/ha perde 56 €/ha rispetto alla migliore dose uniforme, in tutti i draw. Correggere la dose media vale quasi ottanta volte più che differenziarla.</p>
+</section>
+<section id="il-valore-dellinformazione-campionaria" class="level2" data-number="47.6">
+<h2 data-number="47.6" class="anchored" data-anchor-id="il-valore-dellinformazione-campionaria"><span class="header-section-number">47.6</span> Il valore dell’informazione campionaria</h2>
+<p>Torniamo alla mappa del SOC del capitolo 45 e facciamo una domanda diversa: <strong>conviene prelevare un altro campione di suolo, e dove?</strong> Una mappa più precisa vale qualcosa solo se può cambiare una decisione. Il valore atteso dell’informazione campionaria (EVSI) lo misura in euro.</p>
+<p>La decisione, per ogni cella da 0,2 ha, è correggere il suolo (48 €/ha) oppure no; se non si corregge e il SOC vero è sotto 15 g/kg si perdono 175 €/ha. Un nuovo campione costa 4,50 €. Sono parametri di esempio, dichiarati, diversi da quelli dell’azoto: servono a mostrare il metodo. In ogni cella si sceglie l’azione con la perdita attesa minore: <span class="math inline">\(\min(48 \cdot 0{,}2;\ 175 \cdot 0{,}2 \cdot P(\text{SOC} &lt; 15))\)</span>.</p>
+<p>Il calcolo è una <em>analisi preposteriore</em>, per un singolo nuovo punto. Per ogni cella candidata: (1) la misura che otterremmo è ancora incerta, ma sappiamo come è distribuita: normale, con la media e la varianza predittive del processo gaussiano; (2) per ciascuno dei 399 valori possibili (i quantili di quella normale) aggiorniamo la mappa intera con le formule del kriging e ricalcoliamo la perdita minima; (3) la media di queste perdite, tolta dalla perdita di oggi, è l’EVSI lordo. Togliendo il costo del campione si ottiene l’EVSI netto.</p>
+<p>Un’approssimazione va dichiarata: i parametri del processo gaussiano sono fissati alla loro media a posteriori (<em>plug-in</em>), invece di integrare la loro incertezza come nel capitolo 45. E si valuta un solo campione alla volta, non un piano di più campioni.</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb18"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>campioni <span class="ot">&lt;-</span> <span class="fu">read.csv</span>(<span class="st">"dati/45_suolo_campioni.csv"</span>); griglia <span class="ot">&lt;-</span> <span class="fu">read.csv</span>(<span class="st">"dati/45_griglia.csv"</span>)</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>fit_gp <span class="ot">&lt;-</span> <span class="fu">cmdstan_model</span>(<span class="st">"stan/45_kriging_suolo.stan"</span>)<span class="sc">$</span><span class="fu">sample</span>(</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">data =</span> <span class="fu">list</span>(<span class="at">N =</span> <span class="fu">nrow</span>(campioni), <span class="at">coord =</span> <span class="fu">as.matrix</span>(campioni[, <span class="fu">c</span>(<span class="st">"x_m"</span>, <span class="st">"y_m"</span>)]),</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>              <span class="at">y =</span> campioni<span class="sc">$</span>soc_g_kg),</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">chains =</span> <span class="dv">4</span>, <span class="at">parallel_chains =</span> <span class="dv">4</span>, <span class="at">seed =</span> <span class="dv">123</span>, <span class="at">refresh =</span> <span class="dv">0</span>)</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Running MCMC with 4 parallel chains...</code></pre>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Chain 4 finished in 11.0 seconds.
+Chain 1 finished in 11.4 seconds.
+Chain 3 finished in 11.3 seconds.
+Chain 2 finished in 12.8 seconds.
+
+All 4 chains finished successfully.
+Mean chain execution time: 11.6 seconds.
+Total execution time: 13.1 seconds.</code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb21"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>th <span class="ot">&lt;-</span> <span class="fu">colMeans</span>(fit_gp<span class="sc">$</span><span class="fu">draws</span>(<span class="fu">c</span>(<span class="st">"mu"</span>, <span class="st">"eta"</span>, <span class="st">"rho"</span>, <span class="st">"sigma"</span>), <span class="at">format =</span> <span class="st">"matrix"</span>))  <span class="co"># plug-in</span></span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>xo <span class="ot">&lt;-</span> <span class="fu">as.matrix</span>(campioni[, <span class="fu">c</span>(<span class="st">"x_m"</span>, <span class="st">"y_m"</span>)]); xg <span class="ot">&lt;-</span> <span class="fu">as.matrix</span>(griglia[, <span class="fu">c</span>(<span class="st">"x_m"</span>, <span class="st">"y_m"</span>)])</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>distanze <span class="ot">&lt;-</span> <span class="cf">function</span>(A, B) <span class="fu">sqrt</span>(<span class="fu">outer</span>(A[, <span class="dv">1</span>], B[, <span class="dv">1</span>], <span class="st">"-"</span>)<span class="sc">^</span><span class="dv">2</span> <span class="sc">+</span> <span class="fu">outer</span>(A[, <span class="dv">2</span>], B[, <span class="dv">2</span>], <span class="st">"-"</span>)<span class="sc">^</span><span class="dv">2</span>)</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>cov_exp <span class="ot">&lt;-</span> <span class="cf">function</span>(D) th[<span class="st">"eta"</span>]<span class="sc">^</span><span class="dv">2</span> <span class="sc">*</span> <span class="fu">exp</span>(<span class="sc">-</span>D <span class="sc">/</span> th[<span class="st">"rho"</span>])</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>K_oo <span class="ot">&lt;-</span> <span class="fu">cov_exp</span>(<span class="fu">distanze</span>(xo, xo)) <span class="sc">+</span> <span class="fu">diag</span>(th[<span class="st">"sigma"</span>]<span class="sc">^</span><span class="dv">2</span>, <span class="fu">nrow</span>(xo))</span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>K_go <span class="ot">&lt;-</span> <span class="fu">cov_exp</span>(<span class="fu">distanze</span>(xg, xo))</span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>m0 <span class="ot">&lt;-</span> <span class="fu">drop</span>(th[<span class="st">"mu"</span>] <span class="sc">+</span> K_go <span class="sc">%*%</span> <span class="fu">solve</span>(K_oo, campioni<span class="sc">$</span>soc_g_kg <span class="sc">-</span> th[<span class="st">"mu"</span>]))   <span class="co"># media a priori del campione</span></span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a>C0 <span class="ot">&lt;-</span> <span class="fu">cov_exp</span>(<span class="fu">distanze</span>(xg, xg)) <span class="sc">-</span> K_go <span class="sc">%*%</span> <span class="fu">solve</span>(K_oo, <span class="fu">t</span>(K_go))            <span class="co"># covarianza del SOC latente</span></span>
+<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a><span class="co"># decisione per cella (0,2 ha): correggere (48 €/ha) o non correggere (175 €/ha di perdita se SOC &lt; 15)</span></span>
+<span id="cb21-11"><a href="#cb21-11" aria-hidden="true" tabindex="-1"></a>area <span class="ot">&lt;-</span> <span class="fl">0.2</span>; costo_corr <span class="ot">&lt;-</span> <span class="dv">48</span>; perdita <span class="ot">&lt;-</span> <span class="dv">175</span>; costo_campione <span class="ot">&lt;-</span> <span class="fl">4.5</span></span>
+<span id="cb21-12"><a href="#cb21-12" aria-hidden="true" tabindex="-1"></a>perdita_attesa <span class="ot">&lt;-</span> <span class="cf">function</span>(m, s) <span class="fu">sum</span>(<span class="fu">pmin</span>(costo_corr <span class="sc">*</span> area, perdita <span class="sc">*</span> area <span class="sc">*</span> <span class="fu">pnorm</span>((<span class="dv">15</span> <span class="sc">-</span> m) <span class="sc">/</span> s)))</span>
+<span id="cb21-13"><a href="#cb21-13" aria-hidden="true" tabindex="-1"></a>base <span class="ot">&lt;-</span> <span class="fu">perdita_attesa</span>(m0, <span class="fu">sqrt</span>(<span class="fu">diag</span>(C0)))                  <span class="co"># € sul campo, decidendo oggi</span></span>
+<span id="cb21-14"><a href="#cb21-14" aria-hidden="true" tabindex="-1"></a>nodi <span class="ot">&lt;-</span> <span class="fu">qnorm</span>((<span class="dv">1</span><span class="sc">:</span><span class="dv">399</span> <span class="sc">-</span> <span class="fl">0.5</span>) <span class="sc">/</span> <span class="dv">399</span>)                          <span class="co"># possibili esiti del nuovo campione</span></span>
+<span id="cb21-15"><a href="#cb21-15" aria-hidden="true" tabindex="-1"></a>evsi <span class="ot">&lt;-</span> <span class="cf">function</span>(j) {</span>
+<span id="cb21-16"><a href="#cb21-16" aria-hidden="true" tabindex="-1"></a>  v_y <span class="ot">&lt;-</span> C0[j, j] <span class="sc">+</span> th[<span class="st">"sigma"</span>]<span class="sc">^</span><span class="dv">2</span>                           <span class="co"># varianza predittiva della nuova misura</span></span>
+<span id="cb21-17"><a href="#cb21-17" aria-hidden="true" tabindex="-1"></a>  s_dopo <span class="ot">&lt;-</span> <span class="fu">sqrt</span>(<span class="fu">pmax</span>(<span class="fu">diag</span>(C0) <span class="sc">-</span> C0[, j]<span class="sc">^</span><span class="dv">2</span> <span class="sc">/</span> v_y, <span class="fl">1e-10</span>))</span>
+<span id="cb21-18"><a href="#cb21-18" aria-hidden="true" tabindex="-1"></a>  dopo <span class="ot">&lt;-</span> <span class="fu">sapply</span>(m0[j] <span class="sc">+</span> <span class="fu">sqrt</span>(v_y) <span class="sc">*</span> nodi, <span class="cf">function</span>(y_new)</span>
+<span id="cb21-19"><a href="#cb21-19" aria-hidden="true" tabindex="-1"></a>    <span class="fu">perdita_attesa</span>(m0 <span class="sc">+</span> C0[, j] <span class="sc">/</span> v_y <span class="sc">*</span> (y_new <span class="sc">-</span> m0[j]), s_dopo))</span>
+<span id="cb21-20"><a href="#cb21-20" aria-hidden="true" tabindex="-1"></a>  base <span class="sc">-</span> <span class="fu">mean</span>(dopo)                                         <span class="co"># EVSI lordo, €</span></span>
+<span id="cb21-21"><a href="#cb21-21" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb21-22"><a href="#cb21-22" aria-hidden="true" tabindex="-1"></a>candidate <span class="ot">&lt;-</span> <span class="fu">which</span>(griglia<span class="sc">$</span>campionata <span class="sc">==</span> <span class="dv">0</span>)</span>
+<span id="cb21-23"><a href="#cb21-23" aria-hidden="true" tabindex="-1"></a>griglia<span class="sc">$</span>evsi_lordo <span class="ot">&lt;-</span> <span class="cn">NA</span></span>
+<span id="cb21-24"><a href="#cb21-24" aria-hidden="true" tabindex="-1"></a>griglia<span class="sc">$</span>evsi_lordo[candidate] <span class="ot">&lt;-</span> <span class="fu">sapply</span>(candidate, evsi)</span>
+<span id="cb21-25"><a href="#cb21-25" aria-hidden="true" tabindex="-1"></a>migliore <span class="ot">&lt;-</span> candidate[<span class="fu">which.max</span>(griglia<span class="sc">$</span>evsi_lordo[candidate])]</span>
+<span id="cb21-26"><a href="#cb21-26" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">perdita_oggi =</span> base, <span class="at">cella =</span> griglia<span class="sc">$</span>cella[migliore],</span>
+<span id="cb21-27"><a href="#cb21-27" aria-hidden="true" tabindex="-1"></a>  <span class="at">EVSI_lordo =</span> griglia<span class="sc">$</span>evsi_lordo[migliore], <span class="at">EVSI_netto =</span> griglia<span class="sc">$</span>evsi_lordo[migliore] <span class="sc">-</span> costo_campione)</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>perdita_oggi        cella   EVSI_lordo   EVSI_netto 
+  201.956450    58.000000     3.487347    -1.012653 </code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb23"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>p0 <span class="ot">&lt;-</span> <span class="fu">pnorm</span>((<span class="dv">15</span> <span class="sc">-</span> m0) <span class="sc">/</span> <span class="fu">sqrt</span>(<span class="fu">diag</span>(C0)))                     <span class="co"># P(SOC &lt; 15) decidendo oggi</span></span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a><span class="fu">head</span>(<span class="fu">data.frame</span>(<span class="at">cella =</span> griglia<span class="sc">$</span>cella, p0, <span class="at">evsi =</span> griglia<span class="sc">$</span>evsi_lordo)[<span class="fu">order</span>(<span class="sc">-</span>griglia<span class="sc">$</span>evsi_lordo), ], <span class="dv">6</span>)</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>   cella         p0     evsi
+58    58 0.18894743 3.487347
+85    85 0.45057293 3.372004
+80    80 0.14429073 2.556458
+68    68 0.68811050 1.906661
+76    76 0.63558392 1.804016
+57    57 0.09922244 1.741176</code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb25"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">mediana =</span> <span class="fu">median</span>(griglia<span class="sc">$</span>evsi_lordo[candidate]),</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">cor_con_sd =</span> <span class="fu">cor</span>(griglia<span class="sc">$</span>evsi_lordo[candidate], <span class="fu">sqrt</span>(<span class="fu">diag</span>(C0))[candidate]))</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>    mediana  cor_con_sd 
+ 0.05783854 -0.28131660 </code></pre>
+</div>
+</div>
+<p>Decidendo oggi, la perdita attesa sul campo è 202 €. Il miglior nuovo campione, nella cella 58 (x = 375 m, y = 220 m), la riduce in media di 3,49 €: meno dei 4,50 € che costa. L’EVSI netto è −1,01 €, e nessuna delle 35 celle candidate ha EVSI netto positivo. <strong>La decisione ottimale è non campionare.</strong></p>
+<p>Le celle con il valore più alto non sono quelle con la mappa più incerta, ma quelle al margine della zona con SOC basso, dove P(SOC &lt; 15) è vicina al punto di pareggio tra correggere e non correggere (48/175 = 0,27): nelle sei celle migliori va da 0,10 a 0,69. Lontano dalla soglia anche una misura precisa non cambierebbe la scelta: in metà delle celle l’EVSI lordo è sotto 0,06 €. La correlazione tra EVSI e deviazione standard della cella è perfino negativa (−0,28). Ridurre l’incertezza e prendere decisioni migliori sono obiettivi diversi.</p>
+</section>
+<section id="bayesiano-e-frequentista-a-confronto" class="level2" data-number="47.7">
+<h2 data-number="47.7" class="anchored" data-anchor-id="bayesiano-e-frequentista-a-confronto"><span class="header-section-number">47.7</span> Bayesiano e frequentista a confronto</h2>
+<p>Il capitolo non ha un riferimento frequentista. L’analisi più vicina è una regressione quadratica per zona con <code>lm</code> o <code>lmer</code>, da cui si ricava la dose economica sostituendo le stime nella formula, con un intervallo approssimato (metodo delta). Le curve medie stimate tendono a somigliarsi. Stan cambia la domanda: invece di una dose con il suo intervallo dà, draw per draw, il margine di ogni scelta, quindi la probabilità che la VR vinca e che copra i 23 €/ha di costo in più. L’EVSI richiede una distribuzione per ciò che non si conosce ancora, e senza posteriori non si calcola. Qui i dati sono simulati.</p>
+</section>
+<section id="il-grafico" class="level2 page-columns page-full" data-number="47.8">
+<h2 data-number="47.8" class="anchored" data-anchor-id="il-grafico"><span class="header-section-number">47.8</span> Il grafico</h2>
+<div class="quarto-figure quarto-figure-center page-columns page-full">
+<figure class="figure page-columns page-full">
+<p><img src="grafici/cap47.png" class="img-fluid figure-img" style="width:100.0%"></p>
+<figcaption class="margin-caption">A sinistra: guadagno della dose variabile sulla migliore dose uniforme, draw per draw, con il costo operativo aggiuntivo della VR. A destra: EVSI netto di un nuovo campione di suolo nelle 35 celle non campionate. Ottenuto dai campioni a posteriori sui dati simulati.</figcaption>
+</figure>
+</div>
+</section>
+<section id="esercizio" class="level2" data-number="47.9">
+<h2 data-number="47.9" class="anchored" data-anchor-id="esercizio"><span class="header-section-number">47.9</span> Esercizio</h2>
+<p>Ripeti la scelta della dose con prezzo della granella 200 e 350 €/t. Cambiano le dosi VR, la migliore dose uniforme e la probabilità che la VR vinca draw per draw?</p>
+<p><em>Che cosa allena.</em> L’esercizio rilegge la stessa posteriori con prezzi diversi, senza ristimare il modello sui dati simulati. Serve a distinguere ciò che il prezzo sposta, cioè il livello delle dosi, da ciò che non tocca, cioè la differenza tra le zone. Guarda le dosi VR, la migliore dose uniforme, il guadagno medio della VR e la probabilità che sia positivo o superi 23 €/ha. Soluzione svolta: <a href="./esercizi/es47.html">Esercizio 47</a>.</p>
+</section>
+<section id="prompt-ai" class="level2" data-number="47.10">
+<h2 data-number="47.10" class="anchored" data-anchor-id="prompt-ai"><span class="header-section-number">47.10</span> Prompt AI</h2>
+<p>Prompt pronti da incollare per ricreare l’esempio, risolvere l’esercizio e ottenere una visualizzazione migliore (vedi “Scrivere un buon prompt” nell’introduzione).</p>
+<p><strong>Prompt AI Claude</strong></p>
+<pre class="text"><code>&lt;contesto&gt;
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 47: "Dose variabile e valore dell'informazione".
+Idea del capitolo: curve di risposta all'azoto quadratiche gerarchiche per zona; dose che massimizza il margine atteso; confronto draw per draw con la migliore dose uniforme; valore atteso dell'informazione campionaria (EVSI) di un nuovo campione di suolo.
+&lt;/contesto&gt;
+
+&lt;dati&gt;
+dati/47_prove_dose.csv: 96 parcelle di frumento duro in 4 zone (zona), 4 blocchi annidati in ogni zona (blocco), 6 dosi di azoto (n_kg_ha, 0–200) e resa_t_ha; per l'EVSI dati/45_suolo_campioni.csv e dati/45_griglia.csv (carbonio organico del suolo in 65 delle 100 celle di un campo di 20 ha). Prezzo 260 €/t, azoto 1,20 €/kg, costo operativo in più della dose variabile 23 €/ha. Dati simulati a partire da dati di campo: realistici, ma non sperimentali.
+&lt;/dati&gt;
+
+&lt;compito&gt;
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/47_dose_variabile.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Ripeti la scelta della dose con prezzo della granella 200 e 350 €/t. Cambiano le dosi VR, la migliore dose uniforme e la probabilità che la VR vinca draw per draw?»
+3. Prima di leggere i risultati controlla R-hat &lt; 1,01, ESS &gt; 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con le curve stimate per minimi quadrati zona per zona (lm con termine quadratico) e con la dose ottimale plug-in in R.
+&lt;/compito&gt;
+
+&lt;visualizzazione&gt;
+Migliora il grafico del capitolo ("Guadagno della dose variabile draw per draw ed EVSI netto per cella") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+&lt;/visualizzazione&gt;
+
+&lt;formato&gt;
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+&lt;/formato&gt;</code></pre>
+<p><strong>Prompt OpenAI</strong></p>
+<pre class="text"><code>Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 47 ("Dose variabile e valore dell'informazione") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+dati/47_prove_dose.csv: 96 parcelle di frumento duro in 4 zone (zona), 4 blocchi annidati in ogni zona (blocco), 6 dosi di azoto (n_kg_ha, 0–200) e resa_t_ha; per l'EVSI dati/45_suolo_campioni.csv e dati/45_griglia.csv (carbonio organico del suolo in 65 delle 100 celle di un campo di 20 ha). Prezzo 260 €/t, azoto 1,20 €/kg, costo operativo in più della dose variabile 23 €/ha. Dati simulati a partire da dati di campo: realistici, ma non sperimentali.
+
+## Passi
+1. Scrivi il modello Stan (stan/47_dose_variabile.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat &lt; 1,01, ESS bulk e tail &gt; 400, nessuna transizione divergente.
+4. Esercizio: «Ripeti la scelta della dose con prezzo della granella 200 e 350 €/t. Cambiano le dosi VR, la migliore dose uniforme e la probabilità che la VR vinca draw per draw?»
+5. Confronta il risultato con le curve stimate per minimi quadrati zona per zona (lm con termine quadratico) e con la dose ottimale plug-in .
+6. Grafico: rifai "Guadagno della dose variabile draw per draw ed EVSI netto per cella" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)</code></pre>
+<p><strong>Prompt DeepSeek/Mistral</strong></p>
+<pre class="text"><code>Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 47 ("Dose variabile e valore dell'informazione") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: curve di risposta all'azoto quadratiche gerarchiche per zona; dose che massimizza il margine atteso; confronto draw per draw con la migliore dose uniforme; valore atteso dell'informazione campionaria (EVSI) di un nuovo campione di suolo.
+
+Dati: dati/47_prove_dose.csv: 96 parcelle di frumento duro in 4 zone (zona), 4 blocchi annidati in ogni zona (blocco), 6 dosi di azoto (n_kg_ha, 0–200) e resa_t_ha; per l'EVSI dati/45_suolo_campioni.csv e dati/45_griglia.csv (carbonio organico del suolo in 65 delle 100 celle di un campo di 20 ha). Prezzo 260 €/t, azoto 1,20 €/kg, costo operativo in più della dose variabile 23 €/ha. Dati simulati a partire da dati di campo: realistici, ma non sperimentali.
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/47_dose_variabile.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat &lt; 1,01, ESS &gt; 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Ripeti la scelta della dose con prezzo della granella 200 e 350 €/t. Cambiano le dosi VR, la migliore dose uniforme e la probabilità che la VR vinca draw per draw?»
+4. Confronta il risultato con le curve stimate per minimi quadrati zona per zona (lm con termine quadratico) e con la dose ottimale plug-in .
+5. Crea un grafico migliore di "Guadagno della dose variabile draw per draw ed EVSI netto per cella" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.</code></pre>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copiato!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copiato!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+        const codeEl = trigger.previousElementSibling.cloneNode(true);
+        for (const childEl of codeEl.children) {
+          if (isCodeAnnotation(childEl)) {
+            childEl.remove();
+          }
+        }
+        return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./46_fusione_sensori.html" class="pagination-link" aria-label="Più sensori, una misura: errore di misura">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">46</span>&nbsp; <span class="chapter-title">Più sensori, una misura: errore di misura</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./48_sensibilita_priori.html" class="pagination-link" aria-label="Sensibilità alle priors e robustezza">
+        <span class="nav-page-text"><span class="chapter-number">48</span>&nbsp; <span class="chapter-title">Sensibilità alle priors e robustezza</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

@@ -1,0 +1,1763 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="it" xml:lang="it"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.7.31">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>16&nbsp; Controllare il modello – Piccolo manuale di Stan per la ricerca agronomica</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./17_misure_ripetute.html" rel="next">
+<link href="./15_trend_ar1.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-e1a5c8363afafaef2c763b6775fbf3ca.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-852dfcc9e527ffa8b731a1b325fc693a.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "Nessun risultato",
+    "search-matching-documents-text": "documenti trovati",
+    "search-copy-link-title": "Copiare il link nella ricerca",
+    "search-hide-matches-text": "Nascondere i risultati aggiuntivi",
+    "search-more-match-text": "ci sono altri risultati in questo documento",
+    "search-more-matches-text": "ulteriori risultati in questo documento",
+    "search-clear-button-title": "Pulire",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancellare",
+    "search-submit-button-title": "Inviare",
+    "search-label": "Ricerca"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN") {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="nav-sidebar floating slimcontent quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Attiva/disattiva la barra laterale" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./16_controllo_modello.html"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Controllare il modello</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Attiva/disattiva la barra laterale" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Ricerca" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">Piccolo manuale di Stan per la ricerca agronomica</a> 
+        <div class="sidebar-tools-main">
+    <a href="./piccolo_manuale_stan_agronomia.pdf" title="Download PDF" class="quarto-navigation-tool px-1" aria-label="Download PDF"><i class="bi bi-file-pdf"></i></a>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Ricerca"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Introduzione</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./premessa.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Premessa: perché Stan nella ricerca agronomica</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./01_media.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Stimare media e deviazione standard</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./02_binomiale.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Proporzione binomiale: germinazione dei semi</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./03_regressione_robusta.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Regressione robusta con errori Student t</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./04_regressione.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Regressione lineare: resa e azoto</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05_regressione_multipla.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Regressione multipla in forma matriciale</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./06_anova_una_via.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">ANOVA a una via</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./07_anova_generica.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Blocchi randomizzati: il modello generico Y, X, K</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./08_confronti_multipli.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Confronti multipli bayesiani</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./09_intercetta_casuale.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Modello misto: blocchi come effetto casuale</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./10_split_plot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Split-plot</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./11_pendenze_casuali.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Pendenze casuali: la risposta all’azoto varia tra luoghi e anni</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12_logistica.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Regressione logistica: germinazione di Orobanche</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./13_conteggi.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Conteggi: Poisson e binomiale negativa</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./14_dose_risposta.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Dose-risposta log-logistica: ED50 e potenza relativa</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./15_trend_ar1.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Analisi di tendenza: trend lineare con errori AR(1)</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./16_controllo_modello.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Controllare il modello</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./17_misure_ripetute.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Misure ripetute nel tempo</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./18_logistica_mista.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Regressione logistica mista</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./19_poisson_misto.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Poisson misto: quadrato latino con conteggi</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./20_dose_risposta_mista.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Dose-risposta non lineare mista</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./21_multi_ambiente.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Prove multi-ambiente</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./22_spline.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Trend non lineare con spline penalizzate</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./23_punto_cambiamento.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Punto di cambiamento</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./24_trend_locale.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Trend locale lineare</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./25_trend_gerarchico.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Trend gerarchico: più stati</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./26_stabilita.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stabilità genotipo × ambiente: Finlay-Wilkinson e varianza di stabilità</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./27_spaziale.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Analisi spaziale di una prova di campo ed ereditabilità</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./28_azoto_plateau.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Risposta all’azoto e dose economicamente ottimale</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./29_beta.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Percentuali di malattia: regressione beta</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./30_ordinale.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Punteggi ordinali di resistenza</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./31_zero_inflazionata.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Conteggi con molti zeri: Poisson zero-inflazionata</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./32_germinazione_tempo.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">32</span>&nbsp; <span class="chapter-title">Tempo alla germinazione con dati censurati</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./33_ammi.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">33</span>&nbsp; <span class="chapter-title">AMMI bayesiano</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./34_regressione_clima.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">34</span>&nbsp; <span class="chapter-title">Regressione congiunta con una covariata climatica</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./35_alfa_lattice.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">35</span>&nbsp; <span class="chapter-title">Disegno alfa-lattice: blocchi incompleti</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./36_augmented.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">36</span>&nbsp; <span class="chapter-title">Disegno aumentato: testimoni ripetuti e linee nuove</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./37_mitscherlich.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">37</span>&nbsp; <span class="chapter-title">Mitscherlich e lineare-plateau a confronto</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./38_meta_analisi.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">38</span>&nbsp; <span class="chapter-title">Meta-analisi bayesiana di più prove</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./39_priori_informative.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">39</span>&nbsp; <span class="chapter-title">Priors da un esperimento precedente</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./40_numerosita.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">40</span>&nbsp; <span class="chapter-title">Numerosità campionaria per simulazione</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Dalla stima alla decisione</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Attiva/disattiva sezione">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./41_risposte_correlate.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">41</span>&nbsp; <span class="chapter-title">Più risposte insieme: resa e proteina</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./42_decisione_economica.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">42</span>&nbsp; <span class="chapter-title">Dalla posteriori alla decisione: margine e rischio</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./43_dati_mancanti.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">43</span>&nbsp; <span class="chapter-title">Dati mancanti non casuali</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./44_causalita.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">44</span>&nbsp; <span class="chapter-title">Effetti causali: randomizzare o aggiustare</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./45_kriging_suolo.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">45</span>&nbsp; <span class="chapter-title">Mappare il suolo: processo gaussiano e validazione a blocchi</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./46_fusione_sensori.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">46</span>&nbsp; <span class="chapter-title">Più sensori, una misura: errore di misura</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./47_dose_variabile_evsi.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">47</span>&nbsp; <span class="chapter-title">Dose variabile e valore dell’informazione</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./48_sensibilita_priori.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">48</span>&nbsp; <span class="chapter-title">Sensibilità alle priors e robustezza</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Esercizi svolti</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Attiva/disattiva sezione">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es01.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">49</span>&nbsp; <span class="chapter-title">Esercizio 1 — La media e la sua incertezza</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es02.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">50</span>&nbsp; <span class="chapter-title">Esercizio 2 — Una proporzione: la binomiale</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es03.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">51</span>&nbsp; <span class="chapter-title">Esercizio 3 — Regressione robusta con errori Student t</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es04.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">52</span>&nbsp; <span class="chapter-title">Esercizio 4 — Regressione lineare semplice</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es05.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">53</span>&nbsp; <span class="chapter-title">Esercizio 5 — Regressione multipla</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es06.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">54</span>&nbsp; <span class="chapter-title">Esercizio 6 — ANOVA a una via</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es07.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">55</span>&nbsp; <span class="chapter-title">Esercizio 7 — ANOVA con un modello generico</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es08.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">56</span>&nbsp; <span class="chapter-title">Esercizio 8 — Confronti multipli</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es09.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">57</span>&nbsp; <span class="chapter-title">Esercizio 9 — Modello a intercetta casuale</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es10.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">58</span>&nbsp; <span class="chapter-title">Esercizio 10 — Split-plot</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es11.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">59</span>&nbsp; <span class="chapter-title">Esercizio 11 — Pendenze casuali</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es12.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">60</span>&nbsp; <span class="chapter-title">Esercizio 12 — Regressione logistica</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es13.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">61</span>&nbsp; <span class="chapter-title">Esercizio 13 — Conteggi: Poisson e binomiale negativa</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es14.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">62</span>&nbsp; <span class="chapter-title">Esercizio 14 — Dose-risposta</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es15.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">63</span>&nbsp; <span class="chapter-title">Esercizio 15 — Trend con errori AR(1)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es16.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">64</span>&nbsp; <span class="chapter-title">Esercizio 16 — Controllare il modello</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es17.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">65</span>&nbsp; <span class="chapter-title">Esercizio 17 — Misure ripetute</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es18.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">66</span>&nbsp; <span class="chapter-title">Esercizio 18 — Logistica a effetti misti</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es19.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">67</span>&nbsp; <span class="chapter-title">Esercizio 19 — Conteggi con effetti casuali</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es20.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">68</span>&nbsp; <span class="chapter-title">Esercizio 20 — Dose-risposta a effetti misti</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es21.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">69</span>&nbsp; <span class="chapter-title">Esercizio 21 — Prove multi-ambiente</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es22.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">70</span>&nbsp; <span class="chapter-title">Esercizio 22 — Spline penalizzate</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es23.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">71</span>&nbsp; <span class="chapter-title">Esercizio 23 — Punto di cambiamento</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es24.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">72</span>&nbsp; <span class="chapter-title">Esercizio 24 — Trend locale lineare</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es25.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">73</span>&nbsp; <span class="chapter-title">Esercizio 25 — Trend gerarchico</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es26.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">74</span>&nbsp; <span class="chapter-title">Esercizio 26 — Stabilità (Finlay-Wilkinson e Shukla)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es27.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">75</span>&nbsp; <span class="chapter-title">Esercizio 27 — Modelli spaziali</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es28.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">76</span>&nbsp; <span class="chapter-title">Esercizio 28 — Risposta all’azoto con plateau</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es29.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">77</span>&nbsp; <span class="chapter-title">Esercizio 29 — Proporzioni continue: la regressione beta</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es30.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">78</span>&nbsp; <span class="chapter-title">Esercizio 30 — Punteggi ordinali</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es31.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">79</span>&nbsp; <span class="chapter-title">Esercizio 31 — Conteggi con molti zeri</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es32.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">80</span>&nbsp; <span class="chapter-title">Esercizio 32 — Tempo alla germinazione</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es33.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">81</span>&nbsp; <span class="chapter-title">Esercizio 33 — AMMI bayesiano</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es34.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">82</span>&nbsp; <span class="chapter-title">Esercizio 34 — Regressione congiunta con il clima</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es35.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">83</span>&nbsp; <span class="chapter-title">Esercizio 35 — Alfa-lattice</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es36.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">84</span>&nbsp; <span class="chapter-title">Esercizio 36 — Disegni aumentati</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es37.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">85</span>&nbsp; <span class="chapter-title">Esercizio 37 — Mitscherlich e lineare-plateau</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es38.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">86</span>&nbsp; <span class="chapter-title">Esercizio 38 — Meta-analisi</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es39.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">87</span>&nbsp; <span class="chapter-title">Esercizio 39 — Priors informative</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es40.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">88</span>&nbsp; <span class="chapter-title">Esercizio 40 — Numerosità campionaria</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es41.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">89</span>&nbsp; <span class="chapter-title">Esercizio 41 — Più risposte insieme: resa e proteina</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es42.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">90</span>&nbsp; <span class="chapter-title">Esercizio 42 — Dalla posteriori alla decisione</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es43.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">91</span>&nbsp; <span class="chapter-title">Esercizio 43 — Dati mancanti non casuali</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es44.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">92</span>&nbsp; <span class="chapter-title">Esercizio 44 — Effetti causali: randomizzare o aggiustare</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es45.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">93</span>&nbsp; <span class="chapter-title">Esercizio 45 — Mappare il suolo: processo gaussiano e validazione a blocchi</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es46.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">94</span>&nbsp; <span class="chapter-title">Esercizio 46 — Più sensori, una misura: errore di misura</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es47.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">95</span>&nbsp; <span class="chapter-title">Esercizio 47 — Dose variabile e valore dell’informazione</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./esercizi/es48.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">96</span>&nbsp; <span class="chapter-title">Esercizio 48 — Sensibilità alle priors</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Appendici</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Attiva/disattiva sezione">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./appendice_python.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">A</span>&nbsp; <span class="chapter-title">Da R a Python</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./autori.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Gli autori</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Indice</h2>
+   
+  <ul>
+  <li><a href="#il-campionatore-ha-funzionato" id="toc-il-campionatore-ha-funzionato" class="nav-link active" data-scroll-target="#il-campionatore-ha-funzionato"><span class="header-section-number">16.1</span> 1. Il campionatore ha funzionato?</a></li>
+  <li><a href="#le-priors-sono-sensate-prior-predictive-check" id="toc-le-priors-sono-sensate-prior-predictive-check" class="nav-link" data-scroll-target="#le-priors-sono-sensate-prior-predictive-check"><span class="header-section-number">16.2</span> 2. Le priors sono sensate? Prior predictive check</a></li>
+  <li><a href="#il-modello-riproduce-i-dati-posterior-predictive-check" id="toc-il-modello-riproduce-i-dati-posterior-predictive-check" class="nav-link" data-scroll-target="#il-modello-riproduce-i-dati-posterior-predictive-check"><span class="header-section-number">16.3</span> 3. Il modello riproduce i dati? Posterior predictive check</a></li>
+  <li><a href="#quale-modello-prevede-meglio-loo" id="toc-quale-modello-prevede-meglio-loo" class="nav-link" data-scroll-target="#quale-modello-prevede-meglio-loo"><span class="header-section-number">16.4</span> 4. Quale modello prevede meglio? LOO</a></li>
+  <li><a href="#validare-per-lunità-che-si-vuole-prevedere" id="toc-validare-per-lunità-che-si-vuole-prevedere" class="nav-link" data-scroll-target="#validare-per-lunità-che-si-vuole-prevedere"><span class="header-section-number">16.5</span> 5. Validare per l’unità che si vuole prevedere</a></li>
+  <li><a href="#bayesiano-e-frequentista-a-confronto" id="toc-bayesiano-e-frequentista-a-confronto" class="nav-link" data-scroll-target="#bayesiano-e-frequentista-a-confronto"><span class="header-section-number">16.6</span> Bayesiano e frequentista a confronto</a></li>
+  <li><a href="#il-grafico" id="toc-il-grafico" class="nav-link" data-scroll-target="#il-grafico"><span class="header-section-number">16.7</span> Il grafico</a></li>
+  <li><a href="#esercizio" id="toc-esercizio" class="nav-link" data-scroll-target="#esercizio"><span class="header-section-number">16.8</span> Esercizio</a></li>
+  <li><a href="#prompt-ai" id="toc-prompt-ai" class="nav-link" data-scroll-target="#prompt-ai"><span class="header-section-number">16.9</span> Prompt AI</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content page-columns page-full" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Controllare il modello</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p><strong>Idee nuove:</strong> <em>diagnostica del campionamento, prior predictive check, posterior predictive check, confronto tra modelli con LOO; validazione per gruppi (nuovo sito, nuova annata), copertura e PIT.</em></p>
+<section id="il-campionatore-ha-funzionato" class="level2" data-number="16.1">
+<h2 data-number="16.1" class="anchored" data-anchor-id="il-campionatore-ha-funzionato"><span class="header-section-number">16.1</span> 1. Il campionatore ha funzionato?</h2>
+<p>Dopo ogni stima, prima di guardare i risultati:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>fit<span class="sc">$</span><span class="fu">diagnostic_summary</span>()   <span class="co"># divergenze, treedepth massimo, E-BFMI</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>fit<span class="sc">$</span><span class="fu">summary</span>()              <span class="co"># rhat &lt; 1.01, ess_bulk e ess_tail &gt; 400</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>fit<span class="sc">$</span><span class="fu">cmdstan_diagnose</span>()     <span class="co"># controllo completo con spiegazioni</span></span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<table class="table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Sintomo</th>
+<th>Causa probabile</th>
+<th>Rimedio</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Transizioni divergenti</td>
+<td>geometria a imbuto (effetti casuali)</td>
+<td>parametrizzazione non centrata; <code>adapt_delta = 0.95</code> o 0.99</td>
+</tr>
+<tr class="even">
+<td><code>rhat</code> &gt; 1,01</td>
+<td>catene che non si mescolano; parametri non identificabili</td>
+<td>priors più informative; togliere colonne ridondanti (cap. 7)</td>
+</tr>
+<tr class="odd">
+<td><code>ess</code> basso</td>
+<td>parametri correlati a posteriori</td>
+<td>centrare e standardizzare le covariate (cap. 4, 5)</td>
+</tr>
+<tr class="even">
+<td>Treedepth massimo raggiunto</td>
+<td>scale molto diverse tra parametri</td>
+<td>riscalare i dati (t/ha invece di kg/ha)</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="le-priors-sono-sensate-prior-predictive-check" class="level2" data-number="16.2">
+<h2 data-number="16.2" class="anchored" data-anchor-id="le-priors-sono-sensate-prior-predictive-check"><span class="header-section-number">16.2</span> 2. Le priors sono sensate? Prior predictive check</h2>
+<p>Si simulano dati dalle sole priors (senza verosimiglianza) e si guarda se sono plausibili. Esempio con il modello del capitolo 4:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(cmdstanr); <span class="fu">library</span>(bayesplot)</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">1</span>)</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>S <span class="ot">&lt;-</span> <span class="dv">100</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>a  <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(S, <span class="dv">70</span>, <span class="dv">30</span>); b <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(S, <span class="dv">0</span>, <span class="fl">0.5</span>)</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>x  <span class="ot">&lt;-</span> <span class="fu">seq</span>(<span class="dv">0</span>, <span class="dv">130</span>, <span class="dv">10</span>)</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="fu">matplot</span>(x, <span class="fu">sapply</span>(<span class="dv">1</span><span class="sc">:</span>S, \(s) a[s] <span class="sc">+</span> b[s] <span class="sc">*</span> (x <span class="sc">-</span> <span class="dv">65</span>)), <span class="at">type =</span> <span class="st">"l"</span>, <span class="at">lty =</span> <span class="dv">1</span>,</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>        <span class="at">col =</span> <span class="st">"grey"</span>, <span class="at">xlab =</span> <span class="st">"Azoto (kg/ha)"</span>, <span class="at">ylab =</span> <span class="st">"Resa simulata (q/ha)"</span>)</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="fu">abline</span>(<span class="at">h =</span> <span class="dv">0</span>, <span class="at">col =</span> <span class="st">"red"</span>)</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="16_controllo_modello_files/figure-html/unnamed-chunk-2-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>Alcune rette scendono sotto zero: la prior è vaga ma accettabile. Se volessimo escludere rese negative potremmo usare una verosimiglianza lognormale o una prior più stretta su <code>a</code>.</p>
+</section>
+<section id="il-modello-riproduce-i-dati-posterior-predictive-check" class="level2" data-number="16.3">
+<h2 data-number="16.3" class="anchored" data-anchor-id="il-modello-riproduce-i-dati-posterior-predictive-check"><span class="header-section-number">16.3</span> 3. Il modello riproduce i dati? Posterior predictive check</h2>
+<p>Con gli insetti di <code>InsectSprays</code> (capitolo 13):</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>dat <span class="ot">&lt;-</span> InsectSprays</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>lista <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">N =</span> <span class="fu">nrow</span>(dat), <span class="at">J =</span> <span class="dv">6</span>, <span class="at">g =</span> <span class="fu">as.integer</span>(dat<span class="sc">$</span>spray), <span class="at">y =</span> dat<span class="sc">$</span>count)</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>fit_p  <span class="ot">&lt;-</span> <span class="fu">cmdstan_model</span>(<span class="st">"stan/13_poisson.stan"</span>)<span class="sc">$</span><span class="fu">sample</span>(<span class="at">data =</span> lista, <span class="at">seed =</span> <span class="dv">123</span>, <span class="at">refresh =</span> <span class="dv">0</span>)</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Running MCMC with 4 sequential chains...
+
+Chain 1 finished in 0.2 seconds.
+Chain 2 finished in 0.2 seconds.
+Chain 3 finished in 0.2 seconds.
+Chain 4 finished in 0.2 seconds.
+
+All 4 chains finished successfully.
+Mean chain execution time: 0.2 seconds.
+Total execution time: 1.5 seconds.</code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>fit_nb <span class="ot">&lt;-</span> <span class="fu">cmdstan_model</span>(<span class="st">"stan/13_negbin.stan"</span>)<span class="sc">$</span><span class="fu">sample</span>(<span class="at">data =</span> lista, <span class="at">seed =</span> <span class="dv">123</span>, <span class="at">refresh =</span> <span class="dv">0</span>)</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Running MCMC with 4 sequential chains...</code></pre>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Chain 1 finished in 0.5 seconds.</code></pre>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Chain 2 finished in 0.5 seconds.</code></pre>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Chain 3 finished in 0.5 seconds.</code></pre>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Chain 4 finished in 0.5 seconds.
+
+All 4 chains finished successfully.
+Mean chain execution time: 0.5 seconds.
+Total execution time: 2.7 seconds.</code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="fu">ppc_dens_overlay</span>(dat<span class="sc">$</span>count, fit_p<span class="sc">$</span><span class="fu">draws</span>(<span class="st">"y_rep"</span>, <span class="at">format =</span> <span class="st">"matrix"</span>)[<span class="dv">1</span><span class="sc">:</span><span class="dv">50</span>, ])</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="16_controllo_modello_files/figure-html/unnamed-chunk-3-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+<div class="sourceCode cell-code" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="fu">ppc_dens_overlay</span>(dat<span class="sc">$</span>count, fit_nb<span class="sc">$</span><span class="fu">draws</span>(<span class="st">"y_rep"</span>, <span class="at">format =</span> <span class="st">"matrix"</span>)[<span class="dv">1</span><span class="sc">:</span><span class="dv">50</span>, ])</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="16_controllo_modello_files/figure-html/unnamed-chunk-3-2.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+<div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="fu">ppc_rootogram</span>(dat<span class="sc">$</span>count, fit_nb<span class="sc">$</span><span class="fu">draws</span>(<span class="st">"y_rep"</span>, <span class="at">format =</span> <span class="st">"matrix"</span>))</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="16_controllo_modello_files/figure-html/unnamed-chunk-3-3.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="quale-modello-prevede-meglio-loo" class="level2" data-number="16.4">
+<h2 data-number="16.4" class="anchored" data-anchor-id="quale-modello-prevede-meglio-loo"><span class="header-section-number">16.4</span> 4. Quale modello prevede meglio? LOO</h2>
+<p><code>loo</code> stima la capacità predittiva su dati nuovi (validazione incrociata leave-one-out) usando il vettore <code>log_lik</code> calcolato in <code>generated quantities</code>.</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>loo_p  <span class="ot">&lt;-</span> fit_p<span class="sc">$</span><span class="fu">loo</span>()</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>loo_nb <span class="ot">&lt;-</span> fit_nb<span class="sc">$</span><span class="fu">loo</span>()</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>loo<span class="sc">::</span><span class="fu">loo_compare</span>(loo_p, loo_nb)</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>       elpd_diff se_diff
+model2  0.0       0.0   
+model1 -2.7       2.6   </code></pre>
+</div>
+</div>
+<p>Il modello in prima riga è il migliore. Se <code>elpd_diff</code> è più grande di circa 2 volte <code>se_diff</code>, la differenza è chiara. Controlla anche i valori di Pareto k: sopra la soglia <span class="math inline">\(\min(1 - 1/\log_{10} S,\ 0{,}7)\)</span>, dove <span class="math inline">\(S\)</span> è il numero di draws (0,7 con 4000 draws), la stima LOO per quell’osservazione non è affidabile.</p>
+</section>
+<section id="validare-per-lunità-che-si-vuole-prevedere" class="level2 page-columns page-full" data-number="16.5">
+<h2 data-number="16.5" class="anchored" data-anchor-id="validare-per-lunità-che-si-vuole-prevedere"><span class="header-section-number">16.5</span> 5. Validare per l’unità che si vuole prevedere</h2>
+<p><strong>Dati simulati:</strong> <code>dati/16_frumento_multiambiente.csv</code>, generati a partire da dati di campo di M. Napoli (DAGRI, Università di Firenze): realistici, ma non sono dati sperimentali reali.</p>
+<p>La LOO puntuale toglie una parcella alla volta. Risponde alla domanda: quanto bene prevedo una parcella in più <strong>nei siti e nelle annate che conosco</strong>? Spesso la domanda agronomica è un’altra: come andrà in un’azienda nuova, o l’anno prossimo? Allora si toglie l’intero sito o l’intera annata. La validazione si fa per l’unità che si vuole prevedere.</p>
+<p>Frumento duro in 5 siti e 5 annate (2021–2025), 4 blocchi, tre concimazioni azotate: <strong>FR</strong> (dose fissa uniforme aziendale, riferimento), <strong>VR</strong> (dose variabile), <strong>ZR</strong> (dose ridotta). Si stima su siti 1–4 e annate 2021–2024 (192 parcelle). Restano fuori il sito 5 (48 parcelle), l’annata 2025 (48) e la loro combinazione (12). Due modelli: <strong>M0</strong> con trattamento, sito e annata; <strong>M1</strong> che aggiunge un indice di suolo, un indice idrico e l’interazione trattamento × acqua.</p>
+<p>Due avvertenze prima dei numeri. Primo: è un’<strong>estrapolazione</strong>. L’indice di suolo del sito 5 arriva a 1,48 (stima: fino a 1,09); l’indice idrico del 2025 va da −1,47 a −1,02, tutto sotto il minimo della stima (−0,88). Secondo: il generatore dei dati ha un effetto blocco (ds 0,12 t/ha) che i modelli ignorano. Inoltre l’indice idrico varia soprattutto tra annate: con 4 annate l’effetto dell’acqua e <code>s_anno</code> si contendono la stessa informazione, e serve <code>adapt_delta = 0.999</code> (con <code>max_treedepth = 12</code>) per avere zero divergenze.</p>
+<div class="cell">
+<div class="cell-output cell-output-stdout">
+<pre><code>// Capitolo 16 - Validazione per gruppi: frumento duro in piu' siti e annate
+// resa = alpha + trattamento + [suolo + acqua + trattamento x acqua] + sito + annata + errore
+// Le righe di verifica (_t) non entrano nella verosimiglianza. Un sito o un'annata senza
+// righe di stima resta nel modello: il suo effetto viene dalla sola distribuzione dei siti
+// (o delle annate), cioe' e' la previsione per un sito (o un'annata) nuovo.
+functions {
+  vector media(array[] int tratt, array[] int sito, array[] int anno, vector suolo,
+               vector acqua, int con_cov, real alpha, vector b_tratt, real b_suolo,
+               real b_acqua, vector b_tratt_acqua, vector u_sito, vector u_anno) {
+    vector[3] bt = append_row(0, b_tratt);              // FR = riferimento
+    vector[3] bta = append_row(0, b_tratt_acqua);
+    vector[size(tratt)] mu = alpha + bt[tratt] + u_sito[sito] + u_anno[anno];
+    if (con_cov == 1)
+      mu += b_suolo * suolo + b_acqua * acqua + bta[tratt] .* acqua;
+    return mu;
+  }
+}
+data {
+  int&lt;lower=1&gt; N;
+  int&lt;lower=1&gt; S;                          // siti (compresi quelli senza dati)
+  int&lt;lower=1&gt; A;                          // annate (comprese quelle senza dati)
+  array[N] int&lt;lower=1, upper=3&gt; tratt;    // 1 = FR, 2 = VR, 3 = ZR
+  array[N] int&lt;lower=1, upper=S&gt; sito;
+  array[N] int&lt;lower=1, upper=A&gt; anno;
+  vector[N] suolo;                         // indice di suolo, centrato sulla stima
+  vector[N] acqua;                         // indice idrico, centrato sulla stima
+  vector[N] y;                             // resa (t/ha)
+  int&lt;lower=0, upper=1&gt; con_cov;           // 0 = M0 (senza covariate), 1 = M1
+  int&lt;lower=0&gt; N_t;                        // righe di verifica
+  array[N_t] int&lt;lower=1, upper=3&gt; tratt_t;
+  array[N_t] int&lt;lower=1, upper=S&gt; sito_t;
+  array[N_t] int&lt;lower=1, upper=A&gt; anno_t;
+  vector[N_t] suolo_t;
+  vector[N_t] acqua_t;
+  vector[N_t] y_t;
+}
+parameters {
+  real alpha;
+  vector[2] b_tratt;                       // VR - FR, ZR - FR
+  real b_suolo;
+  real b_acqua;
+  vector[2] b_tratt_acqua;                 // risposta all'acqua diversa per VR e ZR
+  vector[S] z_sito;
+  vector[A] z_anno;
+  real&lt;lower=0&gt; s_sito;
+  real&lt;lower=0&gt; s_anno;
+  real&lt;lower=0&gt; sigma;
+}
+transformed parameters {
+  vector[S] u_sito = s_sito * z_sito;      // non centrata
+  vector[A] u_anno = s_anno * z_anno;
+}
+model {
+  alpha ~ normal(5.5, 1.5);                // t/ha di frumento duro
+  b_tratt ~ normal(0, 0.6);
+  b_suolo ~ normal(0, 0.7);
+  b_acqua ~ normal(0, 0.7);
+  b_tratt_acqua ~ normal(0, 0.35);
+  z_sito ~ std_normal();
+  z_anno ~ std_normal();
+  s_sito ~ normal(0, 0.5);
+  s_anno ~ normal(0, 0.5);
+  sigma ~ normal(0, 0.7);
+  y ~ normal(media(tratt, sito, anno, suolo, acqua, con_cov, alpha, b_tratt, b_suolo,
+                   b_acqua, b_tratt_acqua, u_sito, u_anno), sigma);
+}
+generated quantities {
+  vector[N] log_lik;                       // per PSIS-LOO sulle righe di stima
+  vector[N_t] log_lik_t;                   // per la validazione sulle righe escluse
+  vector[N_t] y_rep_t;
+  {
+    vector[N] mu = media(tratt, sito, anno, suolo, acqua, con_cov, alpha, b_tratt, b_suolo,
+                         b_acqua, b_tratt_acqua, u_sito, u_anno);
+    vector[N_t] mu_t = media(tratt_t, sito_t, anno_t, suolo_t, acqua_t, con_cov, alpha,
+                             b_tratt, b_suolo, b_acqua, b_tratt_acqua, u_sito, u_anno);
+    for (n in 1:N) log_lik[n] = normal_lpdf(y[n] | mu[n], sigma);
+    for (n in 1:N_t) {
+      log_lik_t[n] = normal_lpdf(y_t[n] | mu_t[n], sigma);
+      y_rep_t[n] = normal_rng(mu_t[n], sigma);
+    }
+  }
+}</code></pre>
+</div>
+</div>
+<p>Le medie dei centri si calcolano sulle sole righe di stima e si riusano per quelle escluse: centrare su tutti i dati farebbe “vedere” al modello il sito nuovo.</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(posterior); <span class="fu">library</span>(loo)</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>dat <span class="ot">&lt;-</span> <span class="fu">read.csv</span>(<span class="st">"dati/16_frumento_multiambiente.csv"</span>)</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>dat<span class="sc">$</span>tratt <span class="ot">&lt;-</span> <span class="fu">match</span>(dat<span class="sc">$</span>trattamento, <span class="fu">c</span>(<span class="st">"FR"</span>, <span class="st">"VR"</span>, <span class="st">"ZR"</span>))</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>dat<span class="sc">$</span>id_anno <span class="ot">&lt;-</span> dat<span class="sc">$</span>anno <span class="sc">-</span> <span class="dv">2020</span></span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>stima <span class="ot">&lt;-</span> <span class="fu">subset</span>(dat, insieme <span class="sc">==</span> <span class="st">"addestramento"</span>)</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>verifica <span class="ot">&lt;-</span> <span class="fu">subset</span>(dat, insieme <span class="sc">!=</span> <span class="st">"addestramento"</span>)</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>m16 <span class="ot">&lt;-</span> <span class="fu">cmdstan_model</span>(<span class="st">"stan/16_validazione_gruppi.stan"</span>)</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>prepara <span class="ot">&lt;-</span> <span class="cf">function</span>(st, ve, con_cov) {</span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>  cs <span class="ot">&lt;-</span> <span class="fu">mean</span>(st<span class="sc">$</span>indice_suolo); ca <span class="ot">&lt;-</span> <span class="fu">mean</span>(st<span class="sc">$</span>indice_idrico)   <span class="co"># centri dalla sola stima</span></span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">list</span>(<span class="at">N =</span> <span class="fu">nrow</span>(st), <span class="at">S =</span> <span class="dv">5</span>, <span class="at">A =</span> <span class="dv">5</span>, <span class="at">tratt =</span> st<span class="sc">$</span>tratt, <span class="at">sito =</span> st<span class="sc">$</span>sito, <span class="at">anno =</span> st<span class="sc">$</span>id_anno,</span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>       <span class="at">suolo =</span> st<span class="sc">$</span>indice_suolo <span class="sc">-</span> cs, <span class="at">acqua =</span> st<span class="sc">$</span>indice_idrico <span class="sc">-</span> ca, <span class="at">y =</span> st<span class="sc">$</span>resa_t_ha,</span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a>       <span class="at">con_cov =</span> con_cov, <span class="at">N_t =</span> <span class="fu">nrow</span>(ve), <span class="at">tratt_t =</span> ve<span class="sc">$</span>tratt, <span class="at">sito_t =</span> ve<span class="sc">$</span>sito,</span>
+<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a>       <span class="at">anno_t =</span> ve<span class="sc">$</span>id_anno, <span class="at">suolo_t =</span> ve<span class="sc">$</span>indice_suolo <span class="sc">-</span> cs, <span class="at">acqua_t =</span> ve<span class="sc">$</span>indice_idrico <span class="sc">-</span> ca,</span>
+<span id="cb17-14"><a href="#cb17-14" aria-hidden="true" tabindex="-1"></a>       <span class="at">y_t =</span> ve<span class="sc">$</span>resa_t_ha)</span>
+<span id="cb17-15"><a href="#cb17-15" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb17-16"><a href="#cb17-16" aria-hidden="true" tabindex="-1"></a>adatta <span class="ot">&lt;-</span> <span class="cf">function</span>(st, ve, con_cov)</span>
+<span id="cb17-17"><a href="#cb17-17" aria-hidden="true" tabindex="-1"></a>  m16<span class="sc">$</span><span class="fu">sample</span>(<span class="at">data =</span> <span class="fu">prepara</span>(st, ve, con_cov), <span class="at">chains =</span> <span class="dv">4</span>, <span class="at">parallel_chains =</span> <span class="dv">4</span>,</span>
+<span id="cb17-18"><a href="#cb17-18" aria-hidden="true" tabindex="-1"></a>             <span class="at">seed =</span> <span class="dv">123</span>, <span class="at">refresh =</span> <span class="dv">0</span>, <span class="at">adapt_delta =</span> <span class="fl">0.999</span>, <span class="at">max_treedepth =</span> <span class="dv">12</span>,</span>
+<span id="cb17-19"><a href="#cb17-19" aria-hidden="true" tabindex="-1"></a>             <span class="at">show_messages =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb17-20"><a href="#cb17-20" aria-hidden="true" tabindex="-1"></a>valuta <span class="ot">&lt;-</span> <span class="cf">function</span>(fit, ve) {             <span class="co"># una riga per parcella esclusa</span></span>
+<span id="cb17-21"><a href="#cb17-21" aria-hidden="true" tabindex="-1"></a>  yr <span class="ot">&lt;-</span> fit<span class="sc">$</span><span class="fu">draws</span>(<span class="st">"y_rep_t"</span>, <span class="at">format =</span> <span class="st">"matrix"</span>)</span>
+<span id="cb17-22"><a href="#cb17-22" aria-hidden="true" tabindex="-1"></a>  ll <span class="ot">&lt;-</span> fit<span class="sc">$</span><span class="fu">draws</span>(<span class="st">"log_lik_t"</span>, <span class="at">format =</span> <span class="st">"matrix"</span>)</span>
+<span id="cb17-23"><a href="#cb17-23" aria-hidden="true" tabindex="-1"></a>  q <span class="ot">&lt;-</span> <span class="fu">apply</span>(yr, <span class="dv">2</span>, quantile, <span class="fu">c</span>(<span class="fl">0.025</span>, <span class="fl">0.975</span>))</span>
+<span id="cb17-24"><a href="#cb17-24" aria-hidden="true" tabindex="-1"></a>  <span class="fu">data.frame</span>(<span class="at">y =</span> ve<span class="sc">$</span>resa_t_ha, <span class="at">pred =</span> <span class="fu">colMeans</span>(yr), <span class="at">lo =</span> q[<span class="dv">1</span>, ], <span class="at">hi =</span> q[<span class="dv">2</span>, ],</span>
+<span id="cb17-25"><a href="#cb17-25" aria-hidden="true" tabindex="-1"></a>             <span class="at">pit =</span> <span class="fu">colMeans</span>(<span class="fu">sweep</span>(yr, <span class="dv">2</span>, ve<span class="sc">$</span>resa_t_ha, <span class="st">"&lt;="</span>)),</span>
+<span id="cb17-26"><a href="#cb17-26" aria-hidden="true" tabindex="-1"></a>             <span class="at">elpd =</span> <span class="fu">apply</span>(ll, <span class="dv">2</span>, \(x) <span class="fu">max</span>(x) <span class="sc">+</span> <span class="fu">log</span>(<span class="fu">mean</span>(<span class="fu">exp</span>(x <span class="sc">-</span> <span class="fu">max</span>(x))))))</span>
+<span id="cb17-27"><a href="#cb17-27" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb17-28"><a href="#cb17-28" aria-hidden="true" tabindex="-1"></a>riassumi <span class="ot">&lt;-</span> <span class="cf">function</span>(v) <span class="fu">round</span>(<span class="fu">c</span>(<span class="at">n =</span> <span class="fu">nrow</span>(v), <span class="at">MAE =</span> <span class="fu">mean</span>(<span class="fu">abs</span>(v<span class="sc">$</span>pred <span class="sc">-</span> v<span class="sc">$</span>y)),</span>
+<span id="cb17-29"><a href="#cb17-29" aria-hidden="true" tabindex="-1"></a>  <span class="at">distorsione =</span> <span class="fu">mean</span>(v<span class="sc">$</span>pred <span class="sc">-</span> v<span class="sc">$</span>y), <span class="at">copertura95 =</span> <span class="fu">mean</span>(v<span class="sc">$</span>y <span class="sc">&gt;=</span> v<span class="sc">$</span>lo <span class="sc">&amp;</span> v<span class="sc">$</span>y <span class="sc">&lt;=</span> v<span class="sc">$</span>hi),</span>
+<span id="cb17-30"><a href="#cb17-30" aria-hidden="true" tabindex="-1"></a>  <span class="at">elpd =</span> <span class="fu">sum</span>(v<span class="sc">$</span>elpd)), <span class="dv">3</span>)</span>
+<span id="cb17-31"><a href="#cb17-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-32"><a href="#cb17-32" aria-hidden="true" tabindex="-1"></a>fit0 <span class="ot">&lt;-</span> <span class="fu">adatta</span>(stima, verifica, <span class="dv">0</span>); fit1 <span class="ot">&lt;-</span> <span class="fu">adatta</span>(stima, verifica, <span class="dv">1</span>)</span>
+<span id="cb17-33"><a href="#cb17-33" aria-hidden="true" tabindex="-1"></a>fit1<span class="sc">$</span><span class="fu">diagnostic_summary</span>()</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>$num_divergent
+[1] 0 0 0 0
+
+$num_max_treedepth
+[1] 0 0 0 0
+
+$ebfmi
+[1] 0.7339001 0.7867622 0.6987374 0.7182786</code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="fu">loo_compare</span>(<span class="fu">list</span>(<span class="at">M0 =</span> fit0<span class="sc">$</span><span class="fu">loo</span>(), <span class="at">M1 =</span> fit1<span class="sc">$</span><span class="fu">loo</span>()))      <span class="co"># LOO puntuale</span></span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>   elpd_diff se_diff
+M1  0.0       0.0   
+M0 -4.0       4.7   </code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb21"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>est <span class="ot">&lt;-</span> <span class="fu">rbind</span>(<span class="fu">cbind</span>(<span class="at">modello =</span> <span class="st">"M0"</span>, <span class="at">insieme =</span> verifica<span class="sc">$</span>insieme, <span class="fu">valuta</span>(fit0, verifica)),</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>             <span class="fu">cbind</span>(<span class="at">modello =</span> <span class="st">"M1"</span>, <span class="at">insieme =</span> verifica<span class="sc">$</span>insieme, <span class="fu">valuta</span>(fit1, verifica)))</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="fu">do.call</span>(rbind, <span class="fu">by</span>(est, <span class="fu">list</span>(est<span class="sc">$</span>modello, est<span class="sc">$</span>insieme), riassumi))</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>      n   MAE distorsione copertura95    elpd
+[1,] 48 0.882       0.881       0.979 -71.035
+[2,] 48 0.358       0.163       0.979 -28.879
+[3,] 48 0.362      -0.149       1.000 -36.637
+[4,] 48 0.439       0.389       0.958 -40.657
+[5,] 12 0.890       0.890       1.000 -16.923
+[6,] 12 0.545       0.540       1.000 -11.150</code></pre>
+</div>
+</div>
+<p>M1 converge bene (0 divergenze, R-hat massimo 1,009, ESS minimo 783; Pareto k tutti sotto 0,35). La LOO puntuale non distingue i modelli: <code>elpd_diff</code> di M0 = −4,0 con errore standard 4,7. Le parcelle escluse invece sì, ma in modo diverso secondo l’unità:</p>
+<table class="table">
+<thead>
+<tr class="header">
+<th>Errore assoluto medio (t/ha)</th>
+<th>M0</th>
+<th>M1</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>nuova annata 2025</td>
+<td>0,88</td>
+<td><strong>0,36</strong></td>
+</tr>
+<tr class="even">
+<td>nuovo sito 5</td>
+<td><strong>0,36</strong></td>
+<td>0,44</td>
+</tr>
+<tr class="odd">
+<td>sito 5 nel 2025</td>
+<td>0,89</td>
+<td><strong>0,54</strong></td>
+</tr>
+</tbody>
+</table>
+<p>M1 prevede molto meglio l’annata nuova: l’indice idrico spiega perché il 2025 è secco. Sul sito 5 è M0 a essere leggermente migliore: M1 prolunga la pendenza del suolo oltre il campo osservato e sovrastima (distorsione +0,39 t/ha contro −0,15 di M0).</p>
+<p>Il sito 5 e l’annata 2025 sono un solo sito e una sola annata. Per avere più di un caso si toglie a turno ciascun sito (leave-one-site-out) e ciascuna annata (leave-one-year-out) dalle 192 parcelle di stima: otto rifit per modello, tutti senza divergenze. <code>loo::kfold_split_grouped()</code> costruisce le pieghe senza spezzare i gruppi. Il sito escluso resta nel modello senza dati: il suo effetto viene dalla sola distribuzione dei siti, che è proprio la previsione per un sito nuovo.</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb23"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">123</span>)</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>cv <span class="ot">&lt;-</span> <span class="cn">NULL</span>; divergenze <span class="ot">&lt;-</span> <span class="dv">0</span></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (gruppo <span class="cf">in</span> <span class="fu">c</span>(<span class="st">"sito"</span>, <span class="st">"anno"</span>)) {</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>  pieghe <span class="ot">&lt;-</span> <span class="fu">kfold_split_grouped</span>(<span class="at">K =</span> <span class="dv">4</span>, <span class="at">x =</span> stima[[gruppo]])</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (k <span class="cf">in</span> <span class="dv">1</span><span class="sc">:</span><span class="dv">4</span>) <span class="cf">for</span> (cc <span class="cf">in</span> <span class="dv">0</span><span class="sc">:</span><span class="dv">1</span>) {</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>    f <span class="ot">&lt;-</span> <span class="fu">adatta</span>(stima[pieghe <span class="sc">!=</span> k, ], stima[pieghe <span class="sc">==</span> k, ], cc)</span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>    divergenze <span class="ot">&lt;-</span> divergenze <span class="sc">+</span> <span class="fu">sum</span>(f<span class="sc">$</span><span class="fu">diagnostic_summary</span>(<span class="at">quiet =</span> <span class="cn">TRUE</span>)<span class="sc">$</span>num_divergent)</span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>    cv <span class="ot">&lt;-</span> <span class="fu">rbind</span>(cv, <span class="fu">cbind</span>(<span class="at">schema =</span> gruppo, <span class="at">modello =</span> <span class="fu">paste0</span>(<span class="st">"M"</span>, cc),</span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a>                          <span class="fu">valuta</span>(f, stima[pieghe <span class="sc">==</span> k, ])))</span>
+<span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb23-12"><a href="#cb23-12" aria-hidden="true" tabindex="-1"></a>divergenze                                <span class="co"># nei 16 rifit</span></span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 0</code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb25"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="fu">do.call</span>(rbind, <span class="fu">by</span>(cv, <span class="fu">list</span>(cv<span class="sc">$</span>modello, cv<span class="sc">$</span>schema), riassumi))</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>       n   MAE distorsione copertura95     elpd
+[1,] 192 0.658      -0.004       1.000 -223.965
+[2,] 192 0.371       0.033       1.000 -126.174
+[3,] 192 0.562       0.003       0.958 -217.411
+[4,] 192 0.377      -0.015       1.000 -135.115</code></pre>
+</div>
+</div>
+<table class="table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Validazione incrociata per gruppi</th>
+<th>MAE M0</th>
+<th>MAE M1</th>
+<th>elpd M0</th>
+<th>elpd M1</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>togli un’annata</td>
+<td>0,66</td>
+<td><strong>0,37</strong></td>
+<td>−224</td>
+<td><strong>−126</strong></td>
+</tr>
+<tr class="even">
+<td>togli un sito</td>
+<td>0,56</td>
+<td><strong>0,38</strong></td>
+<td>−217</td>
+<td><strong>−135</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Dentro il campo osservato M1 vince sia per i siti sia per le annate. Il sito 5 non contraddice questo risultato: è fuori dal campo. Una regola da ricordare: <strong>un modello con covariate prevede bene solo dove le covariate sono già state viste</strong>.</p>
+<p>Le coperture al 95% sono tra 0,96 e 1: gli intervalli sono prudenti, perché con 4 siti e 4 annate le deviazioni standard dei gruppi sono incerte e l’incertezza passa alla previsione. Il <strong>PIT</strong> (la frazione di simulazioni sotto il valore osservato) dovrebbe essere uniforme tra 0 e 1. Per M1 è quasi uniforme, con poche parcelle nelle code: intervalli un po’ larghi. Per M0 è irregolare, con eccessi su entrambi i lati: errori comuni a interi siti o annate, che il modello senza covariate non spiega. Attenzione: le 48 parcelle del sito 5 condividono un unico effetto di sito, quindi per la copertura “nuovo sito” valgono quanto una sola realizzazione.</p>
+
+<div class="no-row-height column-margin column-container"><div class="">
+<p>Il <strong>CRPS</strong> (continuous ranked probability score) misura in t/ha la distanza tra la distribuzione prevista e il valore osservato: premia insieme la posizione e l’ampiezza giusta. Si stima dai draws come <span class="math inline">\(E|Y - y| - \tfrac12 E|Y - Y'|\)</span> e si usa come la MAE, più basso è meglio.</p>
+</div></div></section>
+<section id="bayesiano-e-frequentista-a-confronto" class="level2" data-number="16.6">
+<h2 data-number="16.6" class="anchored" data-anchor-id="bayesiano-e-frequentista-a-confronto"><span class="header-section-number">16.6</span> Bayesiano e frequentista a confronto</h2>
+<p>Anche nell’analisi frequentista il modello si controlla: con i grafici dei residui, con l’AIC per scegliere tra modelli, con la validazione incrociata ripetendo il fit. La sezione 5 mostra che la scelta decisiva vale per entrambi gli approcci: si valida togliendo l’unità che si vuole prevedere, un sito o un’annata intera, non una parcella alla volta. Stan aggiunge tre cose: le diagnostiche del campionatore (sezione 1), il controllo delle priors prima di vedere i dati (sezione 2) e la verifica della distribuzione predittiva intera, con copertura e PIT, non solo dell’errore della previsione puntuale. La LOO con PSIS, infine, si calcola da un solo fit.</p>
+</section>
+<section id="il-grafico" class="level2 page-columns page-full" data-number="16.7">
+<h2 data-number="16.7" class="anchored" data-anchor-id="il-grafico"><span class="header-section-number">16.7</span> Il grafico</h2>
+<div class="quarto-figure quarto-figure-center page-columns page-full">
+<figure class="figure page-columns page-full">
+<p><img src="grafici/cap16.png" class="img-fluid figure-img" style="width:100.0%"></p>
+<figcaption class="margin-caption">Controllo predittivo: i dati osservati stanno dentro le simulazioni. Ottenuto dai campioni a posteriori sui dati reali.</figcaption>
+</figure>
+</div>
+<div class="quarto-figure quarto-figure-center page-columns page-full">
+<figure class="figure page-columns page-full">
+<p><img src="grafici/cap16_validazione.png" class="img-fluid figure-img" style="width:100.0%"></p>
+<figcaption class="margin-caption">Validazione per gruppi: errore assoluto medio di M0 e M1 per unità esclusa (sopra) e PIT della validazione incrociata per gruppi (sotto). Ottenuto dai campioni a posteriori sui dati simulati.</figcaption>
+</figure>
+</div>
+</section>
+<section id="esercizio" class="level2" data-number="16.8">
+<h2 data-number="16.8" class="anchored" data-anchor-id="esercizio"><span class="header-section-number">16.8</span> Esercizio</h2>
+<p>Per una serie storica l’unità da prevedere è l’anno successivo. Confronta il trend con errori AR(1) (capitolo 15) e il trend con errori indipendenti prevedendo ogni anno dal 2002 al 2011 con i soli anni precedenti (leave-future-out): quale modello prevede meglio l’anno dopo?</p>
+<p><em>Che cosa allena.</em> Applicare la regola della sezione 5 a una serie storica: si prevede l’anno dopo usando solo gli anni prima (leave-future-out). Per ogni anno dal 2002 al 2011 si ristimano i due trend e si calcola la densità predittiva dell’anno escluso. Confronta la somma delle <code>lpd</code> e l’errore assoluto medio dei due modelli, e mettili accanto alla LOO puntuale, che usa anche gli anni futuri. Controlla le divergenze nei venti rifit. Soluzione svolta: <a href="./esercizi/es16.html">Esercizio 16</a>.</p>
+</section>
+<section id="prompt-ai" class="level2" data-number="16.9">
+<h2 data-number="16.9" class="anchored" data-anchor-id="prompt-ai"><span class="header-section-number">16.9</span> Prompt AI</h2>
+<p>Prompt pronti da incollare per ricreare l’esempio, risolvere l’esercizio e ottenere una visualizzazione migliore (vedi “Scrivere un buon prompt” nell’introduzione).</p>
+<p><strong>Prompt AI Claude</strong></p>
+<pre class="text"><code>&lt;contesto&gt;
+Sono un ricercatore in agronomia. Lavoro in R con cmdstanr, posterior, bayesplot e ggplot2.
+Sto seguendo il "Piccolo manuale di Stan per la ricerca agronomica", capitolo 16: "Controllare il modello".
+Idea del capitolo: diagnostica del campionamento, prior predictive check, posterior predictive check, confronto tra modelli con LOO; validazione per gruppi (nuovo sito, nuova annata), copertura e PIT.
+&lt;/contesto&gt;
+
+&lt;dati&gt;
+i dati e i modelli dei capitoli 4 (agridat::lasrosas.corn), 13 (datasets::InsectSprays) e 15 (agridat::nass.wheat, Kansas dal 1970); per la validazione per gruppi dati/16_frumento_multiambiente.csv, frumento duro in 5 siti e 5 annate con tre concimazioni (FR, VR, ZR), simulati a partire da dati di campo: realistici, ma non dati sperimentali reali
+&lt;/dati&gt;
+
+&lt;compito&gt;
+1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/04_regressione.stan, stan/13_poisson.stan, stan/13_negbin.stan, stan/15_trend_ar1.stan, stan/16_validazione_gruppi.stan) e lo script R che lo stima.
+2. Risolvi l'esercizio: «Confronta il trend con errori AR(1) e il trend con errori indipendenti prevedendo ogni anno dal 2002 al 2011 con i soli anni precedenti (leave-future-out): quale modello prevede meglio l'anno dopo?» Per la validazione per gruppi usa loo::kfold_split_grouped() per togliere a turno un sito e un'annata.
+3. Prima di leggere i risultati controlla R-hat &lt; 1,01, ESS &gt; 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
+4. Confronta il risultato con l'analisi frequentista equivalente in R.
+&lt;/compito&gt;
+
+&lt;visualizzazione&gt;
+Migliora il grafico del capitolo ("Controllo predittivo: i dati osservati stanno dentro le simulazioni") con ggplot2 e ggdist o bayesplot: intervalli credibili al 50% e al 95%, dati osservati sovrapposti, titolo che dica il risultato, assi in italiano con unità di misura, palette leggibile anche dai daltonici. Salvalo in PNG a 300 dpi, 18 × 12 cm.
+&lt;/visualizzazione&gt;
+
+&lt;formato&gt;
+Prima il file .stan, poi un unico script R commentato in italiano (4 catene, seed = 123), infine 5 righe che spieghino il risultato a un agronomo senza gergo statistico.
+&lt;/formato&gt;</code></pre>
+<p><strong>Prompt OpenAI</strong></p>
+<pre class="text"><code>Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi in italiano.
+
+## Obiettivo
+Ricreare il capitolo 16 ("Controllare il modello") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
+
+## Dati
+i dati e i modelli dei capitoli 4 (agridat::lasrosas.corn), 13 (datasets::InsectSprays) e 15 (agridat::nass.wheat, Kansas dal 1970); per la validazione per gruppi dati/16_frumento_multiambiente.csv, frumento duro in 5 siti e 5 annate con tre concimazioni (FR, VR, ZR), simulati a partire da dati di campo: realistici, ma non dati sperimentali reali
+
+## Passi
+1. Scrivi il modello Stan (stan/04_regressione.stan, stan/13_poisson.stan, stan/13_negbin.stan, stan/15_trend_ar1.stan, stan/16_validazione_gruppi.stan) con priors debolmente informative sulla scala agronomica del problema.
+2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
+3. Verifica la diagnostica: R-hat &lt; 1,01, ESS bulk e tail &gt; 400, nessuna transizione divergente.
+4. Esercizio: «Confronta il trend con errori AR(1) e il trend con errori indipendenti prevedendo ogni anno dal 2002 al 2011 con i soli anni precedenti (leave-future-out): quale modello prevede meglio l'anno dopo?» Per la validazione per gruppi usa loo::kfold_split_grouped() per togliere a turno un sito e un'annata.
+5. Confronta con l'analisi frequentista equivalente.
+6. Grafico: rifai "Controllo predittivo: i dati osservati stanno dentro le simulazioni" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
+
+## Output atteso
+- file .stan completo
+- script R eseguibile e commentato
+- breve interpretazione agronomica (massimo 5 righe)</code></pre>
+<p><strong>Prompt DeepSeek/Mistral</strong></p>
+<pre class="text"><code>Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi presenta solo la soluzione finale in ordine.
+
+Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 16 ("Controllare il modello") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: diagnostica del campionamento, prior predictive check, posterior predictive check, confronto tra modelli con LOO; validazione per gruppi (nuovo sito, nuova annata), copertura e PIT.
+
+Dati: i dati e i modelli dei capitoli 4 (agridat::lasrosas.corn), 13 (datasets::InsectSprays) e 15 (agridat::nass.wheat, Kansas dal 1970); per la validazione per gruppi dati/16_frumento_multiambiente.csv, frumento duro in 5 siti e 5 annate con tre concimazioni (FR, VR, ZR), simulati a partire da dati di campo: realistici, ma non dati sperimentali reali
+
+Cosa devi fare:
+1. Scrivi il modello Stan (stan/04_regressione.stan, stan/13_poisson.stan, stan/13_negbin.stan, stan/15_trend_ar1.stan, stan/16_validazione_gruppi.stan) con priors debolmente informative sulla scala agronomica.
+2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat &lt; 1,01, ESS &gt; 400 e zero transizioni divergenti.
+3. Risolvi l'esercizio: «Confronta il trend con errori AR(1) e il trend con errori indipendenti prevedendo ogni anno dal 2002 al 2011 con i soli anni precedenti (leave-future-out): quale modello prevede meglio l'anno dopo?» Per la validazione per gruppi usa loo::kfold_split_grouped() per togliere a turno un sito e un'annata.
+4. Confronta il risultato con l'analisi frequentista equivalente.
+5. Crea un grafico migliore di "Controllo predittivo: i dati osservati stanno dentro le simulazioni" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
+
+Vincoli: commenti in italiano; non inventare dati o risultati: se ti manca un'informazione, chiedimela prima di procedere.
+
+Formato della risposta: il file .stan, poi lo script R, poi 5 righe di interpretazione agronomica.</code></pre>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copiato!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copiato!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+        const codeEl = trigger.previousElementSibling.cloneNode(true);
+        for (const childEl of codeEl.children) {
+          if (isCodeAnnotation(childEl)) {
+            childEl.remove();
+          }
+        }
+        return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./15_trend_ar1.html" class="pagination-link" aria-label="Analisi di tendenza: trend lineare con errori AR(1)">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Analisi di tendenza: trend lineare con errori AR(1)</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./17_misure_ripetute.html" class="pagination-link" aria-label="Misure ripetute nel tempo">
+        <span class="nav-page-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Misure ripetute nel tempo</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

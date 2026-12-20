@@ -137,7 +137,8 @@ format:
       body-width: 760px
       margin-width: 300px
   pdf:
-    # Stessa impaginazione a margine (KOMA-Script), font di sistema di Windows.
+    # KOMA-Script, font di sistema di Windows. Note e blocchi a margine vanno nel corpo del testo
+    # (filtri/margine_pdf.lua): la MiKTeX installata non gestisce marginnote.
     documentclass: scrbook
     classoption: [oneside]
     papersize: a4
@@ -148,12 +149,16 @@ format:
     toc: true
     toc-depth: 1
     number-sections: true
-    reference-location: margin
-    citation-location: margin
-    fig-cap-location: margin
-    tbl-cap-location: margin
     code-block-bg: "#f4f4ec"
     colorlinks: true
+    filters: [filtri/margine_pdf.lua]
+    # Codice e prompt vanno a capo dentro lo sfondo, in corpo leggermente più piccolo.
+    include-in-header:
+      text: |
+        \usepackage{fvextra}
+        \fvset{breaklines=true, breakanywhere=true, fontsize=\small}
+        \RecustomVerbatimEnvironment{verbatim}{Verbatim}{breaklines,breakanywhere,fontsize=\small}
+        \RecustomVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,breakanywhere,fontsize=\small,commandchars=\\\{\}}
   docx:
     # Versione per la revisione (revisioni e commenti di Word): niente note a margine.
     toc: true

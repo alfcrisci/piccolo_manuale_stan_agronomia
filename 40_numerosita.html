@@ -801,6 +801,12 @@ window.Quarto = {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="./glossario.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">B</span>&nbsp; <span class="chapter-title">Glossario italiano–inglese</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="./autori.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Gli autori</span></a>
   </div>
@@ -822,6 +828,7 @@ window.Quarto = {
   <li><a href="#interpretare-il-confronto-tra-stan-e-test-t" id="toc-interpretare-il-confronto-tra-stan-e-test-t" class="nav-link" data-scroll-target="#interpretare-il-confronto-tra-stan-e-test-t"><span class="header-section-number">40.3</span> Interpretare il confronto tra Stan e test t</a>
   <ul class="collapse">
   <li><a href="#errore-monte-carlo-quanto-sono-precise-le-percentuali-di-successo" id="toc-errore-monte-carlo-quanto-sono-precise-le-percentuali-di-successo" class="nav-link" data-scroll-target="#errore-monte-carlo-quanto-sono-precise-le-percentuali-di-successo"><span class="header-section-number">40.3.1</span> Errore Monte Carlo: quanto sono precise le percentuali di successo?</a></li>
+  <li><a href="#il-confronto-appaiato-eseguito" id="toc-il-confronto-appaiato-eseguito" class="nav-link" data-scroll-target="#il-confronto-appaiato-eseguito"><span class="header-section-number">40.3.2</span> Il confronto appaiato eseguito</a></li>
   </ul></li>
   <li><a href="#potenza-o-assurance" id="toc-potenza-o-assurance" class="nav-link" data-scroll-target="#potenza-o-assurance"><span class="header-section-number">40.4</span> Potenza o assurance?</a></li>
   <li><a href="#tre-obiettivi-distinti-per-la-progettazione" id="toc-tre-obiettivi-distinti-per-la-progettazione" class="nav-link" data-scroll-target="#tre-obiettivi-distinti-per-la-progettazione"><span class="header-section-number">40.5</span> Tre obiettivi distinti per la progettazione</a></li>
@@ -930,7 +937,7 @@ window.Quarto = {
 <li>usare lo stesso criterio decisionale, P(Δ &gt; 0 | y) &gt; 0,95 per A e B e p unilaterale &lt; 0,05 per C, dichiarando quando la corrispondenza teorica è giustificata;</li>
 <li>tenere separate le conclusioni sulla scelta delle priors da quelle sulle differenze tra paradigmi.</li>
 </ol>
-<p>Il protocollo non è un risultato: va eseguito per ottenere una nuova tabella A/B/C, riportando per ogni fit convergenza, divergenze ed ESS.</p>
+<p>Il protocollo è eseguito più sotto, in “Il confronto appaiato eseguito”.</p>
 <section id="errore-monte-carlo-quanto-sono-precise-le-percentuali-di-successo" class="level3" data-number="40.3.1">
 <h3 data-number="40.3.1" class="anchored" data-anchor-id="errore-monte-carlo-quanto-sono-precise-le-percentuali-di-successo"><span class="header-section-number">40.3.1</span> Errore Monte Carlo: quanto sono precise le percentuali di successo?</h3>
 <p>Per una proporzione p̂ stimata su M dataset simulati indipendenti, l’errore standard Monte Carlo è MCSE ≈ <span class="math inline">\(\sqrt{\hat p(1-\hat p)/M}\)</span>. Con M = 100, p̂ = 0,10 dà un MCSE di circa 0,030 e p̂ = 0,50 di circa 0,050.</p>
@@ -952,33 +959,127 @@ window.Quarto = {
 </div>
 <p>Il codice calcola solo l’errore Monte Carlo dei risultati già ottenuti: non riesegue Stan e non sostituisce il confronto appaiato. La differenza tra 0,10 e 0,26 con 3 repliche è ben oltre l’errore Monte Carlo e merita indagine; discrepanze più piccole possono dipendere in parte dal caso.</p>
 <p>In un confronto appaiato si definiscono, per ogni esperimento simulato s, gli indicatori di successo <span class="math inline">\(I_{A,s}\)</span>, <span class="math inline">\(I_{B,s}\)</span> e <span class="math inline">\(I_{C,s}\)</span>. La differenza tra due criteri è la media di <span class="math inline">\(D_s = I_{A,s} - I_{C,s}\)</span>, con errore Monte Carlo <span class="math inline">\(\text{sd}(D_s)/\sqrt{M}\)</span>. La formula per due proporzioni indipendenti non va usata quando gli indicatori vengono dagli stessi dataset.</p>
-<div class="sourceCode" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Schema del confronto appaiato: fit_originale() e fit_ricalibrato() sono funzioni cmdstanr</span></span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="co"># da scrivere, che restituiscono P(delta &gt; 0 | y) e la diagnostica del fit</span></span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>valuta_un_dataset <span class="ot">&lt;-</span> <span class="cf">function</span>(y, g) {</span>
-<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>  a <span class="ot">&lt;-</span> <span class="fu">fit_originale</span>(y, g)</span>
-<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>  b <span class="ot">&lt;-</span> <span class="fu">fit_ricalibrato</span>(y, g)</span>
-<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>  p_t <span class="ot">&lt;-</span> <span class="fu">t.test</span>(y[g <span class="sc">==</span> <span class="dv">2</span>], y[g <span class="sc">==</span> <span class="dv">1</span>], <span class="at">alternative =</span> <span class="st">"greater"</span>,       <span class="co"># nuova contro testimone</span></span>
-<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>                <span class="at">var.equal =</span> <span class="cn">TRUE</span>)<span class="sc">$</span>p.value</span>
-<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">c</span>(<span class="at">A =</span> <span class="fu">as.integer</span>(a<span class="sc">$</span>prob_delta_positivo <span class="sc">&gt;</span> <span class="fl">0.95</span>),</span>
-<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>    <span class="at">B =</span> <span class="fu">as.integer</span>(b<span class="sc">$</span>prob_delta_positivo <span class="sc">&gt;</span> <span class="fl">0.95</span>),</span>
-<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>    <span class="at">C =</span> <span class="fu">as.integer</span>(p_t <span class="sc">&lt;</span> <span class="fl">0.05</span>))</span>
-<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="co"># Applicare a ogni dataset generato una sola volta; escludere dalla sintesi</span></span>
-<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="co"># solo i fit mancanti, dichiarandone numero e causa.</span></span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</section>
+<section id="il-confronto-appaiato-eseguito" class="level3" data-number="40.3.2">
+<h3 data-number="40.3.2" class="anchored" data-anchor-id="il-confronto-appaiato-eseguito"><span class="header-section-number">40.3.2</span> Il confronto appaiato eseguito</h3>
+<p>Lo script <code>R/40_confronto_abc.R</code> genera 400 dataset per ogni numerosità, con seme registrato, e analizza ciascuno con le tre procedure: (A) il modello del capitolo 6, (B) lo stesso modello con <code>mu ~ normal(4, 2)</code> e <code>sigma ~ exponential(2)</code> (file <code>stan/40_anova_ricalibrata.stan</code>), (C) il test t unilaterale. Sono 4800 fit Stan, con 2 catene da 500 + 1000 iterazioni come nel ciclo del capitolo; in parallelo su 14 core hanno richiesto circa 45 minuti, per cui il libro legge il risultato già salvato in <code>dati/40_confronto_abc.csv</code>.</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># dalla cartella del progetto: 400 dataset per numerosità, 14 core</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>Rscript R<span class="sc">/</span><span class="dv">40</span>_confronto_abc.R <span class="dv">400</span> <span class="dv">14</span></span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>abc <span class="ot">&lt;-</span> <span class="fu">read.csv</span>(<span class="st">"dati/40_confronto_abc.csv"</span>)</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>sintesi <span class="ot">&lt;-</span> <span class="fu">do.call</span>(rbind, <span class="fu">lapply</span>(<span class="fu">split</span>(abc, abc<span class="sc">$</span>r), <span class="cf">function</span>(x) {</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>  M <span class="ot">&lt;-</span> <span class="fu">nrow</span>(x); dA <span class="ot">&lt;-</span> x<span class="sc">$</span>A <span class="sc">-</span> x<span class="sc">$</span>C; dB <span class="ot">&lt;-</span> x<span class="sc">$</span>B <span class="sc">-</span> x<span class="sc">$</span>C</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">data.frame</span>(<span class="at">r =</span> x<span class="sc">$</span>r[<span class="dv">1</span>], M,</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>             <span class="at">A =</span> <span class="fu">mean</span>(x<span class="sc">$</span>A), <span class="at">B =</span> <span class="fu">mean</span>(x<span class="sc">$</span>B), <span class="at">C =</span> <span class="fu">mean</span>(x<span class="sc">$</span>C),</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>             <span class="at">A_C =</span> <span class="fu">mean</span>(dA), <span class="at">mcse_A_C =</span> <span class="fu">sd</span>(dA) <span class="sc">/</span> <span class="fu">sqrt</span>(M),</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>             <span class="at">B_C =</span> <span class="fu">mean</span>(dB), <span class="at">mcse_B_C =</span> <span class="fu">sd</span>(dB) <span class="sc">/</span> <span class="fu">sqrt</span>(M),</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>             <span class="at">ampiezza_A =</span> <span class="fu">mean</span>(x<span class="sc">$</span>A_hi <span class="sc">-</span> x<span class="sc">$</span>A_lo), <span class="at">ampiezza_B =</span> <span class="fu">mean</span>(x<span class="sc">$</span>B_hi <span class="sc">-</span> x<span class="sc">$</span>B_lo),</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>             <span class="at">copertura_A =</span> <span class="fu">mean</span>(x<span class="sc">$</span>A_lo <span class="sc">&lt;</span> <span class="fl">0.3</span> <span class="sc">&amp;</span> x<span class="sc">$</span>A_hi <span class="sc">&gt;</span> <span class="fl">0.3</span>),</span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>             <span class="at">copertura_B =</span> <span class="fu">mean</span>(x<span class="sc">$</span>B_lo <span class="sc">&lt;</span> <span class="fl">0.3</span> <span class="sc">&amp;</span> x<span class="sc">$</span>B_hi <span class="sc">&gt;</span> <span class="fl">0.3</span>))</span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>}))</span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a><span class="fu">round</span>(sintesi, <span class="dv">3</span>)</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>    r   M     A     B     C    A_C mcse_A_C    B_C mcse_B_C ampiezza_A
+3   3 400 0.195 0.278 0.300 -0.105    0.015 -0.022    0.008      1.655
+4   4 400 0.262 0.312 0.325 -0.062    0.012 -0.013    0.007      1.177
+6   6 400 0.435 0.478 0.485 -0.050    0.011 -0.007    0.007      0.821
+8   8 400 0.550 0.580 0.568 -0.018    0.007  0.013    0.007      0.688
+10 10 400 0.635 0.645 0.657 -0.022    0.009 -0.013    0.006      0.593
+12 12 400 0.752 0.755 0.767 -0.015    0.006 -0.013    0.007      0.526
+   ampiezza_B copertura_A copertura_B
+3       1.277       0.988       0.968
+4       1.040       0.965       0.948
+6       0.778       0.968       0.963
+8       0.667       0.975       0.968
+10      0.580       0.968       0.963
+12      0.516       0.958       0.953</code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">fit_falliti =</span> <span class="fu">sum</span>(abc<span class="sc">$</span>A_ok <span class="sc">==</span> <span class="dv">0</span>) <span class="sc">+</span> <span class="fu">sum</span>(abc<span class="sc">$</span>B_ok <span class="sc">==</span> <span class="dv">0</span>),</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">divergenze_A =</span> <span class="fu">sum</span>(abc<span class="sc">$</span>A_div), <span class="at">divergenze_B =</span> <span class="fu">sum</span>(abc<span class="sc">$</span>B_div),</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">rhat_max =</span> <span class="fu">max</span>(abc<span class="sc">$</span>A_rhat, abc<span class="sc">$</span>B_rhat), <span class="at">ess_min =</span> <span class="fu">min</span>(abc<span class="sc">$</span>A_ess, abc<span class="sc">$</span>B_ess))</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code> fit_falliti divergenze_A divergenze_B     rhat_max      ess_min 
+    0.000000     9.000000     3.000000     1.024757   191.927922 </code></pre>
+</div>
+</div>
+<table class="table">
+<colgroup>
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Parcelle per varietà</th>
+<th>3</th>
+<th>4</th>
+<th>6</th>
+<th>8</th>
+<th>10</th>
+<th>12</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>A: priors del capitolo 6</td>
+<td>0,20</td>
+<td>0,26</td>
+<td>0,44</td>
+<td>0,55</td>
+<td>0,64</td>
+<td>0,75</td>
+</tr>
+<tr class="even">
+<td>B: priors ricalibrate</td>
+<td>0,28</td>
+<td>0,31</td>
+<td>0,48</td>
+<td>0,58</td>
+<td>0,65</td>
+<td>0,76</td>
+</tr>
+<tr class="odd">
+<td>C: test t unilaterale</td>
+<td>0,30</td>
+<td>0,33</td>
+<td>0,49</td>
+<td>0,57</td>
+<td>0,66</td>
+<td>0,77</td>
+</tr>
+<tr class="even">
+<td>A − C (MCSE appaiato)</td>
+<td>−0,105 (0,015)</td>
+<td>−0,06 (0,012)</td>
+<td>−0,05 (0,011)</td>
+<td>−0,02 (0,007)</td>
+<td>−0,02 (0,009)</td>
+<td>−0,02 (0,006)</td>
+</tr>
+</tbody>
+</table>
+<p>Frequenza di successo su 400 dataset per numerosità, gli stessi per le tre procedure; effetto vero 0,3 t/ha, σ = 0,31.</p>
+<p>Il risultato chiude la questione. <strong>La differenza veniva dalle priors, non dal paradigma.</strong> Con le priors del capitolo 6 (A) Stan è più prudente del test t, e tanto più quanto meno repliche ci sono: −0,105 con 3 parcelle, sette volte l’errore Monte Carlo della differenza appaiata (0,015). La prior <code>exponential(0.2)</code> su σ ha media 5 t/ha, sedici volte la deviazione standard vera: con pochi dati tira σ verso l’alto, allarga l’intervallo della differenza (ampiezza media 1,66 t/ha contro 1,28 con le priors ricalibrate, per 3 parcelle) e porta la copertura sopra il nominale (0,99). Con priors sulla scala giusta (B) la frequenza di successo si avvicina a quella del test t: la differenza B − C è al massimo 0,02 in valore assoluto, e da 6 parcelle in su resta entro circa due errori Monte Carlo. Con più repliche i dati pesano più delle priors e le tre procedure convergono.</p>
+<p>La tabella spiega anche il primo ciclo del capitolo: lì Stan dava 0,10 con 3 parcelle, contro lo 0,20 di A qui. Sono 100 dataset diversi da questi, con un errore Monte Carlo di 0,03, e la distanza (circa tre errori standard) è in parte fortuna; la direzione, invece, è quella delle priors fuori scala.</p>
+<p>Due note di diagnostica: nessun fit fallito, 9 divergenze in tutto per A (su 2400 fit) e 3 per B, tutte con 3 o 4 parcelle; R-hat arriva al massimo a 1,025 e l’ESS minimo è circa 190. Con 2 catene brevi è normale e non sposta una proporzione stimata su 400 dataset, ma per un fit singolo da pubblicare si userebbero 4 catene.</p>
 </section>
 </section>
 <section id="potenza-o-assurance" class="level2 page-columns page-full" data-number="40.4">
 <h2 data-number="40.4" class="anchored" data-anchor-id="potenza-o-assurance"><span class="header-section-number">40.4</span> Potenza o assurance?</h2>
 <p>La potenza risponde a: “se la differenza vera è 0,3 t/ha, quanto spesso vinco?”. Ma prima dell’esperimento la differenza non la conosciamo, e anche σ = 0,31 è una stima. L’<strong>assurance</strong> fa la media della potenza su una <strong>prior di disegno</strong>, che descrive questa incertezza: qui Δ ~ N(0,3; 0,15) e σ ~ lognormale centrata su 0,31 con deviazione standard logaritmica 0,2. In ogni esperimento simulato si estraggono prima Δ e σ, poi i dati.</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>R <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="dv">3</span>, <span class="dv">4</span>, <span class="dv">6</span>, <span class="dv">8</span>, <span class="dv">10</span>, <span class="dv">12</span>, <span class="dv">16</span>, <span class="dv">20</span>, <span class="dv">30</span>)</span>
-<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">123</span>)</span>
-<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>potenza <span class="ot">&lt;-</span> <span class="fu">sapply</span>(R, <span class="cf">function</span>(r) <span class="fu">mean</span>(<span class="fu">replicate</span>(<span class="dv">20000</span>, <span class="fu">successo_t</span>(r, <span class="fl">0.3</span>, <span class="fl">0.31</span>))))</span>
-<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>assurance <span class="ot">&lt;-</span> <span class="fu">sapply</span>(R, <span class="cf">function</span>(r) <span class="fu">mean</span>(<span class="fu">replicate</span>(<span class="dv">20000</span>,</span>
-<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">successo_t</span>(r, <span class="fu">rnorm</span>(<span class="dv">1</span>, <span class="fl">0.3</span>, <span class="fl">0.15</span>), <span class="fu">rlnorm</span>(<span class="dv">1</span>, <span class="fu">log</span>(<span class="fl">0.31</span>), <span class="fl">0.2</span>)))))</span>
-<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>t_unilaterale <span class="ot">&lt;-</span> <span class="fu">power.t.test</span>(<span class="at">n =</span> R, <span class="at">delta =</span> <span class="fl">0.3</span>, <span class="at">sd =</span> <span class="fl">0.31</span>,</span>
-<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>                              <span class="at">alternative =</span> <span class="st">"one.sided"</span>)<span class="sc">$</span>power</span>
-<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="fu">round</span>(<span class="fu">data.frame</span>(<span class="at">parcelle =</span> R, potenza, t_unilaterale, assurance), <span class="dv">3</span>)</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>R <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="dv">3</span>, <span class="dv">4</span>, <span class="dv">6</span>, <span class="dv">8</span>, <span class="dv">10</span>, <span class="dv">12</span>, <span class="dv">16</span>, <span class="dv">20</span>, <span class="dv">30</span>)</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">123</span>)</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>potenza <span class="ot">&lt;-</span> <span class="fu">sapply</span>(R, <span class="cf">function</span>(r) <span class="fu">mean</span>(<span class="fu">replicate</span>(<span class="dv">20000</span>, <span class="fu">successo_t</span>(r, <span class="fl">0.3</span>, <span class="fl">0.31</span>))))</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>assurance <span class="ot">&lt;-</span> <span class="fu">sapply</span>(R, <span class="cf">function</span>(r) <span class="fu">mean</span>(<span class="fu">replicate</span>(<span class="dv">20000</span>,</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">successo_t</span>(r, <span class="fu">rnorm</span>(<span class="dv">1</span>, <span class="fl">0.3</span>, <span class="fl">0.15</span>), <span class="fu">rlnorm</span>(<span class="dv">1</span>, <span class="fu">log</span>(<span class="fl">0.31</span>), <span class="fl">0.2</span>)))))</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>t_unilaterale <span class="ot">&lt;-</span> <span class="fu">power.t.test</span>(<span class="at">n =</span> R, <span class="at">delta =</span> <span class="fl">0.3</span>, <span class="at">sd =</span> <span class="fl">0.31</span>,</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>                              <span class="at">alternative =</span> <span class="st">"one.sided"</span>)<span class="sc">$</span>power</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a><span class="fu">round</span>(<span class="fu">data.frame</span>(<span class="at">parcelle =</span> R, potenza, t_unilaterale, assurance), <span class="dv">3</span>)</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>  parcelle potenza t_unilaterale assurance
 1        3   0.255         0.257     0.283
@@ -1036,13 +1137,13 @@ window.Quarto = {
 </ol>
 <p>La distribuzione di progetto non deve per forza coincidere con la prior usata nell’analisi: la prima descrive gli scenari plausibili su cui si decide il disegno, la seconda entra nel calcolo della posteriori. Se sono diverse, va detto.</p>
 <p>La progettazione per precisione serve quando lo scopo non è concludere Δ &gt; 0 ma stimare l’entità di un effetto con un’incertezza accettabile: per esempio un incremento di resa entro ±0,15 t/ha, o una differenza di margine entro ±40 €/ha. Prima di simulare si fissano un’ampiezza obiettivo <span class="math inline">\(w^*\)</span> (per esempio 0,30 t/ha per un intervallo al 95%) e la probabilità di raggiungerla (per esempio almeno 0,80). Così il disegno riguarda la qualità della stima, non solo il superamento di una soglia.</p>
-<div class="sourceCode" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Precisione su un solo dataset simulato: 1 se l'intervallo al 95% è più stretto di w_star</span></span>
-<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>precisione_da_draws <span class="ot">&lt;-</span> <span class="cf">function</span>(draws_delta, <span class="at">w_star =</span> <span class="fl">0.30</span>) {</span>
-<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>  q <span class="ot">&lt;-</span> <span class="fu">quantile</span>(draws_delta, <span class="fu">c</span>(<span class="fl">0.025</span>, <span class="fl">0.975</span>))</span>
-<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">as.integer</span>(<span class="fu">diff</span>(q) <span class="sc">&lt;=</span> w_star)</span>
-<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Ripetere su tutti i dataset simulati e fare la media degli indicatori.</span></span>
-<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Il valore di w_star va giustificato agronomicamente: 0,30 è solo un esempio.</span></span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Precisione su un solo dataset simulato: 1 se l'intervallo al 95% è più stretto di w_star</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>precisione_da_draws <span class="ot">&lt;-</span> <span class="cf">function</span>(draws_delta, <span class="at">w_star =</span> <span class="fl">0.30</span>) {</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>  q <span class="ot">&lt;-</span> <span class="fu">quantile</span>(draws_delta, <span class="fu">c</span>(<span class="fl">0.025</span>, <span class="fl">0.975</span>))</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">as.integer</span>(<span class="fu">diff</span>(q) <span class="sc">&lt;=</span> w_star)</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Ripetere su tutti i dataset simulati e fare la media degli indicatori.</span></span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Il valore di w_star va giustificato agronomicamente: 0,30 è solo un esempio.</span></span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
 <section id="gli-intervalli-sono-calibrati-copertura-e-sbc" class="level2 page-columns page-full" data-number="40.6">
 <h2 data-number="40.6" class="anchored" data-anchor-id="gli-intervalli-sono-calibrati-copertura-e-sbc"><span class="header-section-number">40.6</span> Gli intervalli sono calibrati? Copertura e SBC</h2>
@@ -1050,42 +1151,42 @@ window.Quarto = {
 <p>La <strong>copertura</strong> fissa i valori veri (Δ = 0,3, σ = 0,31) e conta quante volte l’intervallo credibile al 95% di <code>diff_vs_testimone</code> contiene 0,3. È una proprietà frequentista: con priors vaghe deve essere vicina a 0,95; con priors informative può allontanarsene anche se il calcolo è giusto.</p>
 <p>La <strong>calibrazione basata su simulazione</strong> (SBC, Talts e coll. 2018) controlla invece il calcolo. Si estraggono i parametri dalle priors <strong>del modello</strong> (anche se pensate per un’altra coltura), si simulano i dati, si stima, e si guarda il rango del valore vero tra 200 draws a posteriori. Se modello e campionatore sono corretti, il rango è uniforme tra 0 e 200.</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>m06 <span class="ot">&lt;-</span> <span class="fu">cmdstan_model</span>(<span class="st">"stan/06_anova_una_via.stan"</span>)     <span class="co"># compilato una volta sola</span></span>
-<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>replica <span class="ot">&lt;-</span> <span class="cf">function</span>(r, mu, sigma) {</span>
-<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>  y <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="fu">rnorm</span>(r, mu[<span class="dv">1</span>], sigma), <span class="fu">rnorm</span>(r, mu[<span class="dv">2</span>], sigma))</span>
-<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>  fit <span class="ot">&lt;-</span> <span class="fu">tryCatch</span>(m06<span class="sc">$</span><span class="fu">sample</span>(<span class="at">data =</span> <span class="fu">list</span>(<span class="at">N =</span> <span class="dv">2</span> <span class="sc">*</span> r, <span class="at">J =</span> <span class="dv">2</span>, <span class="at">g =</span> <span class="fu">rep</span>(<span class="dv">1</span><span class="sc">:</span><span class="dv">2</span>, <span class="at">each =</span> r), <span class="at">y =</span> y),</span>
-<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>                             <span class="at">chains =</span> <span class="dv">2</span>, <span class="at">parallel_chains =</span> <span class="dv">2</span>, <span class="at">iter_warmup =</span> <span class="dv">500</span>,</span>
-<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>                             <span class="at">iter_sampling =</span> <span class="dv">1000</span>, <span class="at">refresh =</span> <span class="dv">0</span>, <span class="at">show_messages =</span> <span class="cn">FALSE</span>),</span>
-<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>                  <span class="at">error =</span> <span class="cf">function</span>(e) <span class="cn">NULL</span>)              <span class="co"># registra i fit falliti</span></span>
-<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="fu">is.null</span>(fit)) <span class="fu">return</span>(<span class="fu">c</span>(<span class="at">ok =</span> <span class="dv">0</span>, <span class="at">diverg =</span> <span class="cn">NA</span>, <span class="at">copre =</span> <span class="cn">NA</span>, <span class="at">rango_diff =</span> <span class="cn">NA</span>, <span class="at">rango_sigma =</span> <span class="cn">NA</span>))</span>
-<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>  dd <span class="ot">&lt;-</span> <span class="fu">as.vector</span>(fit<span class="sc">$</span><span class="fu">draws</span>(<span class="st">"diff_vs_testimone"</span>)); sg <span class="ot">&lt;-</span> <span class="fu">as.vector</span>(fit<span class="sc">$</span><span class="fu">draws</span>(<span class="st">"sigma"</span>))</span>
-<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>  vero <span class="ot">&lt;-</span> mu[<span class="dv">2</span>] <span class="sc">-</span> mu[<span class="dv">1</span>]; tieni <span class="ot">&lt;-</span> <span class="fu">seq</span>(<span class="dv">10</span>, <span class="dv">2000</span>, <span class="at">by =</span> <span class="dv">10</span>)      <span class="co"># 200 draws diradati</span></span>
-<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">c</span>(<span class="at">ok =</span> <span class="dv">1</span>, <span class="at">diverg =</span> <span class="fu">sum</span>(fit<span class="sc">$</span><span class="fu">diagnostic_summary</span>(<span class="at">quiet =</span> <span class="cn">TRUE</span>)<span class="sc">$</span>num_divergent),</span>
-<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>    <span class="at">copre =</span> <span class="fu">unname</span>(<span class="fu">quantile</span>(dd, <span class="fl">0.025</span>) <span class="sc">&lt;</span> vero <span class="sc">&amp;</span> vero <span class="sc">&lt;</span> <span class="fu">quantile</span>(dd, <span class="fl">0.975</span>)),</span>
-<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a>    <span class="at">rango_diff =</span> <span class="fu">sum</span>(dd[tieni] <span class="sc">&lt;</span> vero), <span class="at">rango_sigma =</span> <span class="fu">sum</span>(sg[tieni] <span class="sc">&lt;</span> sigma))</span>
-<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">123</span>)</span>
-<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a>tempo <span class="ot">&lt;-</span> <span class="fu">system.time</span>(</span>
-<span id="cb11-17"><a href="#cb11-17" aria-hidden="true" tabindex="-1"></a>  cop <span class="ot">&lt;-</span> <span class="fu">t</span>(<span class="fu">replicate</span>(<span class="dv">200</span>, <span class="fu">replica</span>(<span class="dv">6</span>, <span class="at">mu =</span> <span class="fu">c</span>(<span class="dv">4</span>, <span class="fl">4.3</span>), <span class="at">sigma =</span> <span class="fl">0.31</span>))))</span>
-<span id="cb11-18"><a href="#cb11-18" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">riuscite =</span> <span class="fu">sum</span>(cop[, <span class="st">"ok"</span>]), <span class="at">divergenze =</span> <span class="fu">sum</span>(cop[, <span class="st">"diverg"</span>], <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
-<span id="cb11-19"><a href="#cb11-19" aria-hidden="true" tabindex="-1"></a>  <span class="at">copertura =</span> <span class="fu">mean</span>(cop[, <span class="st">"copre"</span>], <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
-<span id="cb11-20"><a href="#cb11-20" aria-hidden="true" tabindex="-1"></a>  <span class="at">errore_MC =</span> <span class="fu">sqrt</span>(<span class="fl">0.95</span> <span class="sc">*</span> <span class="fl">0.05</span> <span class="sc">/</span> <span class="dv">200</span>), <span class="at">secondi =</span> <span class="fu">unname</span>(tempo[<span class="st">"elapsed"</span>]))</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>m06 <span class="ot">&lt;-</span> <span class="fu">cmdstan_model</span>(<span class="st">"stan/06_anova_una_via.stan"</span>)     <span class="co"># compilato una volta sola</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>replica <span class="ot">&lt;-</span> <span class="cf">function</span>(r, mu, sigma) {</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>  y <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="fu">rnorm</span>(r, mu[<span class="dv">1</span>], sigma), <span class="fu">rnorm</span>(r, mu[<span class="dv">2</span>], sigma))</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>  fit <span class="ot">&lt;-</span> <span class="fu">tryCatch</span>(m06<span class="sc">$</span><span class="fu">sample</span>(<span class="at">data =</span> <span class="fu">list</span>(<span class="at">N =</span> <span class="dv">2</span> <span class="sc">*</span> r, <span class="at">J =</span> <span class="dv">2</span>, <span class="at">g =</span> <span class="fu">rep</span>(<span class="dv">1</span><span class="sc">:</span><span class="dv">2</span>, <span class="at">each =</span> r), <span class="at">y =</span> y),</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>                             <span class="at">chains =</span> <span class="dv">2</span>, <span class="at">parallel_chains =</span> <span class="dv">2</span>, <span class="at">iter_warmup =</span> <span class="dv">500</span>,</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>                             <span class="at">iter_sampling =</span> <span class="dv">1000</span>, <span class="at">refresh =</span> <span class="dv">0</span>, <span class="at">show_messages =</span> <span class="cn">FALSE</span>),</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>                  <span class="at">error =</span> <span class="cf">function</span>(e) <span class="cn">NULL</span>)              <span class="co"># registra i fit falliti</span></span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="fu">is.null</span>(fit)) <span class="fu">return</span>(<span class="fu">c</span>(<span class="at">ok =</span> <span class="dv">0</span>, <span class="at">diverg =</span> <span class="cn">NA</span>, <span class="at">copre =</span> <span class="cn">NA</span>, <span class="at">rango_diff =</span> <span class="cn">NA</span>, <span class="at">rango_sigma =</span> <span class="cn">NA</span>))</span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>  dd <span class="ot">&lt;-</span> <span class="fu">as.vector</span>(fit<span class="sc">$</span><span class="fu">draws</span>(<span class="st">"diff_vs_testimone"</span>)); sg <span class="ot">&lt;-</span> <span class="fu">as.vector</span>(fit<span class="sc">$</span><span class="fu">draws</span>(<span class="st">"sigma"</span>))</span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>  vero <span class="ot">&lt;-</span> mu[<span class="dv">2</span>] <span class="sc">-</span> mu[<span class="dv">1</span>]; tieni <span class="ot">&lt;-</span> <span class="fu">seq</span>(<span class="dv">10</span>, <span class="dv">2000</span>, <span class="at">by =</span> <span class="dv">10</span>)      <span class="co"># 200 draws diradati</span></span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">c</span>(<span class="at">ok =</span> <span class="dv">1</span>, <span class="at">diverg =</span> <span class="fu">sum</span>(fit<span class="sc">$</span><span class="fu">diagnostic_summary</span>(<span class="at">quiet =</span> <span class="cn">TRUE</span>)<span class="sc">$</span>num_divergent),</span>
+<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a>    <span class="at">copre =</span> <span class="fu">unname</span>(<span class="fu">quantile</span>(dd, <span class="fl">0.025</span>) <span class="sc">&lt;</span> vero <span class="sc">&amp;</span> vero <span class="sc">&lt;</span> <span class="fu">quantile</span>(dd, <span class="fl">0.975</span>)),</span>
+<span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a>    <span class="at">rango_diff =</span> <span class="fu">sum</span>(dd[tieni] <span class="sc">&lt;</span> vero), <span class="at">rango_sigma =</span> <span class="fu">sum</span>(sg[tieni] <span class="sc">&lt;</span> sigma))</span>
+<span id="cb15-14"><a href="#cb15-14" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb15-15"><a href="#cb15-15" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">123</span>)</span>
+<span id="cb15-16"><a href="#cb15-16" aria-hidden="true" tabindex="-1"></a>tempo <span class="ot">&lt;-</span> <span class="fu">system.time</span>(</span>
+<span id="cb15-17"><a href="#cb15-17" aria-hidden="true" tabindex="-1"></a>  cop <span class="ot">&lt;-</span> <span class="fu">t</span>(<span class="fu">replicate</span>(<span class="dv">200</span>, <span class="fu">replica</span>(<span class="dv">6</span>, <span class="at">mu =</span> <span class="fu">c</span>(<span class="dv">4</span>, <span class="fl">4.3</span>), <span class="at">sigma =</span> <span class="fl">0.31</span>))))</span>
+<span id="cb15-18"><a href="#cb15-18" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">riuscite =</span> <span class="fu">sum</span>(cop[, <span class="st">"ok"</span>]), <span class="at">divergenze =</span> <span class="fu">sum</span>(cop[, <span class="st">"diverg"</span>], <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb15-19"><a href="#cb15-19" aria-hidden="true" tabindex="-1"></a>  <span class="at">copertura =</span> <span class="fu">mean</span>(cop[, <span class="st">"copre"</span>], <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb15-20"><a href="#cb15-20" aria-hidden="true" tabindex="-1"></a>  <span class="at">errore_MC =</span> <span class="fu">sqrt</span>(<span class="fl">0.95</span> <span class="sc">*</span> <span class="fl">0.05</span> <span class="sc">/</span> <span class="dv">200</span>), <span class="at">secondi =</span> <span class="fu">unname</span>(tempo[<span class="st">"elapsed"</span>]))</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>    riuscite   divergenze    copertura    errore_MC      secondi 
 200.00000000   0.00000000   0.96500000   0.01541104 509.14000000 </code></pre>
 </div>
-<div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">123</span>)</span>
-<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>sbc <span class="ot">&lt;-</span> <span class="fu">t</span>(<span class="fu">replicate</span>(<span class="dv">200</span>, {</span>
-<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>  mu <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(<span class="dv">2</span>, <span class="dv">30</span>, <span class="dv">20</span>); sigma <span class="ot">&lt;-</span> <span class="fu">rexp</span>(<span class="dv">1</span>, <span class="fl">0.2</span>)       <span class="co"># le priors del modello</span></span>
-<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">replica</span>(<span class="dv">6</span>, mu, sigma)</span>
-<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>}))</span>
-<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">riuscite =</span> <span class="fu">sum</span>(sbc[, <span class="st">"ok"</span>]), <span class="at">divergenze =</span> <span class="fu">sum</span>(sbc[, <span class="st">"diverg"</span>], <span class="at">na.rm =</span> <span class="cn">TRUE</span>))</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">123</span>)</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>sbc <span class="ot">&lt;-</span> <span class="fu">t</span>(<span class="fu">replicate</span>(<span class="dv">200</span>, {</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>  mu <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(<span class="dv">2</span>, <span class="dv">30</span>, <span class="dv">20</span>); sigma <span class="ot">&lt;-</span> <span class="fu">rexp</span>(<span class="dv">1</span>, <span class="fl">0.2</span>)       <span class="co"># le priors del modello</span></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">replica</span>(<span class="dv">6</span>, mu, sigma)</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>}))</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">riuscite =</span> <span class="fu">sum</span>(sbc[, <span class="st">"ok"</span>]), <span class="at">divergenze =</span> <span class="fu">sum</span>(sbc[, <span class="st">"diverg"</span>], <span class="at">na.rm =</span> <span class="cn">TRUE</span>))</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>  riuscite divergenze 
        200          0 </code></pre>
 </div>
-<div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>classi <span class="ot">&lt;-</span> <span class="cf">function</span>(x) <span class="fu">table</span>(<span class="fu">cut</span>(x, <span class="fu">seq</span>(<span class="sc">-</span><span class="fl">0.5</span>, <span class="fl">200.5</span>, <span class="at">length.out =</span> <span class="dv">11</span>)))</span>
-<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="fu">rbind</span>(<span class="at">diff =</span> <span class="fu">classi</span>(sbc[, <span class="st">"rango_diff"</span>]), <span class="at">sigma =</span> <span class="fu">classi</span>(sbc[, <span class="st">"rango_sigma"</span>]))</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>classi <span class="ot">&lt;-</span> <span class="cf">function</span>(x) <span class="fu">table</span>(<span class="fu">cut</span>(x, <span class="fu">seq</span>(<span class="sc">-</span><span class="fl">0.5</span>, <span class="fl">200.5</span>, <span class="at">length.out =</span> <span class="dv">11</span>)))</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a><span class="fu">rbind</span>(<span class="at">diff =</span> <span class="fu">classi</span>(sbc[, <span class="st">"rango_diff"</span>]), <span class="at">sigma =</span> <span class="fu">classi</span>(sbc[, <span class="st">"rango_sigma"</span>]))</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>      (-0.5,19.6] (19.6,39.7] (39.7,59.8] (59.8,79.9] (79.9,100] (100,120]
 diff           15          12          24          24         27        18
@@ -1094,8 +1195,8 @@ sigma          24          18          20          20         29        13
 diff         22        14        17        27
 sigma        11        24        19        22</code></pre>
 </div>
-<div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">chi2_diff =</span> <span class="fu">chisq.test</span>(<span class="fu">classi</span>(sbc[, <span class="st">"rango_diff"</span>]))<span class="sc">$</span>p.value,</span>
-<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">chi2_sigma =</span> <span class="fu">chisq.test</span>(<span class="fu">classi</span>(sbc[, <span class="st">"rango_sigma"</span>]))<span class="sc">$</span>p.value)</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb21"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">chi2_diff =</span> <span class="fu">chisq.test</span>(<span class="fu">classi</span>(sbc[, <span class="st">"rango_diff"</span>]))<span class="sc">$</span>p.value,</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">chi2_sigma =</span> <span class="fu">chisq.test</span>(<span class="fu">classi</span>(sbc[, <span class="st">"rango_sigma"</span>]))<span class="sc">$</span>p.value)</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stdout">
 <pre><code> chi2_diff chi2_sigma 
  0.1372824  0.1815566 </code></pre>
@@ -1108,13 +1209,13 @@ sigma        11        24        19        22</code></pre>
 <h2 data-number="40.7" class="anchored" data-anchor-id="bias-rmse-copertura-e-prestazioni-della-stima"><span class="header-section-number">40.7</span> Bias, RMSE, copertura e prestazioni della stima</h2>
 <p>Potenza e assurance misurano la frequenza di una decisione; non dicono da sole quanto sono buone le stime. Per ogni esperimento simulato s, con Δ il contrasto vero usato per generare i dati, si calcolano l’errore <span class="math inline">\(e_s = \hat\Delta_s - \Delta\)</span>, il bias (media degli <span class="math inline">\(e_s\)</span>), l’RMSE (radice della media degli <span class="math inline">\(e_s^2\)</span>), la copertura degli intervalli al 95% e la loro ampiezza media.</p>
 <p>La copertura a effetto fissato è una proprietà di frequenza su ripetizioni del disegno. La SBC estrae invece i parametri dalla prior del modello e controlla la distribuzione dei ranghi: risponde a un’altra domanda. Superare un test sui ranghi non dimostra l’assenza di ogni difetto del campionatore, soprattutto con poche simulazioni.</p>
-<div class="sourceCode" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Input: una tabella di fit simulati già stimati, con colonne delta_hat, lo95, hi95, delta_vero</span></span>
-<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>valuta_stime <span class="ot">&lt;-</span> <span class="cf">function</span>(d) {</span>
-<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>  e <span class="ot">&lt;-</span> d<span class="sc">$</span>delta_hat <span class="sc">-</span> d<span class="sc">$</span>delta_vero</span>
-<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">c</span>(<span class="at">bias =</span> <span class="fu">mean</span>(e), <span class="at">RMSE =</span> <span class="fu">sqrt</span>(<span class="fu">mean</span>(e<span class="sc">^</span><span class="dv">2</span>)),</span>
-<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">copertura =</span> <span class="fu">mean</span>(d<span class="sc">$</span>lo95 <span class="sc">&lt;=</span> d<span class="sc">$</span>delta_vero <span class="sc">&amp;</span> d<span class="sc">$</span>hi95 <span class="sc">&gt;=</span> d<span class="sc">$</span>delta_vero),</span>
-<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">ampiezza =</span> <span class="fu">mean</span>(d<span class="sc">$</span>hi95 <span class="sc">-</span> d<span class="sc">$</span>lo95))</span>
-<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>}</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb23"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Input: una tabella di fit simulati già stimati, con colonne delta_hat, lo95, hi95, delta_vero</span></span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>valuta_stime <span class="ot">&lt;-</span> <span class="cf">function</span>(d) {</span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>  e <span class="ot">&lt;-</span> d<span class="sc">$</span>delta_hat <span class="sc">-</span> d<span class="sc">$</span>delta_vero</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">c</span>(<span class="at">bias =</span> <span class="fu">mean</span>(e), <span class="at">RMSE =</span> <span class="fu">sqrt</span>(<span class="fu">mean</span>(e<span class="sc">^</span><span class="dv">2</span>)),</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">copertura =</span> <span class="fu">mean</span>(d<span class="sc">$</span>lo95 <span class="sc">&lt;=</span> d<span class="sc">$</span>delta_vero <span class="sc">&amp;</span> d<span class="sc">$</span>hi95 <span class="sc">&gt;=</span> d<span class="sc">$</span>delta_vero),</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">ampiezza =</span> <span class="fu">mean</span>(d<span class="sc">$</span>hi95 <span class="sc">-</span> d<span class="sc">$</span>lo95))</span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>}</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>In una pubblicazione si riportano anche il numero di simulazioni previste, i fit riusciti e quelli non convergenti, le transizioni divergenti, l’MCSE delle metriche e il criterio con cui si trattano i fallimenti. Escludere in silenzio le repliche fallite seleziona gli esperimenti simulati.</p>
 </section>
 <section id="il-costo-del-calcolo" class="level2" data-number="40.8">
@@ -1129,7 +1230,7 @@ sigma        11        24        19        22</code></pre>
 </section>
 <section id="bayesiano-e-frequentista-a-confronto" class="level2" data-number="40.9">
 <h2 data-number="40.9" class="anchored" data-anchor-id="bayesiano-e-frequentista-a-confronto"><span class="header-section-number">40.9</span> Bayesiano e frequentista a confronto</h2>
-<p>Il capitolo non ha una sezione di riferimento frequentista, perché il confronto è già nel testo. La nota a margine di “Potenza o assurance?” mostra che, con le priors di riferimento non informative, il criterio P(Δ &gt; 0) &gt; 0,95 dà la stessa potenza di <code>power.t.test(..., alternative = "one.sided")</code>: la differenza con un test bilaterale sta nella soglia, non nel metodo. Quello che il frequentista classico non fa è l’assurance, cioè la media della potenza su un effetto incerto; la copertura, invece, è una proprietà frequentista che serve anche a controllare un modello bayesiano.</p>
+<p>Il capitolo non ha una sezione di riferimento frequentista, perché il confronto è già nel testo. La nota a margine di “Potenza o assurance?” mostra che, con le priors di riferimento non informative, il criterio P(Δ &gt; 0) &gt; 0,95 dà la stessa potenza di <code>power.t.test(..., alternative = "one.sided")</code>: la differenza con un test bilaterale sta nella soglia, non nel metodo. Quello che il frequentista classico non fa è l’assurance, cioè la media della potenza su un effetto incerto; la copertura, invece, è una proprietà frequentista che serve anche a controllare un modello bayesiano. Il confronto appaiato A/B/C lo conferma sugli stessi dataset: le differenze tra Stan e test t vengono dalle priors fuori scala, e con priors ricalibrate le due procedure decidono quasi sempre allo stesso modo.</p>
 </section>
 <section id="il-grafico" class="level2 page-columns page-full" data-number="40.10">
 <h2 data-number="40.10" class="anchored" data-anchor-id="il-grafico"><span class="header-section-number">40.10</span> Il grafico</h2>
@@ -1153,26 +1254,26 @@ sigma        11        24        19        22</code></pre>
 <p><strong>Il modello gerarchico.</strong> Per la parcella i con trattamento t, nell’ambiente e e nel blocco b annidato in e: <span class="math display">\[y_{iteb} \sim N(\mu + \tau_t + u_e + v_{et} + b_{be},\ \sigma).\]</span> <span class="math inline">\(u_e\)</span> è la produttività media dell’ambiente; <span class="math inline">\(v_{et}\)</span> descrive come il vantaggio del trattamento cambia tra ambienti; <span class="math inline">\(b_{be}\)</span> è la variabilità tra blocchi e σ l’errore di parcella. La distribuzione di <span class="math inline">\(v_{et}\)</span> decide in larga parte quanto il risultato si generalizza a un sito nuovo. Per l’identificabilità si pone <span class="math inline">\(\tau_{FR} = 0\)</span> e <span class="math inline">\(v_{e,FR} = 0\)</span>. Gli effetti casuali trattamento × ambiente potrebbero essere correlati; per l’esempio bastano deviazioni indipendenti per VR e ZR. Le priors sulle deviazioni standard vanno definite sulla scala delle rese, controllate con simulazioni dalla prior e accompagnate da un’analisi di sensibilità.</p>
 <p><strong>Che cosa registrare.</strong> Per ogni disegno si simulano molte prove e si registrano: bias, RMSE e copertura dei contrasti medi VR − FR e ZR − FR; ampiezza degli intervalli; probabilità di superare una soglia agronomica; qualità della previsione dell’effetto in un ambiente nuovo. Quest’ultima si valida escludendo un ambiente intero dalla stima, non parcelle scelte a caso.</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb20"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>disegni <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">nome =</span> <span class="fu">c</span>(<span class="st">"A"</span>, <span class="st">"B"</span>, <span class="st">"C"</span>), <span class="at">E =</span> <span class="fu">c</span>(<span class="dv">2</span>, <span class="dv">3</span>, <span class="dv">6</span>), <span class="at">B =</span> <span class="fu">c</span>(<span class="dv">9</span>, <span class="dv">6</span>, <span class="dv">3</span>))</span>
-<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">all</span>(disegni<span class="sc">$</span>E <span class="sc">*</span> disegni<span class="sc">$</span>B <span class="sc">*</span> <span class="dv">3</span> <span class="sc">==</span> <span class="dv">54</span>))</span>
-<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>genera_prova <span class="ot">&lt;-</span> <span class="cf">function</span>(E, B, <span class="at">tau =</span> <span class="fu">c</span>(<span class="at">FR =</span> <span class="dv">0</span>, <span class="at">VR =</span> <span class="fl">0.3</span>, <span class="at">ZR =</span> <span class="sc">-</span><span class="fl">0.2</span>),</span>
-<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>                         <span class="at">mu =</span> <span class="fl">5.0</span>, <span class="at">sd_env =</span> <span class="fl">0.7</span>, <span class="at">sd_inter =</span> <span class="fl">0.25</span>,</span>
-<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>                         <span class="at">sd_blocco =</span> <span class="fl">0.15</span>, <span class="at">sigma =</span> <span class="fl">0.5</span>) {</span>
-<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>  d <span class="ot">&lt;-</span> <span class="fu">expand.grid</span>(<span class="at">ambiente =</span> <span class="fu">seq_len</span>(E), <span class="at">blocco =</span> <span class="fu">seq_len</span>(B), <span class="at">trattamento =</span> <span class="fu">names</span>(tau),</span>
-<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>                   <span class="at">stringsAsFactors =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>  d <span class="ot">&lt;-</span> d[<span class="fu">order</span>(d<span class="sc">$</span>ambiente, d<span class="sc">$</span>blocco), ]</span>
-<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>  u <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(E, <span class="dv">0</span>, sd_env)                                   <span class="co"># ambienti</span></span>
-<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a>  v <span class="ot">&lt;-</span> <span class="fu">matrix</span>(<span class="dv">0</span>, E, <span class="fu">length</span>(tau), <span class="at">dimnames =</span> <span class="fu">list</span>(<span class="cn">NULL</span>, <span class="fu">names</span>(tau)))</span>
-<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a>  v[, <span class="fu">c</span>(<span class="st">"VR"</span>, <span class="st">"ZR"</span>)] <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(E <span class="sc">*</span> <span class="dv">2</span>, <span class="dv">0</span>, sd_inter)            <span class="co"># trattamento x ambiente</span></span>
-<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a>  b <span class="ot">&lt;-</span> <span class="fu">matrix</span>(<span class="fu">rnorm</span>(E <span class="sc">*</span> B, <span class="dv">0</span>, sd_blocco), E, B)              <span class="co"># blocchi entro ambiente</span></span>
-<span id="cb20-13"><a href="#cb20-13" aria-hidden="true" tabindex="-1"></a>  d<span class="sc">$</span>resa_t_ha <span class="ot">&lt;-</span> mu <span class="sc">+</span> <span class="fu">unname</span>(tau[d<span class="sc">$</span>trattamento]) <span class="sc">+</span> u[d<span class="sc">$</span>ambiente] <span class="sc">+</span></span>
-<span id="cb20-14"><a href="#cb20-14" aria-hidden="true" tabindex="-1"></a>    v[<span class="fu">cbind</span>(d<span class="sc">$</span>ambiente, <span class="fu">match</span>(d<span class="sc">$</span>trattamento, <span class="fu">names</span>(tau)))] <span class="sc">+</span></span>
-<span id="cb20-15"><a href="#cb20-15" aria-hidden="true" tabindex="-1"></a>    b[<span class="fu">cbind</span>(d<span class="sc">$</span>ambiente, d<span class="sc">$</span>blocco)] <span class="sc">+</span> <span class="fu">rnorm</span>(<span class="fu">nrow</span>(d), <span class="dv">0</span>, sigma)</span>
-<span id="cb20-16"><a href="#cb20-16" aria-hidden="true" tabindex="-1"></a>  d</span>
-<span id="cb20-17"><a href="#cb20-17" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb20-18"><a href="#cb20-18" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">402026</span>)</span>
-<span id="cb20-19"><a href="#cb20-19" aria-hidden="true" tabindex="-1"></a>esempi <span class="ot">&lt;-</span> <span class="fu">lapply</span>(<span class="fu">seq_len</span>(<span class="fu">nrow</span>(disegni)), <span class="cf">function</span>(i) <span class="fu">genera_prova</span>(disegni<span class="sc">$</span>E[i], disegni<span class="sc">$</span>B[i]))</span>
-<span id="cb20-20"><a href="#cb20-20" aria-hidden="true" tabindex="-1"></a><span class="fu">sapply</span>(esempi, nrow)</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb24"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>disegni <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">nome =</span> <span class="fu">c</span>(<span class="st">"A"</span>, <span class="st">"B"</span>, <span class="st">"C"</span>), <span class="at">E =</span> <span class="fu">c</span>(<span class="dv">2</span>, <span class="dv">3</span>, <span class="dv">6</span>), <span class="at">B =</span> <span class="fu">c</span>(<span class="dv">9</span>, <span class="dv">6</span>, <span class="dv">3</span>))</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">all</span>(disegni<span class="sc">$</span>E <span class="sc">*</span> disegni<span class="sc">$</span>B <span class="sc">*</span> <span class="dv">3</span> <span class="sc">==</span> <span class="dv">54</span>))</span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>genera_prova <span class="ot">&lt;-</span> <span class="cf">function</span>(E, B, <span class="at">tau =</span> <span class="fu">c</span>(<span class="at">FR =</span> <span class="dv">0</span>, <span class="at">VR =</span> <span class="fl">0.3</span>, <span class="at">ZR =</span> <span class="sc">-</span><span class="fl">0.2</span>),</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>                         <span class="at">mu =</span> <span class="fl">5.0</span>, <span class="at">sd_env =</span> <span class="fl">0.7</span>, <span class="at">sd_inter =</span> <span class="fl">0.25</span>,</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>                         <span class="at">sd_blocco =</span> <span class="fl">0.15</span>, <span class="at">sigma =</span> <span class="fl">0.5</span>) {</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>  d <span class="ot">&lt;-</span> <span class="fu">expand.grid</span>(<span class="at">ambiente =</span> <span class="fu">seq_len</span>(E), <span class="at">blocco =</span> <span class="fu">seq_len</span>(B), <span class="at">trattamento =</span> <span class="fu">names</span>(tau),</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>                   <span class="at">stringsAsFactors =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>  d <span class="ot">&lt;-</span> d[<span class="fu">order</span>(d<span class="sc">$</span>ambiente, d<span class="sc">$</span>blocco), ]</span>
+<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a>  u <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(E, <span class="dv">0</span>, sd_env)                                   <span class="co"># ambienti</span></span>
+<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a>  v <span class="ot">&lt;-</span> <span class="fu">matrix</span>(<span class="dv">0</span>, E, <span class="fu">length</span>(tau), <span class="at">dimnames =</span> <span class="fu">list</span>(<span class="cn">NULL</span>, <span class="fu">names</span>(tau)))</span>
+<span id="cb24-11"><a href="#cb24-11" aria-hidden="true" tabindex="-1"></a>  v[, <span class="fu">c</span>(<span class="st">"VR"</span>, <span class="st">"ZR"</span>)] <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(E <span class="sc">*</span> <span class="dv">2</span>, <span class="dv">0</span>, sd_inter)            <span class="co"># trattamento x ambiente</span></span>
+<span id="cb24-12"><a href="#cb24-12" aria-hidden="true" tabindex="-1"></a>  b <span class="ot">&lt;-</span> <span class="fu">matrix</span>(<span class="fu">rnorm</span>(E <span class="sc">*</span> B, <span class="dv">0</span>, sd_blocco), E, B)              <span class="co"># blocchi entro ambiente</span></span>
+<span id="cb24-13"><a href="#cb24-13" aria-hidden="true" tabindex="-1"></a>  d<span class="sc">$</span>resa_t_ha <span class="ot">&lt;-</span> mu <span class="sc">+</span> <span class="fu">unname</span>(tau[d<span class="sc">$</span>trattamento]) <span class="sc">+</span> u[d<span class="sc">$</span>ambiente] <span class="sc">+</span></span>
+<span id="cb24-14"><a href="#cb24-14" aria-hidden="true" tabindex="-1"></a>    v[<span class="fu">cbind</span>(d<span class="sc">$</span>ambiente, <span class="fu">match</span>(d<span class="sc">$</span>trattamento, <span class="fu">names</span>(tau)))] <span class="sc">+</span></span>
+<span id="cb24-15"><a href="#cb24-15" aria-hidden="true" tabindex="-1"></a>    b[<span class="fu">cbind</span>(d<span class="sc">$</span>ambiente, d<span class="sc">$</span>blocco)] <span class="sc">+</span> <span class="fu">rnorm</span>(<span class="fu">nrow</span>(d), <span class="dv">0</span>, sigma)</span>
+<span id="cb24-16"><a href="#cb24-16" aria-hidden="true" tabindex="-1"></a>  d</span>
+<span id="cb24-17"><a href="#cb24-17" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb24-18"><a href="#cb24-18" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">402026</span>)</span>
+<span id="cb24-19"><a href="#cb24-19" aria-hidden="true" tabindex="-1"></a>esempi <span class="ot">&lt;-</span> <span class="fu">lapply</span>(<span class="fu">seq_len</span>(<span class="fu">nrow</span>(disegni)), <span class="cf">function</span>(i) <span class="fu">genera_prova</span>(disegni<span class="sc">$</span>E[i], disegni<span class="sc">$</span>B[i]))</span>
+<span id="cb24-20"><a href="#cb24-20" aria-hidden="true" tabindex="-1"></a><span class="fu">sapply</span>(esempi, nrow)</span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>[1] 54 54 54</code></pre>
 </div>
@@ -1186,20 +1287,20 @@ sigma        11        24        19        22</code></pre>
 <p>Per ogni trattamento t il margine è <span class="math inline">\(M_t = P_G \, Y_t - C_N \, N_t - C_{\text{oper},t}\)</span>, come nel capitolo 42. Le rese <span class="math inline">\(Y_t\)</span> vengono da un modello che rispetta blocchi e ambienti; prezzi, costi e dosi di azoto sono fissati o estratti da distribuzioni di scenario. Il criterio può essere il margine atteso più alto, E[<span class="math inline">\(M_t\)</span> | dati], oppure un’utilità che penalizza le code negative.</p>
 <p><strong>Criteri di progetto.</strong> Per ogni numerosità r (per esempio 3, 5 e 8 blocchi) si simulano molte prove, con rese e costi “veri” estratti da una distribuzione di progetto. Ogni prova viene analizzata, si ottiene la posteriori dei margini e si sceglie il trattamento con margine atteso più alto. Si valutano la probabilità di scegliere il trattamento davvero migliore, il rimpianto atteso in €/ha e il valore economico netto delle repliche aggiuntive.</p>
 <p>Il rimpianto in uno scenario θ è <span class="math inline">\(\text{Regret}(d, \theta) = \max_t M_t(\theta) - M_d(\theta)\)</span>. Il rimpianto medio integra gli scenari di progetto e le possibili osservazioni. La sua riduzione attesa, moltiplicata per la superficie su cui si adotterà la raccomandazione e confrontata con il costo della sperimentazione, è un criterio alternativo alla potenza statistica (è l’idea del valore dell’informazione del capitolo 47).</p>
-<div class="sourceCode" id="cb22"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="co"># margini_draw: matrice [draw a posteriori x 3 trattamenti], colonne FR, VR, ZR</span></span>
-<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>valuta_decisione <span class="ot">&lt;-</span> <span class="cf">function</span>(margini_draw) {</span>
-<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stopifnot</span>(<span class="fu">is.matrix</span>(margini_draw), <span class="fu">ncol</span>(margini_draw) <span class="sc">==</span> <span class="dv">3</span>)</span>
-<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>  em <span class="ot">&lt;-</span> <span class="fu">colMeans</span>(margini_draw)</span>
-<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>  scelta <span class="ot">&lt;-</span> <span class="fu">names</span>(<span class="fu">which.max</span>(em))</span>
-<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>  p_best <span class="ot">&lt;-</span> <span class="fu">vapply</span>(<span class="fu">seq_len</span>(<span class="fu">ncol</span>(margini_draw)), <span class="cf">function</span>(j)      <span class="co"># P(essere il migliore)</span></span>
-<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mean</span>(<span class="fu">max.col</span>(margini_draw, <span class="at">ties.method =</span> <span class="st">"first"</span>) <span class="sc">==</span> j), <span class="fu">numeric</span>(<span class="dv">1</span>))</span>
-<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">names</span>(p_best) <span class="ot">&lt;-</span> <span class="fu">colnames</span>(margini_draw)</span>
-<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>  regret <span class="ot">&lt;-</span> <span class="fu">mean</span>(<span class="fu">apply</span>(margini_draw, <span class="dv">1</span>, max) <span class="sc">-</span> margini_draw[, scelta])</span>
-<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">list</span>(<span class="at">scelta =</span> scelta, <span class="at">margine_atteso =</span> em, <span class="at">prob_migliore =</span> p_best,</span>
-<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a>       <span class="at">regret_posterior =</span> regret)</span>
-<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb22-13"><a href="#cb22-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Per scegliere il numero di repliche, la funzione va inserita in un ciclo</span></span>
-<span id="cb22-14"><a href="#cb22-14" aria-hidden="true" tabindex="-1"></a><span class="co"># di dataset simulati e fit Stan validati.</span></span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb26"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="co"># margini_draw: matrice [draw a posteriori x 3 trattamenti], colonne FR, VR, ZR</span></span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>valuta_decisione <span class="ot">&lt;-</span> <span class="cf">function</span>(margini_draw) {</span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stopifnot</span>(<span class="fu">is.matrix</span>(margini_draw), <span class="fu">ncol</span>(margini_draw) <span class="sc">==</span> <span class="dv">3</span>)</span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>  em <span class="ot">&lt;-</span> <span class="fu">colMeans</span>(margini_draw)</span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>  scelta <span class="ot">&lt;-</span> <span class="fu">names</span>(<span class="fu">which.max</span>(em))</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>  p_best <span class="ot">&lt;-</span> <span class="fu">vapply</span>(<span class="fu">seq_len</span>(<span class="fu">ncol</span>(margini_draw)), <span class="cf">function</span>(j)      <span class="co"># P(essere il migliore)</span></span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mean</span>(<span class="fu">max.col</span>(margini_draw, <span class="at">ties.method =</span> <span class="st">"first"</span>) <span class="sc">==</span> j), <span class="fu">numeric</span>(<span class="dv">1</span>))</span>
+<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">names</span>(p_best) <span class="ot">&lt;-</span> <span class="fu">colnames</span>(margini_draw)</span>
+<span id="cb26-9"><a href="#cb26-9" aria-hidden="true" tabindex="-1"></a>  regret <span class="ot">&lt;-</span> <span class="fu">mean</span>(<span class="fu">apply</span>(margini_draw, <span class="dv">1</span>, max) <span class="sc">-</span> margini_draw[, scelta])</span>
+<span id="cb26-10"><a href="#cb26-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">list</span>(<span class="at">scelta =</span> scelta, <span class="at">margine_atteso =</span> em, <span class="at">prob_migliore =</span> p_best,</span>
+<span id="cb26-11"><a href="#cb26-11" aria-hidden="true" tabindex="-1"></a>       <span class="at">regret_posterior =</span> regret)</span>
+<span id="cb26-12"><a href="#cb26-12" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb26-13"><a href="#cb26-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Per scegliere il numero di repliche, la funzione va inserita in un ciclo</span></span>
+<span id="cb26-14"><a href="#cb26-14" aria-hidden="true" tabindex="-1"></a><span class="co"># di dataset simulati e fit Stan validati.</span></span></code><button title="Copia negli appunti" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Il rimpianto calcolato sulle previsioni congiunte dei trattamenti richiede ipotesi esplicite sulla dipendenza tra gli esiti potenziali nello stesso ambiente. Per una scelta basata sui margini medi il problema è più semplice; per il rimpianto a livello di singola parcella la struttura di dipendenza va giustificata.</p>
 <p><strong>I costi della sperimentazione.</strong> Non basta contare le parcelle: contano anche impianto e gestione della prova, campionamenti, analisi di laboratorio, spostamenti tra siti e la superficie su cui verrà adottata la raccomandazione. Più repliche possono migliorare la decisione senza essere giustificate economicamente.</p>
 </section>

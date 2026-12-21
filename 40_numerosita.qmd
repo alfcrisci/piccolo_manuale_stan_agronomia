@@ -94,8 +94,7 @@ Un confronto pulito richiede di:
 4. tenere separate le conclusioni sulla scelta delle priors da quelle sulle differenze tra
    paradigmi.
 
-Il protocollo non è un risultato: va eseguito per ottenere una nuova tabella A/B/C, riportando per
-ogni fit convergenza, divergenze ed ESS.
+Il protocollo è eseguito più sotto, in "Il confronto appaiato eseguito".
 
 ### Errore Monte Carlo: quanto sono precise le percentuali di successo?
 
@@ -122,21 +121,69 @@ successo $I_{A,s}$, $I_{B,s}$ e $I_{C,s}$. La differenza tra due criteri è la m
 $D_s = I_{A,s} - I_{C,s}$, con errore Monte Carlo $\text{sd}(D_s)/\sqrt{M}$. La formula per due
 proporzioni indipendenti non va usata quando gli indicatori vengono dagli stessi dataset.
 
+### Il confronto appaiato eseguito
+
+Lo script `R/40_confronto_abc.R` genera 400 dataset per ogni numerosità, con seme registrato, e
+analizza ciascuno con le tre procedure: (A) il modello del capitolo 6, (B) lo stesso modello con
+`mu ~ normal(4, 2)` e `sigma ~ exponential(2)` (file `stan/40_anova_ricalibrata.stan`), (C) il test t
+unilaterale. Sono 4800 fit Stan, con 2 catene da 500 + 1000 iterazioni come nel ciclo del capitolo;
+in parallelo su 14 core hanno richiesto circa 45 minuti, per cui il libro legge il risultato già
+salvato in `dati/40_confronto_abc.csv`.
+
 ```r
-# Schema del confronto appaiato: fit_originale() e fit_ricalibrato() sono funzioni cmdstanr
-# da scrivere, che restituiscono P(delta > 0 | y) e la diagnostica del fit
-valuta_un_dataset <- function(y, g) {
-  a <- fit_originale(y, g)
-  b <- fit_ricalibrato(y, g)
-  p_t <- t.test(y[g == 2], y[g == 1], alternative = "greater",       # nuova contro testimone
-                var.equal = TRUE)$p.value
-  c(A = as.integer(a$prob_delta_positivo > 0.95),
-    B = as.integer(b$prob_delta_positivo > 0.95),
-    C = as.integer(p_t < 0.05))
-}
-# Applicare a ogni dataset generato una sola volta; escludere dalla sintesi
-# solo i fit mancanti, dichiarandone numero e causa.
+# dalla cartella del progetto: 400 dataset per numerosità, 14 core
+Rscript R/40_confronto_abc.R 400 14
 ```
+
+```{r}
+#| label: confronto-abc
+abc <- read.csv("dati/40_confronto_abc.csv")
+sintesi <- do.call(rbind, lapply(split(abc, abc$r), function(x) {
+  M <- nrow(x); dA <- x$A - x$C; dB <- x$B - x$C
+  data.frame(r = x$r[1], M,
+             A = mean(x$A), B = mean(x$B), C = mean(x$C),
+             A_C = mean(dA), mcse_A_C = sd(dA) / sqrt(M),
+             B_C = mean(dB), mcse_B_C = sd(dB) / sqrt(M),
+             ampiezza_A = mean(x$A_hi - x$A_lo), ampiezza_B = mean(x$B_hi - x$B_lo),
+             copertura_A = mean(x$A_lo < 0.3 & x$A_hi > 0.3),
+             copertura_B = mean(x$B_lo < 0.3 & x$B_hi > 0.3))
+}))
+round(sintesi, 3)
+c(fit_falliti = sum(abc$A_ok == 0) + sum(abc$B_ok == 0),
+  divergenze_A = sum(abc$A_div), divergenze_B = sum(abc$B_div),
+  rhat_max = max(abc$A_rhat, abc$B_rhat), ess_min = min(abc$A_ess, abc$B_ess))
+```
+
+| Parcelle per varietà | 3 | 4 | 6 | 8 | 10 | 12 |
+|---|---|---|---|---|---|---|
+| A: priors del capitolo 6 | 0,20 | 0,26 | 0,44 | 0,55 | 0,64 | 0,75 |
+| B: priors ricalibrate | 0,28 | 0,31 | 0,48 | 0,58 | 0,65 | 0,76 |
+| C: test t unilaterale | 0,30 | 0,33 | 0,49 | 0,57 | 0,66 | 0,77 |
+| A − C (MCSE appaiato) | −0,105 (0,015) | −0,06 (0,012) | −0,05 (0,011) | −0,02 (0,007) | −0,02 (0,009) | −0,02 (0,006) |
+
+Frequenza di successo su 400 dataset per numerosità, gli stessi per le tre procedure; effetto vero
+0,3 t/ha, σ = 0,31.
+
+Il risultato chiude la questione. **La differenza veniva dalle priors, non dal paradigma.** Con le
+priors del capitolo 6 (A) Stan è più prudente del test t, e tanto più quanto meno repliche ci sono:
+−0,105 con 3 parcelle, sette volte l'errore Monte Carlo della differenza appaiata (0,015). La
+prior `exponential(0.2)` su σ ha media 5 t/ha, sedici volte la deviazione standard vera: con pochi
+dati tira σ verso l'alto, allarga l'intervallo della differenza (ampiezza media 1,66 t/ha contro
+1,28 con le priors ricalibrate, per 3 parcelle) e porta la copertura sopra il nominale (0,99).
+Con priors sulla scala giusta (B) la frequenza di successo si avvicina a quella del test t: la
+differenza B − C è al massimo 0,02 in valore assoluto, e da 6 parcelle in su resta entro circa due
+errori Monte Carlo.
+Con più repliche i dati pesano più delle priors e le tre procedure convergono.
+
+La tabella spiega anche il primo ciclo del capitolo: lì Stan dava 0,10 con 3 parcelle, contro lo
+0,20 di A qui. Sono 100 dataset diversi da questi, con un errore Monte Carlo di 0,03, e la
+distanza (circa tre errori standard) è in parte fortuna; la direzione, invece, è quella delle
+priors fuori scala.
+
+Due note di diagnostica: nessun fit fallito, 9 divergenze in tutto per A (su 2400 fit) e 3 per B,
+tutte con 3 o 4 parcelle; R-hat arriva al massimo a 1,025 e l'ESS minimo è circa 190. Con 2 catene
+brevi è normale e non sposta una proporzione stimata su 400 dataset, ma per un fit singolo da
+pubblicare si userebbero 4 catene.
 
 ## Potenza o assurance?
 
@@ -321,6 +368,9 @@ P(Δ > 0) > 0,95 dà la stessa potenza di `power.t.test(..., alternative = "one.
 differenza con un test bilaterale sta nella soglia, non nel metodo. Quello che il frequentista
 classico non fa è l'assurance, cioè la media della potenza su un effetto incerto; la copertura,
 invece, è una proprietà frequentista che serve anche a controllare un modello bayesiano.
+Il confronto appaiato A/B/C lo conferma sugli stessi dataset: le differenze tra Stan e test t
+vengono dalle priors fuori scala, e con priors ricalibrate le due procedure decidono quasi sempre
+allo stesso modo.
 
 ## Il grafico
 

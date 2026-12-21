@@ -44,6 +44,7 @@ install.packages(c("dplyr", "emmeans", "lme4", "drc", "MASS", "nlme",
 - `python/`: la versione Python (CmdStanPy) di ogni capitolo, con gli stessi modelli Stan; come
   passare da R a Python, e come usare la GPU su JupyterHub, è spiegato nell'appendice
   [Da R a Python](appendice_python.qmd)
+- in fondo al libro, un [glossario italiano–inglese](glossario.qmd) dei termini usati
 
 Tutti i capitoli usano lo stesso flusso:
 

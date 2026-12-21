@@ -1,0 +1,96 @@
+# Glossario italiano–inglese {#sec-glossario}
+
+I termini del libro con il loro equivalente inglese, quello che si trova nella documentazione di
+Stan e negli articoli, e il capitolo in cui compaiono per la prima volta o sono spiegati meglio.
+Alcuni restano in inglese anche nel testo italiano (*draws*, *warmup*, *collider*): sono indicati
+così come li usa il libro.
+
+## Inferenza bayesiana
+
+| Italiano | English | In breve | Cap. |
+|---|---|---|---|
+| prior, priors | prior (distribution) | Quello che si sa o si assume su un parametro prima dei dati | 1 |
+| prior debole / informativa | weakly informative / informative prior | Prior che esclude solo valori assurdi / che porta informazione esterna | 1, 39 |
+| verosimiglianza | likelihood | Probabilità dei dati osservati per un dato valore dei parametri | 1 |
+| posteriori | posterior (distribution) | Distribuzione dei parametri dopo aver visto i dati | 1 |
+| draws, campioni a posteriori | posterior draws | Valori simulati dalla posteriori: ogni sintesi si calcola su di essi | 1 |
+| intervallo credibile | credible interval | Intervallo che contiene il parametro con la probabilità indicata, dati modello e priors | 1 |
+| predittiva a posteriori | posterior predictive distribution | Dati nuovi simulati dal modello stimato | 16 |
+| controllo predittivo a posteriori | posterior predictive check | Confronto tra dati simulati e dati osservati | 16 |
+| controllo predittivo a priori | prior predictive check | Dati simulati dalle sole priors, per vedere se sono plausibili | 16 |
+| conflitto prior–dati | prior–data conflict | Dati incompatibili con quanto la prior riteneva plausibile | 39, 48 |
+| sensibilità alle priors | prior sensitivity | Quanto cambiano le conclusioni cambiando le priors | 48 |
+| contrazione | shrinkage, partial pooling | Le stime dei gruppi si avvicinano alla media comune, tanto più quanto meno dati hanno | 8, 25 |
+
+## Campionamento e diagnostica
+
+| Italiano | English | In breve | Cap. |
+|---|---|---|---|
+| catena | (Markov) chain | Sequenza di draws prodotta dal campionatore; se ne usano di solito 4 | 1 |
+| warmup | warmup | Iterazioni iniziali in cui il campionatore si adatta; vengono scartate | 1 |
+| divergenza | divergent transition | Il campionatore non riesce a seguire la geometria della posteriori: stime di cui non fidarsi | 1 |
+| profondità massima dell'albero | maximum treedepth | Limite ai passi di NUTS per iterazione; superarlo è un avviso di efficienza | 16, 37 |
+| R-hat | R-hat, potential scale reduction | Confronto tra catene: sopra 1,01 non sono d'accordo | 1 |
+| ESS (bulk, tail) | effective sample size | Numero equivalente di draws indipendenti, al centro e nelle code | 1 |
+| E-BFMI | energy Bayesian fraction of missing information | Diagnostica dell'energia di HMC: valori bassi segnalano esplorazione difficile | 16 |
+| `adapt_delta` | target acceptance rate | Passi più piccoli e prudenti: riduce le divergenze, costa tempo | 8 |
+| parametrizzazione non centrata | non-centered parameterization | Scrivere un effetto casuale come media + scala × N(0, 1) per aiutare il campionatore | 9 |
+| errore Monte Carlo (MCSE) | Monte Carlo standard error | Incertezza dovuta al numero finito di draws o di simulazioni | 40 |
+
+## Confronto tra modelli
+
+| Italiano | English | In breve | Cap. |
+|---|---|---|---|
+| validazione incrociata *leave-one-out* (LOO) | leave-one-out cross-validation, PSIS-LOO | Stima della capacità di prevedere un'osservazione nuova | 3 |
+| ELPD | expected log pointwise predictive density | Punteggio predittivo di LOO: più alto è meglio | 14 |
+| k di Pareto | Pareto k diagnostic | Segnala osservazioni troppo influenti per l'approssimazione di LOO | 14 |
+| validazione a blocchi | block (spatial) cross-validation | Si tolgono interi blocchi di dati vicini, non punti isolati | 45 |
+| CRPS | continuous ranked probability score | Distanza tra distribuzione prevista e valore osservato | 16 |
+
+## Modelli
+
+| Italiano | English | In breve | Cap. |
+|---|---|---|---|
+| effetto casuale / fisso | random / fixed effect | Effetto con una distribuzione comune tra gruppi / stimato a sé | 9 |
+| intercetta, pendenza casuale | random intercept, random slope | Livello o risposta che variano da gruppo a gruppo | 9, 11 |
+| modello gerarchico | hierarchical (multilevel) model | Parametri di gruppo con una distribuzione comune stimata | 9, 25 |
+| sovradispersione | overdispersion | Variabilità maggiore di quella prevista da binomiale o Poisson | 2, 13 |
+| modello a inflazione di zeri | zero-inflated model | Mistura di zeri strutturali e di un modello di conteggio | 31 |
+| censura (a intervallo) | (interval) censoring | Si sa solo che l'evento è avvenuto in un intervallo | 32 |
+| spline penalizzate | penalized splines | Curve flessibili con una penalità sulla rugosità | 22 |
+| punto di cambiamento | change point | Valore in cui la relazione cambia pendenza o livello | 23 |
+| trend locale lineare | local linear trend | Livello e pendenza che evolvono nel tempo | 24 |
+| processo gaussiano, kriging | Gaussian process, kriging | Superficie continua con correlazione che decresce con la distanza | 45 |
+| errore di misura | measurement error | La variabile vera è latente; le letture ne sono versioni rumorose | 46 |
+| dati mancanti non casuali | missing not at random (MNAR) | La probabilità di mancare dipende dal valore mancante | 43 |
+| meta-analisi | meta-analysis | Sintesi di più studi con un effetto medio e una variabilità tra studi | 38 |
+
+## Progettazione e decisione
+
+| Italiano | English | In breve | Cap. |
+|---|---|---|---|
+| unità sperimentale | experimental unit | L'unità a cui il trattamento è assegnato in modo indipendente | 44 |
+| pseudoreplicazione | pseudoreplication | Trattare come repliche misure che non lo sono | 44 |
+| potenza | power | Probabilità di successo del criterio con un effetto fissato | 40 |
+| assurance | assurance | Potenza media su una distribuzione di progetto dell'effetto | 40 |
+| distribuzione di progetto | design prior | Gli scenari plausibili su cui si decide il disegno | 40 |
+| copertura | coverage | Frequenza con cui l'intervallo contiene il valore vero | 40 |
+| calibrazione basata su simulazione (SBC) | simulation-based calibration | Controllo del calcolo tramite i ranghi dei valori veri | 40 |
+| bias, RMSE | bias, root mean square error | Errore medio ed errore quadratico medio delle stime | 40 |
+| rimpianto | regret | Perdita rispetto alla scelta migliore col senno di poi | 40, 42 |
+| equivalente certo | certainty equivalent | Guadagno sicuro che vale quanto un guadagno incerto, data l'avversione al rischio | 42 |
+| valore atteso dell'informazione campionaria | expected value of sample information (EVSI) | Quanto vale, in €/ha, raccogliere nuovi dati prima di decidere | 47 |
+
+## Inferenza causale
+
+| Italiano | English | In breve | Cap. |
+|---|---|---|---|
+| risultati potenziali | potential outcomes | La resa che una parcella darebbe con ciascun trattamento | 44 |
+| effetto causale medio | average treatment effect (ATE) | Media delle differenze tra risultati potenziali | 44 |
+| confondente | confounder | Causa comune di trattamento ed esito | 44 |
+| covariata pre-trattamento | pre-treatment covariate | Misurata prima del trattamento: si può usare per aggiustare | 44 |
+| mediatore | (post-treatment) mediator | Variabile modificata dal trattamento che porta parte dell'effetto | 44 |
+| *collider* | collider | Variabile causata da due altre: condizionarvi crea associazioni spurie | 44 |
+| DAG | directed acyclic graph | Grafo delle ipotesi causali | 44 |
+| sovrapposizione | positivity, overlap | Ogni trattamento presente su tutti i livelli delle covariate | 44 |
+| randomizzazione | randomization | Assegnazione a sorte: spezza i legami tra trattamento e confondenti | 44 |

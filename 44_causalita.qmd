@@ -1,10 +1,13 @@
 # Effetti causali: randomizzare o aggiustare
 
-**Dati simulati:** `dati/44_causalita.csv`, generati a partire da dati di campo di M. Napoli (DAGRI, Università di Firenze): realistici, ma non sono dati sperimentali reali.
-Frumento duro, 120 parcelle in 6 blocchi; due trattamenti di concimazione azotata: **FR** dose fissa
-aziendale (riferimento) e **VR** dose variabile. Le stesse 120 parcelle compaiono due volte: con il
-trattamento assegnato a sorte (`schema = "randomizzato"`) e scelto dall'agricoltore
-(`schema = "osservazionale"`).
+**Dati simulati:** `dati/44_causalita.csv`. Le osservazioni sono sintetiche; la simulazione è
+calibrata su medie e deviazioni standard di dati sperimentali agronomici reali. Frumento duro,
+120 parcelle in 6 blocchi; due strategie di concimazione azotata: **FR** dose fissa aziendale
+(riferimento) e **VR** dose variabile. Si costruiscono due scenari di assegnazione dei trattamenti,
+uno randomizzato (`schema = "randomizzato"`) e uno osservazionale, con il trattamento scelto
+dall'agricoltore (`schema = "osservazionale"`). Ciascuno ha 120 osservazioni simulate sulla stessa
+struttura di parcelle, ma non è una seconda osservazione reale delle stesse unità: cambia il
+meccanismo che decide il trattamento, e con esso il rischio di confondimento.
 
 **Idee nuove:** *l'effetto causale come confronto tra mondi possibili; il DAG per decidere cosa aggiustare; confondenti pre-trattamento (suolo, pendenza); l'errore di aggiustare per un mediatore post-trattamento (NDVI); una previsione migliore non indica l'analisi giusta.*
 
@@ -12,6 +15,43 @@ $$y_i = \alpha + \tau\, \text{VR}_i + \mathbf{x}_i^\top \boldsymbol\beta + u_{b(
 
 Il modello è sempre lo stesso; cambia solo cosa entra in $\mathbf{x}_i$. E con $\mathbf{x}_i$ cambia
 il significato di $\tau$.
+
+## Qual è la domanda causale?
+
+La domanda è se adottare la dose variabile (VR) invece della dose fissa (FR) cambi la resa del
+frumento duro. Un confronto di rese medie non risponde da solo: oltre al trattamento, le parcelle
+possono differire per fertilità, pendenza, disponibilità idrica e altre condizioni iniziali.
+
+Per ogni parcella i immaginiamo due risultati potenziali: $Y_i(\text{VR})$, la resa che si
+otterrebbe con VR, e $Y_i(\text{FR})$, quella che si otterrebbe con FR. L'effetto individuale
+$Y_i(\text{VR}) - Y_i(\text{FR})$ non si osserva, perché in una prova reale ogni unità riceve un
+solo trattamento. La sua media definisce l'effetto causale medio nell'insieme di parcelle studiato.
+
+Nella simulazione l'effetto totale è noto per costruzione: 0,36 t/ha, di cui 0,20 per una via
+diretta del trattamento e 0,16 attraverso l'NDVI successivo alla concimazione. Sono parametri della
+generazione sintetica, non stime da un esperimento reale; le sei analisi che seguono mostrano
+quanto le diverse strategie di aggiustamento si avvicinano a questo riferimento.
+
+**Due meccanismi di assegnazione.**
+
+- *Scenario randomizzato.* FR e VR sono assegnati a sorte, indipendentemente dalle caratteristiche
+  pre-trattamento: il disegno spezza per costruzione il legame sistematico tra suolo e trattamento.
+  Restano possibili squilibri casuali, perché il campione è finito.
+- *Scenario osservazionale.* L'agricoltore sceglie più spesso VR nelle parcelle di partenza più
+  favorevoli. Suolo e pendenza influenzano così sia la scelta sia la resa potenziale, e aprono un
+  percorso di confondimento che il confronto grezzo non separa dall'effetto di VR.
+
+La stessa struttura di 120 parcelle rende intuitivo il confronto, ma i due dataset descrivono due
+processi di generazione alternativi: non sono 240 unità indipendenti né misure ripetute dello
+stesso esperimento. Per questo le analisi si fanno separatamente per schema.
+
+**Unità sperimentale, covariate e ordine nel tempo.** La parcella è l'unità sperimentale; i blocchi
+raccolgono l'eterogeneità di fondo. Suolo e pendenza sono covariate pre-trattamento: si possono usare
+per aggiustare il confronto senza bloccare un meccanismo prodotto dal trattamento. L'NDVI è misurato
+dopo la concimazione e può esserne modificato: usarlo nell'aggiustamento cambia l'effetto stimato.
+Gli indici sono standardizzati, ma il contrasto VR − FR resta in t/ha. Per ogni covariata conviene
+chiedersi quando è stata rilevata, in che unità, e se è un confondente, un mediatore, un possibile
+*collider* o un semplice predittore.
 
 ## Dati
 
@@ -56,6 +96,16 @@ La regola si legge dal grafo. Per l'**effetto totale** di VR:
 Nella simulazione l'effetto totale di VR è **0,36 t/ha**: 0,20 per la via diretta e 0,16 attraverso
 l'NDVI. Sono le "verità" con cui confrontare le stime.
 
+Il DAG non è un risultato stimato dai dati, ma una dichiarazione delle ipotesi causali: rende
+verificabile il ragionamento che precede la scelta delle covariate. Nel caso osservazionale, stimare
+l'effetto totale richiede che, date le variabili pre-trattamento rilevanti, non restino cause comuni
+non misurate di trattamento e resa.
+
+Condizionare sull'NDVI post-trattamento non è "aggiungere una covariata utile". Se VR influenza
+l'NDVI e l'NDVI la resa, un modello aggiustato per l'NDVI non identifica più l'effetto totale; per
+leggerlo come effetto diretto servono altre ipotesi sulla mediazione, tra cui l'assenza di
+confondenti non misurati tra mediatore ed esito.
+
 ## Riferimento frequentista
 
 ```{r}
@@ -66,6 +116,15 @@ for (sc in c("randomizzato", "osservazionale")) {
 ```
 
 L'aggiustamento per suolo e pendenza dà 0,30 (randomizzato) e 0,44 t/ha (osservazionale).
+
+**Che cosa rappresenta il coefficiente del trattamento?** Senza covariate, il coefficiente di VR è
+una differenza di rese aggiustata solo per i blocchi. Nel disegno randomizzato può identificare
+l'effetto totale, sotto le ipotesi del disegno; nel disegno osservazionale può includere una
+componente di selezione dovuta a suolo e pendenza. Quando la matrice X contiene solo covariate
+pre-trattamento sufficienti a controllare il confondimento, il coefficiente si può leggere come
+effetto totale, purché il modello sia ben specificato e le ipotesi causali reggano. Quando X contiene
+l'NDVI post-trattamento, il coefficiente diventa un contrasto a parità di NDVI, che non coincide
+necessariamente né con l'effetto totale né con un effetto diretto identificato.
 
 ## Modello Stan
 
@@ -139,6 +198,20 @@ tra trattamento e resa.[^collider] Allora $\tau$ non è nemmeno l'effetto dirett
 [^collider]: L'NDVI è un *collider* sul percorso VR → NDVI ← fattore non misurato → resa.
 Condizionare su un collider crea un'associazione tra le sue cause anche quando non c'era.
 
+**Come leggere i sei risultati senza confondere stima e identificazione.** Nel randomizzato il
+confronto grezzo dà 0,405 t/ha (intervallo al 95%: 0,127–0,687) e il modello con suolo e pendenza
+0,298 (0,159–0,436): il valore vero 0,36 sta in entrambi gli intervalli, e l'aggiustamento
+pre-trattamento migliora la precisione. Nell'osservazionale il confronto grezzo dà 1,072 t/ha
+(0,819–1,312), ben sopra l'effetto vero; con suolo e pendenza scende a 0,430 (0,272–0,583). Il
+confondimento può produrre un effetto grande e apparentemente preciso, e l'aggiustamento per le cause
+comuni misurate può ridurre la distorsione. Con l'NDVI le mediane sono 0,111 e 0,314 t/ha: non si
+sceglie tra questi modelli in base alla vicinanza a 0,20 o a 0,36, perché domanda causale e ipotesi
+vanno fissate prima di guardare le stime.
+
+Sono risultati di un solo dataset simulato per schema: illustrano il meccanismo, ma non misurano il
+bias medio di un metodo. Per quello servirebbe uno studio Monte Carlo con molte simulazioni
+replicate, come nel capitolo 40.
+
 ## Le ipotesi che restano
 
 Aggiustare per suolo e pendenza funziona qui perché il DAG è giusto per costruzione. Con dati
@@ -163,6 +236,14 @@ E l'NDVI? Misurato **prima** della concimazione è una covariata pre-trattamento
 si può usare. Misurato dopo è un mediatore: serve per chiedersi *come* agisce VR (quanto passa per
 il vigore della coltura), che è un'altra domanda e richiede un'analisi di mediazione con ipotesi
 proprie.
+
+L'NDVI post-trattamento può essere un ottimo predittore della resa e, insieme, una covariata
+sbagliata per stimare l'effetto totale della concimazione. Includerlo non è sempre un errore: va bene
+per altre domande, come prevedere la resa o un'analisi di mediazione dichiarata. Ma una stima causale
+dell'effetto diretto richiede ipotesi in più, che una regressione condizionata all'NDVI non
+garantisce: processi non misurati che agiscono su NDVI e resa creano associazioni spurie quando si
+condiziona sul mediatore. Un NDVI pre-trattamento può invece entrare come covariata di base, purché
+la misura preceda davvero la scelta gestionale.
 
 ## Previsione e causalità sono domande diverse
 
@@ -190,6 +271,45 @@ di previsione non basta a scegliere le covariate ("Previsione e causalità sono 
 
 ![A sinistra il DAG: le frecce tratteggiate esistono solo nei dati osservazionali. A destra l'effetto di VR stimato con tre insiemi di covariate; linea tratteggiata: effetto totale (0,36 t/ha), punteggiata: effetto diretto (0,20). Ottenuto dai campioni a posteriori sui dati simulati.](grafici/cap44.png){width=100%}
 
+## Dal campo sperimentale alla decisione
+
+La randomizzazione controlla, in media, i fattori osservati e non osservati che precedono il
+trattamento, ma non elimina gli errori di misura né i problemi di generalizzazione. In una prova
+osservazionale l'aggiustamento è credibile solo se le cause comuni rilevanti sono misurate bene e i
+trattamenti si sovrappongono su tutti i livelli delle covariate.
+
+La scelta del modello segue quindi un ordine: (i) definire l'estimando (effetto totale, diretto o
+previsione); (ii) descrivere il processo di assegnazione; (iii) separare le covariate precedenti e
+successive al trattamento; (iv) dichiarare le ipotesi causali; (v) specificare la distribuzione dei
+dati e la struttura gerarchica; (vi) controllare diagnostica e adattamento, senza confonderli con la
+validità causale.
+
+**Conclusioni operative.** L'inferenza causale in agronomia comincia dal disegno sperimentale:
+randomizzazione e identificazione non si sostituiscono con un modello predittivo complesso, mentre le
+covariate pre-trattamento possono aumentare la precisione e, sotto ipotesi esplicite, aiutare a
+leggere dati osservazionali. Tre domande vanno tenute distinte: quale trattamento *causa* un
+cambiamento di resa, quale modello *prevede* meglio la resa, quale trattamento *conviene* in una
+nuova situazione. La stessa covariata, come l'NDVI, può avere ruoli diversi secondo la domanda e il
+momento in cui è misurata. Nelle prove georeferenziate, più punti di misura non significano più
+repliche indipendenti: prima di stimare un contrasto si individua il livello a cui il trattamento è
+stato assegnato e si modellano di conseguenza le osservazioni annidate.
+
+**Checklist per una prova reale.**
+
+1. Definire trattamenti, confronto e popolazione di riferimento.
+2. Individuare l'unità randomizzata e i livelli di campionamento.
+3. Registrare quando è stata misurata ogni covariata.
+4. Disegnare un DAG plausibile e scegliere l'insieme di aggiustamento prima dell'analisi.
+5. Controllare sovrapposizione, coerenza dei trattamenti e interferenza.
+6. Scegliere likelihood, effetti casuali ed eventuale struttura spaziale.
+7. Verificare R-hat, ESS, divergenze e controlli predittivi.
+8. Interpretare intervalli e probabilità per l'estimando davvero identificato, senza confondere
+   correlazione, previsione e causalità.
+
+<!-- Nota per l'edizione inglese (M. Napoli): uniformare i termini potential outcomes, average
+treatment effect, confounding, pre-treatment covariates, post-treatment mediator, experimental unit,
+pseudoreplication, positivity/overlap e posterior predictive checks. -->
+
 ## Esercizio
 
 Ripeti le tre analisi sulla prova on-farm a strisce (`dati/44_strisce.csv`: 4 blocchi × 3 strisce
@@ -201,6 +321,34 @@ tipico delle prove in azienda, con dati simulati. Due lezioni: l'unità sperimen
 striscia, non il segmento, e una posizione fissa nel campo confonde trattamento e suolo.
 Confronta VR − FR e ZR − FR nelle tre analisi e nei due schemi con gli effetti totali veri, e
 guarda quanto si allargano gli intervalli. Soluzione svolta: [Esercizio 44](esercizi/es44.qmd).
+
+### Approfondimento: strisce georeferenziate, segmenti e pseudoreplicazione
+
+Nelle prove in azienda la resa si registra spesso lungo traiettorie georeferenziate, con molti punti
+o segmenti per passata. La densità delle misure migliora la descrizione spaziale, ma non aumenta il
+numero di unità a cui il trattamento è stato assegnato in modo indipendente.
+
+Il dataset dell'esercizio ha 4 blocchi × 3 strisce per blocco, con 10 segmenti per striscia: 12
+strisce e 120 segmenti per scenario, con le strategie FR, VR e ZR. Nell'assegnazione randomizzata
+ogni blocco ha una striscia per trattamento; nello scenario confuso la posizione delle strisce è
+legata al trattamento (per esempio FR sempre nella fascia centrale, con un suolo diverso).
+
+La striscia è l'unità sperimentale perché il trattamento è assegnato alla striscia intera. I dieci
+segmenti condividono trattamento, posizione e ambiente: non sono dieci repliche indipendenti. Il
+modello deve rifletterlo, con un effetto di striscia o una formulazione equivalente; per inferenze
+generalizzabili, l'informazione sui contrasti è limitata soprattutto dalle quattro repliche a
+blocchi. Analizzare i 120 segmenti come indipendenti è pseudoreplicazione e produce errori standard
+ingannevolmente piccoli. Se lungo la striscia c'è anche autocorrelazione spaziale, un modello più
+ricco può rappresentarla; l'unità di randomizzazione però non cambia.
+
+Il secondo insegnamento riguarda il confondimento: se il trattamento coincide con una posizione nel
+campo, il modello fatica a separare l'effetto della gestione da quello del terreno. Aggiustare per il
+suolo può ridurre il bias, ma non ricrea l'informazione che una buona randomizzazione avrebbe dato.
+
+Obiettivi dell'esercizio: stimare VR − FR e ZR − FR con e senza aggiustamento; confrontare i due
+meccanismi di assegnazione; vedere la differenza tra un'analisi sui segmenti come indipendenti e un
+modello gerarchico; confrontare le stime con gli effetti veri del processo generativo; discutere le
+conseguenze per il disegno di una futura prova in azienda.
 
 ## Prompt AI
 

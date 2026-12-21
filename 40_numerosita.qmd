@@ -8,6 +8,14 @@ capitolo 35 per l'avena di `agridat::john.alpha` (0,31 t/ha).
 Domanda: quante parcelle per varietà servono perché, se la nuova varietà rende davvero
 0,3 t/ha in più, l'esperimento concluda P(differenza > 0) > 0,95?
 
+**Nota metodologica.** Il capitolo distingue tre quantità da non confondere: l'effetto vero
+fissato nelle simulazioni, la distribuzione di progetto che rappresenta l'incertezza prima
+dell'esperimento e la posteriori ottenuta analizzando ogni dataset simulato.
+
+**Origine dei parametri.** La deviazione standard di riferimento (0,31 t/ha) viene dall'esempio
+empirico del capitolo 35; le differenze di trattamento e le distribuzioni di progetto sono scenari
+didattici dichiarati, non stime sperimentali di efficacia.
+
 ## Il ciclo di simulazione
 
 ```{r}
@@ -28,7 +36,10 @@ data.frame(repliche = c(3, 4, 6, 8, 10, 12), potenza)
 
 Il ciclo stima ogni volta il modello Stan: 600 fit in tutto, da qualche minuto a quasi un'ora
 secondo il computer (vedi "Il costo del calcolo").
-Le priors del capitolo 6 (pensate per t/ha di patata dolce) sono vaghe anche qui.
+Le priors del capitolo 6 sono state scelte per rese con medie intorno a 30, mentre qui le rese
+simulate sono vicine a 4 t/ha: non si possono dire automaticamente "vaghe anche qui". La loro
+compatibilità con questo esperimento va controllata con simulazioni dalla prior (*prior predictive
+checks*); se ne riparla in "Interpretare il confronto tra Stan e test t".
 
 La frequenza di successo con una differenza vera **fissata** (0,3 t/ha) è una **potenza**:
 bayesiana nel criterio, ma con l'effetto deciso in anticipo. Spesso la si chiama assurance; più
@@ -36,8 +47,12 @@ avanti si vede perché non è la stessa cosa.
 
 ## Una scorciatoia
 
-Con priors vaghe e due gruppi, la posteriori della differenza è una t di Student: si può
-simulare migliaia di esperimenti in un secondo e controllare il ciclo con Stan.
+Con un modello gaussiano a due gruppi, una varianza residua comune e priors di riferimento non
+informative (piatte sulle medie, proporzionale a 1/σ sulla deviazione standard), la posteriori della
+differenza tra le medie è una t di Student con 2r − 2 gradi di libertà. Il risultato non vale per
+qualunque prior genericamente "vaga". Con queste assunzioni dichiarate, la scorciatoia con la t fa
+da riferimento: si possono simulare migliaia di esperimenti in un secondo e controllare il ciclo
+con Stan.
 
 ```{r}
 successo_t <- function(r, delta, sigma) {        # un esperimento simulato
@@ -48,6 +63,79 @@ successo_t <- function(r, delta, sigma) {        # un esperimento simulato
 potenza_t <- function(r, delta, sigma, nsim = 20000)
   mean(replicate(nsim, successo_t(r, delta, sigma)))
 sapply(c(3, 4, 6, 8, 10, 12), potenza_t, delta = 0.3, sigma = 0.31)
+```
+
+## Interpretare il confronto tra Stan e test t
+
+Le due serie di numeri non vanno lette come una gara tra metodi. L'analisi Stan riutilizza il
+modello del capitolo 6, con `mu[j] ~ normal(30, 20)` e `sigma ~ exponential(0.2)`: priors
+pensate per la resa della patata dolce, mentre qui i dati hanno medie intorno a 4,0–4,3 t/ha e
+deviazione standard 0,31 t/ha. Con poche repliche, questo disallineamento tra scala della risposta e
+prior può influenzare la stima della varianza e dei contrasti: una prior ampia per la media non è
+automaticamente non informativa per tutte le quantità derivate.
+
+La scorciatoia usa invece la varianza pooled con 2r − 2 gradi di libertà. L'equivalenza con il
+criterio P(Δ > 0 | y) > 0,95 richiede le priors di riferimento della sezione precedente, non
+discende dall'uso di priors "vaghe".
+
+C'è poi una differenza di disegno: la tabella Stan viene da 100 dataset per numerosità, quella con
+la t da 20 000, e i dataset non sono gli stessi. I numeri vanno letti come risultati descrittivi
+delle due implementazioni, non come prova che un approccio abbia potenza inferiore.
+
+Un confronto pulito richiede di:
+
+1. simulare **una sola volta** i dataset per ogni numerosità r;
+2. analizzare ogni dataset con tre procedure: (A) il modello Stan con le priors del capitolo 6;
+   (B) la stessa likelihood con priors ricalibrate sulla scala delle rese simulate (per esempio
+   media `normal(4, 2)` e `sigma ~ exponential(2)`, da controllare con simulazioni dalla prior);
+   (C) il test t unilaterale;
+3. usare lo stesso criterio decisionale, P(Δ > 0 | y) > 0,95 per A e B e p unilaterale < 0,05 per C,
+   dichiarando quando la corrispondenza teorica è giustificata;
+4. tenere separate le conclusioni sulla scelta delle priors da quelle sulle differenze tra
+   paradigmi.
+
+Il protocollo non è un risultato: va eseguito per ottenere una nuova tabella A/B/C, riportando per
+ogni fit convergenza, divergenze ed ESS.
+
+### Errore Monte Carlo: quanto sono precise le percentuali di successo?
+
+Per una proporzione p̂ stimata su M dataset simulati indipendenti, l'errore standard Monte Carlo è
+MCSE ≈ $\sqrt{\hat p(1-\hat p)/M}$. Con M = 100, p̂ = 0,10 dà un MCSE di circa 0,030 e
+p̂ = 0,50 di circa 0,050.
+
+```{r}
+#| label: mcse-percentuali
+R_stan <- c(3, 4, 6, 8, 10, 12)
+p_stan <- potenza                                  # 100 esperimenti con Stan per numerosità
+p_t <- c(0.26315, 0.33490, 0.46695, 0.57470, 0.67055, 0.74275)   # 20 000 con la t (sopra)
+round(data.frame(r = R_stan, p_stan, mcse_stan = sqrt(p_stan * (1 - p_stan) / 100),
+                 p_t, mcse_t = sqrt(p_t * (1 - p_t) / 20000), diff = p_stan - p_t), 3)
+```
+
+Il codice calcola solo l'errore Monte Carlo dei risultati già ottenuti: non riesegue Stan e non
+sostituisce il confronto appaiato. La differenza tra 0,10 e 0,26 con 3 repliche è ben oltre
+l'errore Monte Carlo e merita indagine; discrepanze più piccole possono dipendere in parte dal
+caso.
+
+In un confronto appaiato si definiscono, per ogni esperimento simulato s, gli indicatori di
+successo $I_{A,s}$, $I_{B,s}$ e $I_{C,s}$. La differenza tra due criteri è la media di
+$D_s = I_{A,s} - I_{C,s}$, con errore Monte Carlo $\text{sd}(D_s)/\sqrt{M}$. La formula per due
+proporzioni indipendenti non va usata quando gli indicatori vengono dagli stessi dataset.
+
+```r
+# Schema del confronto appaiato: fit_originale() e fit_ricalibrato() sono funzioni cmdstanr
+# da scrivere, che restituiscono P(delta > 0 | y) e la diagnostica del fit
+valuta_un_dataset <- function(y, g) {
+  a <- fit_originale(y, g)
+  b <- fit_ricalibrato(y, g)
+  p_t <- t.test(y[g == 2], y[g == 1], alternative = "greater",       # nuova contro testimone
+                var.equal = TRUE)$p.value
+  c(A = as.integer(a$prob_delta_positivo > 0.95),
+    B = as.integer(b$prob_delta_positivo > 0.95),
+    C = as.integer(p_t < 0.05))
+}
+# Applicare a ogni dataset generato una sola volta; escludere dalla sintesi
+# solo i fit mancanti, dichiarandone numero e causa.
 ```
 
 ## Potenza o assurance?
@@ -81,12 +169,43 @@ parcelle diventa l'83% di assurance. Per decidere se l'esperimento vale la spesa
 l'assurance; la potenza descrive solo lo scenario su cui si è puntato.
 
 ::: {.column-margin}
-Il confronto con il frequentista va fatto alla pari. Con priors vaghe il criterio
-P(Δ > 0 | dati) > 0,95 coincide con il test t **unilaterale** al 5%, con σ stimata in entrambi:
+Il confronto con il frequentista va fatto alla pari. Con le priors di riferimento non informative
+il criterio P(Δ > 0 | dati) > 0,95 coincide con il test t **unilaterale** al 5%, con σ stimata in
+entrambi:
 `power.t.test(..., alternative = "one.sided")` dà gli stessi numeri (0,743 contro 0,745 con 12
 parcelle). Un test bilaterale ha una soglia più severa e una potenza più bassa: la differenza
 viene dalla soglia, non dal metodo.
 :::
+
+## Tre obiettivi distinti per la progettazione
+
+1. **Potenza condizionata**: con Δ e σ fissati, la probabilità di soddisfare il criterio C(y),
+   P[C(y) = 1 | Δ, σ, r].
+2. **Assurance**: la probabilità media di soddisfare C(y), integrata sulla distribuzione di
+   progetto $p_D(\Delta, \sigma)$.
+3. **Precisione**: la probabilità che l'intervallo credibile per Δ sia più stretto di una soglia
+   $w^*$ fissata prima di raccogliere i dati.
+
+La distribuzione di progetto non deve per forza coincidere con la prior usata nell'analisi: la prima
+descrive gli scenari plausibili su cui si decide il disegno, la seconda entra nel calcolo della
+posteriori. Se sono diverse, va detto.
+
+La progettazione per precisione serve quando lo scopo non è concludere Δ > 0 ma stimare l'entità
+di un effetto con un'incertezza accettabile: per esempio un incremento di resa entro ±0,15 t/ha,
+o una differenza di margine entro ±40 €/ha. Prima di simulare si fissano un'ampiezza obiettivo
+$w^*$ (per esempio 0,30 t/ha per un intervallo al 95%) e la probabilità di raggiungerla (per
+esempio almeno 0,80). Così il disegno riguarda la qualità della stima, non solo il superamento di
+una soglia.
+
+```r
+# Precisione su un solo dataset simulato: 1 se l'intervallo al 95% è più stretto di w_star
+precisione_da_draws <- function(draws_delta, w_star = 0.30) {
+  q <- quantile(draws_delta, c(0.025, 0.975))
+  as.integer(diff(q) <= w_star)
+}
+# Ripetere su tutti i dataset simulati e fare la media degli indicatori.
+# Il valore di w_star va giustificato agronomicamente: 0,30 è solo un esempio.
+```
 
 ## Gli intervalli sono calibrati? Copertura e SBC
 
@@ -148,10 +267,39 @@ indicherebbe posteriori troppo strette; uno ammassato al centro, troppo larghe.[
 [^sbc]: Talts S., Betancourt M., Simpson D., Vehtari A., Gelman A. (2018). Validating Bayesian
 inference algorithms with simulation-based calibration. arXiv:1804.06788.
 
+## Bias, RMSE, copertura e prestazioni della stima
+
+Potenza e assurance misurano la frequenza di una decisione; non dicono da sole quanto sono buone le
+stime. Per ogni esperimento simulato s, con Δ il contrasto vero usato per generare i dati, si
+calcolano l'errore $e_s = \hat\Delta_s - \Delta$, il bias (media degli $e_s$), l'RMSE (radice della
+media degli $e_s^2$), la copertura degli intervalli al 95% e la loro ampiezza media.
+
+La copertura a effetto fissato è una proprietà di frequenza su ripetizioni del disegno. La SBC
+estrae invece i parametri dalla prior del modello e controlla la distribuzione dei ranghi: risponde
+a un'altra domanda. Superare un test sui ranghi non dimostra l'assenza di ogni difetto del
+campionatore, soprattutto con poche simulazioni.
+
+```r
+# Input: una tabella di fit simulati già stimati, con colonne delta_hat, lo95, hi95, delta_vero
+valuta_stime <- function(d) {
+  e <- d$delta_hat - d$delta_vero
+  c(bias = mean(e), RMSE = sqrt(mean(e^2)),
+    copertura = mean(d$lo95 <= d$delta_vero & d$hi95 >= d$delta_vero),
+    ampiezza = mean(d$hi95 - d$lo95))
+}
+```
+
+In una pubblicazione si riportano anche il numero di simulazioni previste, i fit riusciti e quelli
+non convergenti, le transizioni divergenti, l'MCSE delle metriche e il criterio con cui si trattano
+i fallimenti. Escludere in silenzio le repliche fallite seleziona gli esperimenti simulati.
+
 ## Il costo del calcolo
 
-I 200 fit della copertura hanno richiesto 993 secondi, circa 5 s l'uno, quasi
-tutti spesi ad avviare il programma e non a campionare. Tre regole pratiche:
+Nell'esecuzione riportata sopra i 200 fit della copertura hanno richiesto
+`r round(unname(tempo["elapsed"]))` secondi, circa `r format(round(unname(tempo["elapsed"]) / 200, 1), decimal.mark = ",")` s l'uno,
+quasi tutti spesi ad avviare il programma e non a campionare. Il tempo dipende dal computer, dal
+numero di core, dalle impostazioni MCMC e dal fatto che il modello sia già compilato. Tre regole
+pratiche:
 
 - **compilare una volta sola**, fuori dal ciclo (`cmdstan_model()`), e riusare l'oggetto;
 - **parallelizzare le repliche, non le catene**: due catene brevi bastano per una proporzione,
@@ -167,7 +315,8 @@ confermare il disegno scelto e a controllare copertura e calcolo.
 ## Bayesiano e frequentista a confronto
 
 Il capitolo non ha una sezione di riferimento frequentista, perché il confronto è già nel testo.
-La nota a margine di "Potenza o assurance?" mostra che, con priors vaghe, il criterio
+La nota a margine di "Potenza o assurance?" mostra che, con le priors di riferimento non
+informative, il criterio
 P(Δ > 0) > 0,95 dà la stessa potenza di `power.t.test(..., alternative = "one.sided")`: la
 differenza con un test bilaterale sta nella soglia, non nel metodo. Quello che il frequentista
 classico non fa è l'assurance, cioè la media della potenza su un effetto incerto; la copertura,
@@ -179,6 +328,136 @@ invece, è una proprietà frequentista che serve anche a controllare un modello 
 
 ![Sopra: potenza con Δ fissato e assurance con prior di disegno (scorciatoia t). Sotto: ranghi SBC di 200 esperimenti stimati con Stan. Ottenuto dai campioni a posteriori sui dati simulati.](grafici/cap40_assurance.png){width=100%}
 
+## Applicazione avanzata I: repliche oppure ambienti?
+
+**La domanda.** In una prova che confronta strategie di concimazione del frumento duro, conviene
+aumentare i blocchi in ciascun sito o distribuire le stesse parcelle su più siti? Dipende dalla
+varianza residua, dalla variabilità tra ambienti e dalla varianza dell'interazione trattamento ×
+ambiente. Lo scopo non è solo stimare la differenza media nei siti osservati, ma prevedere il
+vantaggio in un ambiente nuovo.
+
+Si confrontano tre disegni da 54 parcelle: A = 2 ambienti × 9 blocchi × 3 trattamenti;
+B = 3 × 6 × 3; C = 6 × 3 × 3. I trattamenti sono FR (dose fissa), VR (dose variabile) e ZR (dose
+ridotta), come nella prova a strisce dell'esercizio 44. I parametri del generatore sono illustrativi: vanno calibrati
+sulla scala delle rese e sull'eterogeneità ambientale del proprio progetto.
+
+**Il modello gerarchico.** Per la parcella i con trattamento t, nell'ambiente e e nel blocco b
+annidato in e:
+$$y_{iteb} \sim N(\mu + \tau_t + u_e + v_{et} + b_{be},\ \sigma).$$
+$u_e$ è la produttività media dell'ambiente; $v_{et}$ descrive come il vantaggio del trattamento
+cambia tra ambienti; $b_{be}$ è la variabilità tra blocchi e σ l'errore di parcella. La
+distribuzione di $v_{et}$ decide in larga parte quanto il risultato si generalizza a un sito nuovo.
+Per l'identificabilità si pone $\tau_{FR} = 0$ e $v_{e,FR} = 0$. Gli effetti casuali
+trattamento × ambiente potrebbero essere correlati; per l'esempio bastano deviazioni indipendenti
+per VR e ZR. Le priors sulle deviazioni standard vanno definite sulla scala delle rese, controllate
+con simulazioni dalla prior e accompagnate da un'analisi di sensibilità.
+
+**Che cosa registrare.** Per ogni disegno si simulano molte prove e si registrano: bias, RMSE e
+copertura dei contrasti medi VR − FR e ZR − FR; ampiezza degli intervalli; probabilità di superare
+una soglia agronomica; qualità della previsione dell'effetto in un ambiente nuovo. Quest'ultima si
+valida escludendo un ambiente intero dalla stima, non parcelle scelte a caso.
+
+```{r}
+#| label: genera-disegni
+disegni <- data.frame(nome = c("A", "B", "C"), E = c(2, 3, 6), B = c(9, 6, 3))
+stopifnot(all(disegni$E * disegni$B * 3 == 54))
+genera_prova <- function(E, B, tau = c(FR = 0, VR = 0.3, ZR = -0.2),
+                         mu = 5.0, sd_env = 0.7, sd_inter = 0.25,
+                         sd_blocco = 0.15, sigma = 0.5) {
+  d <- expand.grid(ambiente = seq_len(E), blocco = seq_len(B), trattamento = names(tau),
+                   stringsAsFactors = FALSE)
+  d <- d[order(d$ambiente, d$blocco), ]
+  u <- rnorm(E, 0, sd_env)                                   # ambienti
+  v <- matrix(0, E, length(tau), dimnames = list(NULL, names(tau)))
+  v[, c("VR", "ZR")] <- rnorm(E * 2, 0, sd_inter)            # trattamento x ambiente
+  b <- matrix(rnorm(E * B, 0, sd_blocco), E, B)              # blocchi entro ambiente
+  d$resa_t_ha <- mu + unname(tau[d$trattamento]) + u[d$ambiente] +
+    v[cbind(d$ambiente, match(d$trattamento, names(tau)))] +
+    b[cbind(d$ambiente, d$blocco)] + rnorm(nrow(d), 0, sigma)
+  d
+}
+set.seed(402026)
+esempi <- lapply(seq_len(nrow(disegni)), function(i) genera_prova(disegni$E[i], disegni$B[i]))
+sapply(esempi, nrow)
+```
+
+Il codice genera i dati sintetici dei tre disegni ma non contiene risultati a posteriori: per
+ottenerli ogni dataset va stimato con lo stesso modello gerarchico Stan, già validato, dentro il
+ciclo di simulazione. Le 54 parcelle non vanno trattate come osservazioni indipendenti per
+l'interazione ambiente × trattamento.
+
+**Che cosa aspettarsi.** A parità di parcelle, più ambienti migliorano in genere la stima della
+variabilità dell'effetto tra siti e la previsione su siti nuovi; più repliche migliorano la
+precisione nel singolo ambiente. L'esito concreto dipende dalle componenti di varianza e dal costo
+logistico di un sito in più. Non esiste un disegno migliore in assoluto: è proprio per questo che
+si simula.
+
+## Applicazione avanzata II: numerosità per una scelta economica
+
+**Dalla significatività alla decisione.** Lo scopo di un esperimento può essere scegliere tra FR,
+VR e ZR, non ottenere un contrasto con probabilità a posteriori sopra 0,95. La numerosità va allora
+legata alla perdita economica attesa di una scelta sbagliata.
+
+Per ogni trattamento t il margine è $M_t = P_G \, Y_t - C_N \, N_t - C_{\text{oper},t}$, come nel
+capitolo 42. Le rese $Y_t$ vengono da un modello che rispetta blocchi e ambienti; prezzi, costi e
+dosi di azoto sono fissati o estratti da distribuzioni di scenario. Il criterio può essere il
+margine atteso più alto, E[$M_t$ | dati], oppure un'utilità che penalizza le code negative.
+
+**Criteri di progetto.** Per ogni numerosità r (per esempio 3, 5 e 8 blocchi) si simulano molte
+prove, con rese e costi "veri" estratti da una distribuzione di progetto. Ogni prova viene
+analizzata, si ottiene la posteriori dei margini e si sceglie il trattamento con margine atteso
+più alto. Si valutano la probabilità di scegliere il trattamento davvero migliore, il rimpianto
+atteso in €/ha e il valore economico netto delle repliche aggiuntive.
+
+Il rimpianto in uno scenario θ è $\text{Regret}(d, \theta) = \max_t M_t(\theta) - M_d(\theta)$. Il
+rimpianto medio integra gli scenari di progetto e le possibili osservazioni. La sua riduzione
+attesa, moltiplicata per la superficie su cui si adotterà la raccomandazione e confrontata con il
+costo della sperimentazione, è un criterio alternativo alla potenza statistica (è l'idea del valore
+dell'informazione del capitolo 47).
+
+```r
+# margini_draw: matrice [draw a posteriori x 3 trattamenti], colonne FR, VR, ZR
+valuta_decisione <- function(margini_draw) {
+  stopifnot(is.matrix(margini_draw), ncol(margini_draw) == 3)
+  em <- colMeans(margini_draw)
+  scelta <- names(which.max(em))
+  p_best <- vapply(seq_len(ncol(margini_draw)), function(j)      # P(essere il migliore)
+    mean(max.col(margini_draw, ties.method = "first") == j), numeric(1))
+  names(p_best) <- colnames(margini_draw)
+  regret <- mean(apply(margini_draw, 1, max) - margini_draw[, scelta])
+  list(scelta = scelta, margine_atteso = em, prob_migliore = p_best,
+       regret_posterior = regret)
+}
+# Per scegliere il numero di repliche, la funzione va inserita in un ciclo
+# di dataset simulati e fit Stan validati.
+```
+
+Il rimpianto calcolato sulle previsioni congiunte dei trattamenti richiede ipotesi esplicite sulla
+dipendenza tra gli esiti potenziali nello stesso ambiente. Per una scelta basata sui margini medi
+il problema è più semplice; per il rimpianto a livello di singola parcella la struttura di
+dipendenza va giustificata.
+
+**I costi della sperimentazione.** Non basta contare le parcelle: contano anche impianto e
+gestione della prova, campionamenti, analisi di laboratorio, spostamenti tra siti e la superficie
+su cui verrà adottata la raccomandazione. Più repliche possono migliorare la decisione senza
+essere giustificate economicamente.
+
+## Linee guida per documentare uno studio di simulazione
+
+Prima di simulare si dichiarano: obiettivo ed estimando; disegno e unità sperimentale; parametri
+generativi e loro origine; distribuzione di progetto; priors dell'analisi; criterio decisionale e
+soglie; numero di repliche Monte Carlo; seme e versioni del software; trattamento dei fit falliti;
+metriche di prestazione con la loro incertezza. Registrarli facilita la revisione e impedisce di
+cambiare le regole dopo aver visto i risultati.
+
+Per simulazioni calibrate su dati agronomici reali si specifica quali medie, deviazioni standard
+o altre statistiche sono state usate. Le conclusioni valgono per gli scenari generati: non sono
+risultati osservati nei dati sperimentali originali.
+
+Una tabella minima per la pubblicazione ha le colonne: disegno, M simulazioni, fit validi e
+falliti, bias, RMSE, copertura al 95%, ampiezza dell'intervallo, probabilità di successo, MCSE,
+rimpianto medio e costo sperimentale; ogni valore viene dall'output degli script eseguiti.
+
 ## Esercizio
 
 Ripeti per una differenza di 0,5 t/ha: quante parcelle per varietà servono per una potenza di
@@ -189,6 +468,21 @@ scorciatoia t del capitolo e dati simulati. Serve a vedere quanto le repliche di
 differenza che si vuole riconoscere, e quanto costi ammettere che effetto e σ sono incerti.
 Confronta la prima numerosità che supera 0,8 di potenza con quella che supera 0,8 di assurance, e
 ricorda l'errore Monte Carlo. Soluzione svolta: [Esercizio 40](esercizi/es40.qmd).
+
+### Esercizi avanzati, senza soluzione svolta
+
+- **Multi-ambiente.** Confronta i disegni A (2 × 9 × 3), B (3 × 6 × 3) e C (6 × 3 × 3) con
+  deviazione standard dell'interazione trattamento × ambiente pari a 0,10, 0,25 e 0,50 t/ha.
+  Valuta bias, copertura e ampiezza dei contrasti medi e degli intervalli predittivi per un
+  ambiente nuovo. Ripeti con due livelli di varianza residua.
+- **Decisione economica.** Per r = 3, 5 e 8 blocchi simula 500 esperimenti FR/VR/ZR; calcola il
+  trattamento scelto con il margine atteso, il rimpianto e il guadagno rispetto alla numerosità
+  precedente. Ripeti con prezzo della granella e costo dell'azoto variabili e trova la numerosità
+  che massimizza il valore netto dell'informazione.
+- **Robustezza alle priors.** Ripeti il confronto tra Stan e test t ("Interpretare il confronto
+  tra Stan e test t") con tre scelte di priors per le medie e per σ, usando **gli stessi** dataset
+  per ogni metodo. Riporta probabilità di successo, MCSE della differenza appaiata, R-hat, ESS,
+  divergenze ed eventuali fallimenti; distingui l'effetto delle priors dall'errore Monte Carlo.
 
 ## Prompt AI
 

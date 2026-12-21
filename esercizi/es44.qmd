@@ -62,6 +62,15 @@ con 0 divergenze, R-hat ≤ 1,005, ESS ≥ 900)
 
 ![Effetti di VR e ZR rispetto a FR nei due schemi, con tre insiemi di covariate. Ottenuto dai campioni a posteriori sui dati simulati.](grafici/es44.png){width=100%}
 
+**Lettura ragionata dei risultati.** Il processo di generazione prevede effetti totali
+VR − FR = 0,341 t/ha e ZR − FR = −0,129 t/ha. In ciascuno dei due scenari i 120 segmenti
+appartengono a 12 strisce, con quattro repliche a blocchi per trattamento. Il confronto con i
+valori generativi serve a capire se disegno e modello permettono di recuperare il contrasto. Nello
+schema confuso il confronto grezzo per ZR − FR è circa −0,66 t/ha, mentre quello aggiustato per il
+suolo diventa circa −0,04 t/ha, con un intervallo molto più ampio: un contrasto grande e
+apparentemente preciso può riflettere soprattutto la posizione dei trattamenti nel campo, non
+l'efficacia agronomica della strategia.
+
 **Commento.** Nello schema confuso il confronto grezzo dà ZR − FR = −0,66 t/ha: cinque volte
 l'effetto vero. Non è ZR che rende poco, è FR che sta sempre nella striscia centrale, su un suolo
 migliore. Aggiustando per il suolo la stima torna a −0,04 con un intervallo che contiene −0,129, ma

@@ -35,4 +35,4 @@ f2$summary(c("EONR_kg", "EONR_nuovo_sito"))
 
 ![Grafico dell'esercizio 28](grafici/es28.png){width=100%}
 
-**Commento.** Raddoppiare il prezzo dell'azoto abbassa la dose ottimale solo di 8–14 kg/ha: con il quadratico-plateau la curva è ripida fino quasi al plateau, quindi la dose ottimale dipende poco dal prezzo. L'incertezza resta simile e, per un sito nuovo, enorme: la variabilità tra siti pesa molto più del prezzo. È un argomento forte per decidere la dose con dati del proprio sito.
+**Commento.** Raddoppiare il prezzo dell'azoto abbassa la dose ottimale solo di 8–13 kg/ha: con il quadratico-plateau la curva è ripida fino quasi al plateau, quindi la dose ottimale dipende poco dal prezzo. L'incertezza resta simile e, per un sito nuovo, enorme: la variabilità tra siti pesa molto più del prezzo. È un argomento forte per decidere la dose con dati del proprio sito.

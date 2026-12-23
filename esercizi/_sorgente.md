@@ -21,7 +21,7 @@ mean(d$`diff_vs_testimone[1]` < 0)       # P(trt1 < ctrl)
 | trt1 − ctrl | −0,38 | −0,96 … 0,19 | P(trt1 < ctrl) = 0,91 |
 | trt2 − ctrl | +0,50 | −0,09 … 1,10 | P(trt2 > ctrl) = 0,95 |
 
-**Commento.** Il test t classico tra `trt2` e `ctrl` dà p ≈ 0,06 e verrebbe letto come “non significativo”. La posteriori dice la stessa cosa in modo più utile: c'è il 95% di probabilità che `trt2` pesi di più, con un guadagno plausibile da quasi zero a 1,1 g.
+**Commento.** Il test t classico tra `trt2` e `ctrl` dà p ≈ 0,048, appena sotto la soglia di 0,05: verrebbe letto come “significativo”, ma sarebbe bastato pochissimo per leggere il contrario. La posteriori non ha bisogno di una soglia: c'è il 95% di probabilità che `trt2` pesi di più, con un guadagno plausibile da quasi zero a 1,1 g.
 
 @@02|Una proporzione: la binomiale
 **Testo.** Le capsule dello stesso estratto variano più di quanto preveda la binomiale? Confronta la varianza delle proporzioni osservate con `p * (1 - p) / n`.
@@ -48,7 +48,7 @@ crowder.seeds |> group_by(extract) |>
 **Commento.** Le proporzioni variano circa il doppio di quanto prevede la binomiale: c'è sovradispersione, e gli intervalli del capitolo 2 sono troppo stretti. Parte della variabilità viene dal genotipo (ignorato nel capitolo 2), parte dalle capsule: il capitolo 18 la modella con un effetto casuale.
 
 @@03|Regressione robusta con errori Student t
-**Testo.** Togli dai dati gli anni di siccità 1983, 1988 e 1993 e stima il modello normale: come si confrontano trend e `sigma` con quelli del modello t stimato su tutti gli anni?
+**Testo.** Togli dai dati gli anni anomali 1983, 1988 e 1993 e stima il modello normale: come si confrontano trend e `sigma` con quelli del modello t stimato su tutti gli anni?
 
 **Soluzione.** Basta filtrare i dati e usare lo stesso file con `robusta = 0`.
 
@@ -74,7 +74,7 @@ Nessuna divergenza in nessuno dei tre modelli.
 @@04|Regressione lineare semplice
 **Testo.** Usa `x` al posto di `xc` (senza centrare) e confronta `ess_bulk` di `a` e `b`.
 
-**Soluzione.** Nel file `esercizi/stan/es04_non_centrata.stan` cambia una sola riga di `transformed data`: `vector[N] xc = x;`. Ora `a_c` è la resa a dose zero, non alla dose media.
+**Soluzione.** Nel file `esercizi/stan/es04_non_centrata.stan` cambia una riga di `transformed data`: `vector[N] xc = x;`. Ora `a_c` è la resa a dose zero, non alla dose media, e quindi in `generated quantities` l'intercetta diventa semplicemente `a = a_c`.
 
 ```r
 d99 <- subset(lasrosas.corn, year == 1999)
@@ -146,7 +146,7 @@ fit$summary(c("sigma", "diff_vs_testimone"))
 | fc | 3,4 (1,2 … 9,1) | −23,6 (−31,4 … −14,7) |
 | ff | 8,0 (3,6 … 17,0) | −0,7 (−12,6 … 11,3) |
 
-**Commento.** Con 3 repliche ogni deviazione standard ha un intervallo che va da circa 1 a oltre 10 t/ha: i dati non bastano a stimare quattro varianze. Gli intervalli delle differenze si allargano rispetto al modello con varianza comune, che “presta” informazione tra i gruppi. Le conclusioni principali (fc e cc riducono la resa) restano. Con poche repliche conviene la varianza comune, oppure varianze gerarchiche.
+**Commento.** Con 3 repliche ogni deviazione standard ha un intervallo molto largo, con un limite inferiore tra 1 e 4 t/ha e uno superiore tra 9 e 17 t/ha: i dati non bastano a stimare quattro varianze. Gli intervalli delle differenze si allargano rispetto al modello con varianza comune, che “presta” informazione tra i gruppi. Le conclusioni principali (fc e cc riducono la resa) restano. Con poche repliche conviene la varianza comune, oppure varianze gerarchiche.
 
 @@07|ANOVA con un modello generico
 **Testo.** Sostituisci `K` con i contrasti a coppie `pairs(mm)@linfct`: ora `mu` contiene tutte le differenze tra genotipi.
@@ -395,7 +395,7 @@ apply(p17, 2, larghezza) / apply(p11, 2, larghezza)
 | O75 : bean | 0,112 | 0,193 | 1,7 |
 | O75 : cucumber | 0,104 | 0,171 | 1,6 |
 
-**Commento.** Ignorando le capsule, gli intervalli erano dal 30 al 40% troppo stretti. È la conseguenza pratica della sovradispersione degli esercizi 2 e 11: precisione dichiarata che i dati non hanno.
+**Commento.** Ignorando le capsule, gli intervalli erano dal 30 al 40% troppo stretti. È la conseguenza pratica della sovradispersione degli esercizi 2 e 12: precisione dichiarata che i dati non hanno.
 
 @@19|Conteggi con effetti casuali
 **Testo.** Togli l'effetto di osservazione (`sigma_e`) e confronta i due modelli con LOO.
@@ -558,7 +558,7 @@ fit$summary(c("b0", "tau_b", "phi", "b"))
 
 **Risultato sui dati reali** (frumento, 6 stati delle Grandi Pianure dal 1980). `phi` = 0,24 (0,08 … 0,40): gli scarti di anni vicini sono debolmente correlati. Trend medio `b0` = 0,015 t/ha per anno (−0,003 … 0,033); i trend dei singoli stati vanno da 0,002 (Oklahoma) a 0,034 t/ha per anno (South Dakota).
 
-**Commento.** Gli intervalli dei trend si allargano di circa il 20–30% rispetto al capitolo 25 (South Dakota: da 0,022 … 0,052 a 0,014 … 0,054), perché con errori correlati ogni anno porta un po' meno informazione indipendente. Con `phi` = 0,24 l'effetto è modesto; con serie più autocorrelate ignorare l'AR(1) darebbe trend falsamente precisi.
+**Commento.** Gli intervalli dei trend si allargano di circa il 20–35% rispetto al capitolo 25 (South Dakota: da 0,022 … 0,052 a 0,014 … 0,054), perché con errori correlati ogni anno porta un po' meno informazione indipendente. Con `phi` = 0,24 l'effetto è modesto; con serie più autocorrelate ignorare l'AR(1) darebbe trend falsamente precisi.
 
 @@26|Stabilità (Finlay-Wilkinson e Shukla)
 **Testo.** Le pendenze bayesiane sono più vicine a 1 di quelle classiche: perché?
@@ -599,7 +599,7 @@ loo::loo_compare(fit1$loo(), f_pari$loo())
 
 H² 0,73 in entrambi i casi.
 
-**Commento.** L'effetto pari/dispari non c'è (intervallo centrato sullo zero) e il LOO peggiora leggermente. Il modello spaziale assorbe già le differenze tra colonne vicine. Ci sono anche alcuni Pareto k sopra 1: con 330 parcelle e molti parametri locali conviene confermare con `kfold`.
+**Commento.** Un effetto pari/dispari non emerge (l'intervallo, da −12 a +35, comprende lo zero) e il LOO peggiora leggermente. Il modello spaziale assorbe già le differenze tra colonne vicine. Ci sono anche alcuni Pareto k sopra 1: con 330 parcelle e molti parametri locali conviene confermare con `kfold`.
 
 @@28|Risposta all'azoto con plateau
 **Testo.** Raddoppia il prezzo dell'azoto: di quanto scende la dose ottimale? E la sua incertezza?
@@ -622,7 +622,7 @@ f2$summary(c("EONR_kg", "EONR_nuovo_sito"))
 | 5 | 173 (134 … 249) | 160 (125 … 225) |
 | Sito nuovo | 160 (55 … 386) | 148 (49 … 367) |
 
-**Commento.** Raddoppiare il prezzo dell'azoto abbassa la dose ottimale solo di 8–14 kg/ha: con il quadratico-plateau la curva è ripida fino quasi al plateau, quindi la dose ottimale dipende poco dal prezzo. L'incertezza resta simile e, per un sito nuovo, enorme: la variabilità tra siti pesa molto più del prezzo. È un argomento forte per decidere la dose con dati del proprio sito.
+**Commento.** Raddoppiare il prezzo dell'azoto abbassa la dose ottimale solo di 8–13 kg/ha: con il quadratico-plateau la curva è ripida fino quasi al plateau, quindi la dose ottimale dipende poco dal prezzo. L'incertezza resta simile e, per un sito nuovo, enorme: la variabilità tra siti pesa molto più del prezzo. È un argomento forte per decidere la dose con dati del proprio sito.
 
 @@29|Proporzioni continue: la regressione beta
 **Testo.** Aggiungi l'interazione genotipo × ambiente come effetto casuale: la classifica cambia?
@@ -665,7 +665,7 @@ fit <- cmdstan_model("esercizi/stan/es30_tempo.stan")$sample(
 
 **Risultato sui dati reali** (`agridat::lee.potatoblight`, 1987). Variabilità tra genotipi nel livello: `s_u` = 4,7 (3,6 … 6,0); nella velocità di peggioramento: `s_v` = 2,2 (1,6 … 3,0), sulla scala logit. R-hat 1,02, nessuna divergenza.
 
-**Commento.** I genotipi differiscono non solo nel livello di malattia ma anche nella velocità con cui la peronospora avanza: due genotipi con lo stesso punteggio a metà stagione possono finire in modo molto diverso. Le velocità `v_g` sono la misura di resistenza più utile per il miglioramento genetico.
+**Commento.** I genotipi differiscono non solo nel livello di malattia ma anche nella velocità con cui la peronospora avanza: due genotipi con lo stesso punteggio a metà stagione possono finire in modo molto diverso. Attenzione al segno: il punteggio 9 indica una pianta sana, quindi `v_g` > 0 vuol dire che il genotipo peggiora più lentamente della media. Le `v_g` sono la misura di resistenza più utile per il miglioramento genetico.
 
 @@31|Conteggi con molti zeri
 **Testo.** Prova la binomiale negativa con gli effetti di blocco: è meglio della ZIP?
@@ -819,7 +819,7 @@ posterior::summarise_draws(posterior::as_draws_matrix(eonr))
 | Knoxville 1965 | 30 (0 … 91) | 254 | 58 |
 | Knoxville 1966 | 1 (0 … 19) | 298 | 48 |
 
-**Commento.** Tenere conto dei prezzi abbassa molto la dose rispetto al 95% della risposta, e avvicina il Mitscherlich al lineare-plateau. Nei due campi di Knoxville 1965–66, dove l'azoto rende poco, concimare non conviene affatto. Resta una differenza sistematica: il Mitscherlich consiglia dosi più alte perché la sua curva non si ferma mai.
+**Commento.** Tenere conto dei prezzi abbassa molto la dose rispetto al 95% della risposta, e avvicina il Mitscherlich al lineare-plateau. A Knoxville nel 1966, dove l'azoto rende pochissimo, concimare non conviene affatto; nel 1965 la dose ottimale è bassa e incerta (30 kg/ha, da 0 a 91). Resta una differenza sistematica: il Mitscherlich consiglia dosi più alte perché la sua curva non si ferma mai.
 
 @@38|Meta-analisi
 **Testo.** Analisi di sensibilità: togli l'ambiente E6 e guarda quanto cambia `mu`.

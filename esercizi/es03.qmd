@@ -10,7 +10,7 @@ Esercizio del capitolo [3](../03_regressione_robusta.qmd). Il codice presuppone 
 verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni).
 :::
 
-**Testo.** Togli dai dati gli anni di siccità 1983, 1988 e 1993 e stima il modello normale: come si confrontano trend e `sigma` con quelli del modello t stimato su tutti gli anni?
+**Testo.** Togli dai dati gli anni anomali 1983, 1988 e 1993 e stima il modello normale: come si confrontano trend e `sigma` con quelli del modello t stimato su tutti gli anni?
 
 **Soluzione.** Basta filtrare i dati e usare lo stesso file con `robusta = 0`.
 

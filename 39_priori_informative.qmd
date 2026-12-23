@@ -74,7 +74,7 @@ porta fuori strada se l'anno nuovo è diverso, come succede qui.
 
 ## Il grafico
 
-![Prior informativa: aiuta o porta fuori strada?. Ottenuto dai campioni a posteriori sui dati reali.](grafici/cap39.png){width=100%}
+![Prior informativa: aiuta o porta fuori strada? Ottenuto dai campioni a posteriori sui dati reali.](grafici/cap39.png){width=100%}
 
 ## Esercizio
 

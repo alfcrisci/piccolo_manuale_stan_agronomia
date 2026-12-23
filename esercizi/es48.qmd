@@ -16,7 +16,7 @@ w = 0,5, 0,8 e 0,95 su 4, 12 e 20 blocchi: con quale combinazione la conclusione
 quella della prior debole?
 
 **Soluzione.** I primi 4 blocchi sono quelli dello scenario C; gli altri 16 vengono dallo stesso
-generatore. La funzione `stima()` e la lista `priori` sono quelle del capitolo.
+generatore. La funzione `stima()` e la tabella `priori` sono quelle del capitolo.
 
 ```{r}
 est <- read.csv("dati/48_conflitto_esteso.csv")

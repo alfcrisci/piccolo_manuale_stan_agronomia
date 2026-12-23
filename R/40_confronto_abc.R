@@ -4,7 +4,7 @@
 #   C: test t unilaterale a varianza comune (p < 0,05)
 # Ogni dataset è generato una sola volta e analizzato con le tre procedure.
 # Uso, dalla cartella del progetto:  Rscript R/40_confronto_abc.R [M] [core]
-# Scrive dati/40_confronto_abc.csv (una riga per dataset). Circa 15 minuti con 14 core e M = 400.
+# Scrive dati/40_confronto_abc.csv (una riga per dataset). Circa 45 minuti con 14 core e M = 400.
 
 library(cmdstanr); library(parallel)
 

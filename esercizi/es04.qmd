@@ -12,7 +12,7 @@ verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni
 
 **Testo.** Usa `x` al posto di `xc` (senza centrare) e confronta `ess_bulk` di `a` e `b`.
 
-**Soluzione.** Nel file `esercizi/stan/es04_non_centrata.stan` cambia una sola riga di `transformed data`: `vector[N] xc = x;`. Ora `a_c` è la resa a dose zero, non alla dose media.
+**Soluzione.** Nel file `esercizi/stan/es04_non_centrata.stan` cambia una riga di `transformed data`: `vector[N] xc = x;`. Ora `a_c` è la resa a dose zero, non alla dose media, e quindi in `generated quantities` l'intercetta diventa semplicemente `a = a_c`.
 
 ```{r}
 d99 <- subset(lasrosas.corn, year == 1999)

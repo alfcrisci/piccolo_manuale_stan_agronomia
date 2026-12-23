@@ -1,4 +1,4 @@
-// Capitolo 21 - Prove multi-ambiente: genotipo fisso; anno, genotipo x anno e blocco casuali;
+// Capitolo 21 - Prove multi-ambiente: genotipo fisso; ambiente, genotipo x ambiente e blocco casuali;
 // varianza residua diversa per ogni ambiente (agricolae::plrv).
 // Medie d'ambiente in forma centrata (ogni ambiente ha 84 dati, quindi la sua media
 // e' ben stimata) e scarti dei genotipi a somma zero: le 28 medie non scivolano
@@ -6,10 +6,10 @@
 data {
   int<lower=1> N;
   int<lower=2> G;                          // genotipi
-  int<lower=2> A;                          // anni
-  int<lower=2> R;                          // blocchi per anno
+  int<lower=2> A;                          // ambienti
+  int<lower=2> R;                          // blocchi per ambiente
   array[N] int<lower=1, upper=G> gen;
-  array[N] int<lower=1, upper=A> anno;
+  array[N] int<lower=1, upper=A> anno;     // indice dell'ambiente
   array[N] int<lower=1, upper=R> blk;
   vector[N] y;
 }
@@ -19,12 +19,12 @@ parameters {
   vector[A] m_a;                           // media di ogni ambiente (forma centrata)
   matrix[G, A] z_ga;
   matrix[R, A] z_b;
-  real<lower=0> s_a;                       // anni
-  real<lower=0> s_ga;                      // interazione genotipo x anno
-  real<lower=0> s_b;                       // blocchi entro anno
-  vector[A] log_sigma;                     // log sd residua per anno
+  real<lower=0> s_a;                       // ambienti
+  real<lower=0> s_ga;                      // interazione genotipo x ambiente
+  real<lower=0> s_b;                       // blocchi entro ambiente
+  vector[A] log_sigma;                     // log sd residua per ambiente
   real mu_ls;                              // media dei log sd
-  real<lower=0> tau_ls;                    // quanto variano le sd residue tra anni
+  real<lower=0> tau_ls;                    // quanto variano le sd residue tra ambienti
 }
 transformed parameters {
   vector[G] mu = mu0 + eff_g;              // medie dei genotipi
@@ -50,6 +50,6 @@ model {
   y ~ normal(m, sigma[anno]);
 }
 generated quantities {
-  // quota di varianza genotipo x anno rispetto alla variabilita' genetica totale
+  // quota di varianza genotipo x ambiente rispetto alla variabilita' genetica totale
   real rapporto_GA_G = square(s_ga) / variance(mu);
 }

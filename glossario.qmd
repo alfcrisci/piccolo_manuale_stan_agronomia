@@ -8,7 +8,7 @@ così come li usa il libro.
 ## Inferenza bayesiana
 
 | Italiano | English | In breve | Cap. |
-|---|---|---|---|
+|----------------------|----------------------|----------------------------------------------|----------|
 | prior, priors | prior (distribution) | Quello che si sa o si assume su un parametro prima dei dati | 1 |
 | prior debole / informativa | weakly informative / informative prior | Prior che esclude solo valori assurdi / che porta informazione esterna | 1, 39 |
 | verosimiglianza | likelihood | Probabilità dei dati osservati per un dato valore dei parametri | 1 |
@@ -25,7 +25,7 @@ così come li usa il libro.
 ## Campionamento e diagnostica
 
 | Italiano | English | In breve | Cap. |
-|---|---|---|---|
+|----------------------|----------------------|----------------------------------------------|----------|
 | catena | (Markov) chain | Sequenza di draws prodotta dal campionatore; se ne usano di solito 4 | 1 |
 | warmup | warmup | Iterazioni iniziali in cui il campionatore si adatta; vengono scartate | 1 |
 | divergenza | divergent transition | Il campionatore non riesce a seguire la geometria della posteriori: stime di cui non fidarsi | 1 |
@@ -40,7 +40,7 @@ così come li usa il libro.
 ## Confronto tra modelli
 
 | Italiano | English | In breve | Cap. |
-|---|---|---|---|
+|----------------------|----------------------|----------------------------------------------|----------|
 | validazione incrociata *leave-one-out* (LOO) | leave-one-out cross-validation, PSIS-LOO | Stima della capacità di prevedere un'osservazione nuova | 3 |
 | ELPD | expected log pointwise predictive density | Punteggio predittivo di LOO: più alto è meglio | 14 |
 | k di Pareto | Pareto k diagnostic | Segnala osservazioni troppo influenti per l'approssimazione di LOO | 14 |
@@ -50,7 +50,7 @@ così come li usa il libro.
 ## Modelli
 
 | Italiano | English | In breve | Cap. |
-|---|---|---|---|
+|----------------------|----------------------|----------------------------------------------|----------|
 | effetto casuale / fisso | random / fixed effect | Effetto con una distribuzione comune tra gruppi / stimato a sé | 9 |
 | intercetta, pendenza casuale | random intercept, random slope | Livello o risposta che variano da gruppo a gruppo | 9, 11 |
 | modello gerarchico | hierarchical (multilevel) model | Parametri di gruppo con una distribuzione comune stimata | 9, 25 |
@@ -68,7 +68,7 @@ così come li usa il libro.
 ## Progettazione e decisione
 
 | Italiano | English | In breve | Cap. |
-|---|---|---|---|
+|----------------------|----------------------|----------------------------------------------|----------|
 | unità sperimentale | experimental unit | L'unità a cui il trattamento è assegnato in modo indipendente | 44 |
 | pseudoreplicazione | pseudoreplication | Trattare come repliche misure che non lo sono | 44 |
 | potenza | power | Probabilità di successo del criterio con un effetto fissato | 40 |
@@ -84,7 +84,7 @@ così come li usa il libro.
 ## Inferenza causale
 
 | Italiano | English | In breve | Cap. |
-|---|---|---|---|
+|----------------------|----------------------|----------------------------------------------|----------|
 | risultati potenziali | potential outcomes | La resa che una parcella darebbe con ciascun trattamento | 44 |
 | effetto causale medio | average treatment effect (ATE) | Media delle differenze tra risultati potenziali | 44 |
 | confondente | confounder | Causa comune di trattamento ed esito | 44 |

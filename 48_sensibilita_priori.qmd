@@ -4,7 +4,9 @@
 
 **Idee nuove:** *stessa verosimiglianza, cinque priors; predittiva a priori e conflitto tra prior e dati; la prior a mistura "robusta" e perché con pochi blocchi non basta; effetto medio e nuova parcella nella decisione.*
 
-$$d_b = y_{VR,b} - y_{FR,b} \sim N(\Delta, \sigma_d), \qquad \Delta \sim w\,N(m_1, s_1) + (1-w)\,N(m_2, s_2), \qquad \sigma_d \sim N^+(0;\,0{,}6)$$
+$$d_b = y_{VR,b} - y_{FR,b} \sim N(\Delta, \sigma_d)$$
+
+$$\Delta \sim w\,N(m_1, s_1) + (1-w)\,N(m_2, s_2), \qquad \sigma_d \sim N^+(0;\,0{,}6)$$
 
 Due strategie di concimazione azotata del frumento duro: **FR**, dose fissa uniforme aziendale
 (riferimento), e **VR**, dose variabile. In ogni blocco ci sono le due parcelle; la differenza

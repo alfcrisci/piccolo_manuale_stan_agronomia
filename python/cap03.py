@@ -104,6 +104,6 @@ ax.text(1960, 12.3, "punti più chiari = peso pieno;\npunti scuri = peso ridotto
 ax.set_xlim(1958, 2024)
 ax.set_xlabel("anno")
 ax.set_ylabel("resa mais Iowa (t/ha)")
-ax.set_title("Mais in Iowa: con la t gli anni di siccità pesano meno e sigma scende")
+ax.set_title("Mais in Iowa: con la t gli anni anomali pesano meno e sigma scende")
 assi_range(ax, [1960, 2016], [4, 13])
 salva_figura(fig, "cap03")

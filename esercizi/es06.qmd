@@ -33,4 +33,4 @@ fit$summary(c("sigma", "diff_vs_testimone"))
 
 ![Grafico dell'esercizio 6](grafici/es06.png){width=100%}
 
-**Commento.** Con 3 repliche ogni deviazione standard ha un intervallo che va da circa 1 a oltre 10 t/ha: i dati non bastano a stimare quattro varianze. Gli intervalli delle differenze si allargano rispetto al modello con varianza comune, che “presta” informazione tra i gruppi. Le conclusioni principali (fc e cc riducono la resa) restano. Con poche repliche conviene la varianza comune, oppure varianze gerarchiche.
+**Commento.** Con 3 repliche ogni deviazione standard ha un intervallo molto largo, con un limite inferiore tra 1 e 4 t/ha e uno superiore tra 9 e 17 t/ha: i dati non bastano a stimare quattro varianze. Gli intervalli delle differenze si allargano rispetto al modello con varianza comune, che “presta” informazione tra i gruppi. Le conclusioni principali (fc e cc riducono la resa) restano. Con poche repliche conviene la varianza comune, oppure varianze gerarchiche.

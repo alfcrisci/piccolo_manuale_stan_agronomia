@@ -45,7 +45,7 @@ hist(fit$draws("cp", format = "matrix"), breaks = 40, main = "", xlab = "Anno de
 bayesplot::mcmc_trace(fit$draws("cp"))
 ```
 
-Dopo il cambiamento la variabilità tra anni aumenta (siccità del 1983, 1988, 1993...):
+Dopo il cambiamento la variabilità tra anni aumenta (siccità del 1983 e del 1988, alluvioni del 1993...):
 il modello con una sola `sigma` la sottostima negli anni recenti.
 
 ## Bayesiano e frequentista a confronto

@@ -161,9 +161,10 @@ format:
       text: |
         \usepackage{eso-pic}
         \AtBeginDocument{\thispagestyle{empty}\AddToShipoutPictureBG*{\includegraphics[width=\paperwidth,height=\paperheight]{copertina/copertina.pdf}}\null\clearpage}
+        \AtBeginDocument{\emergencystretch=6em}
         \usepackage{fvextra}
         \fvset{breaklines=true, breakanywhere=true, fontsize=\small}
-        \RecustomVerbatimEnvironment{verbatim}{Verbatim}{breaklines,breakanywhere,fontsize=\small}
+        \AtBeginDocument{\DefineVerbatimEnvironment{verbatim}{Verbatim}{breaklines,breakanywhere,fontsize=\small}}
         \RecustomVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,breakanywhere,fontsize=\small,commandchars=\\\{\}}
   docx:
     # Versione per la revisione (revisioni e commenti di Word): niente note a margine.

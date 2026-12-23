@@ -6,11 +6,10 @@ data {
   vector[N] y;               // resa (q/ha)
 }
 transformed data {
-  real x_med = mean(x);
   vector[N] xc = x;          // ESERCIZIO: covariata NON centrata
 }
 parameters {
-  real a_c;                  // resa alla dose media
+  real a_c;                  // resa a dose zero
   real b;                    // q/ha per kg/ha di azoto
   real<lower=0> sigma;
 }
@@ -21,7 +20,7 @@ model {
   y ~ normal(a_c + b * xc, sigma);
 }
 generated quantities {
-  real a = a_c - b * x_med;                    // intercetta a dose zero
+  real a = a_c;                                // intercetta a dose zero
   real resa_100 = a + b * 100;                 // resa attesa con 100 kg/ha
   array[N] real y_rep = normal_rng(a_c + b * xc, sigma);
   vector[N] log_lik;

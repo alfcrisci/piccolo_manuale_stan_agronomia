@@ -1,6 +1,6 @@
 // Esercizio 36 - Disegno aumentato SENZA shrinkage: genotipi come effetti fissi indipendenti.
 // Capitolo 36 - Disegno aumentato: testimoni ripetuti e nuove linee non replicate (agridat::scott.augmented)
-// y = g_gen + u_blocco + e ;  genotipi gerarchici: g ~ N(m0, s_g) ;  l'errore e' stimato dai testimoni
+// y = g_gen + u_blocco + e ;  genotipi con priors vaghe indipendenti ;  l'errore e' stimato dai testimoni
 data {
   int<lower=1> N;
   int<lower=2> G;

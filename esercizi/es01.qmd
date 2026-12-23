@@ -34,4 +34,4 @@ mean(d$`diff_vs_testimone[1]` < 0)       # P(trt1 < ctrl)
 
 ![Grafico dell'esercizio 1](grafici/es01.png){width=100%}
 
-**Commento.** Il test t classico tra `trt2` e `ctrl` dà p ≈ 0,06 e verrebbe letto come “non significativo”. La posteriori dice la stessa cosa in modo più utile: c'è il 95% di probabilità che `trt2` pesi di più, con un guadagno plausibile da quasi zero a 1,1 g.
+**Commento.** Il test t classico tra `trt2` e `ctrl` dà p ≈ 0,048, appena sotto la soglia di 0,05: verrebbe letto come “significativo”, ma sarebbe bastato pochissimo per leggere il contrario. La posteriori non ha bisogno di una soglia: c'è il 95% di probabilità che `trt2` pesi di più, con un guadagno plausibile da quasi zero a 1,1 g.

@@ -6,8 +6,8 @@ execute:
 
 ::: {.callout-note}
 Esercizio del capitolo [7](../07_anova_generica.qmd). Il codice presuppone di aver eseguito quel capitolo
-(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati sono stati
-verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni).
+(stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. Questo esercizio
+non è stato eseguito: vedi la nota sul risultato.
 :::
 
 **Testo.** Sostituisci `K` con i contrasti a coppie `pairs(mm)@linfct`: ora `mu` contiene tutte le differenze tra genotipi.

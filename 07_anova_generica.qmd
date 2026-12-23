@@ -123,7 +123,7 @@ Idea del capitolo: un solo file Stan per qualsiasi disegno sperimentale.
 </contesto>
 
 <dati>
-statforbiology::WinterWheat (si scarica con getAgroData()), resa di 8 genotipi di frumento in 3 blocchi randomizzati
+statforbiology::WinterWheat2002 (si scarica con getAgroData()), resa di 8 genotipi di frumento in 3 blocchi randomizzati
 </dati>
 
 <compito>
@@ -151,7 +151,7 @@ Agisci come statistico esperto di Stan e di sperimentazione agronomica. Rispondi
 Ricreare il capitolo 7 ("Blocchi randomizzati: il modello generico Y, X, K") del "Piccolo manuale di Stan per la ricerca agronomica", risolverne l'esercizio e produrre un grafico migliore di quello del manuale.
 
 ## Dati
-statforbiology::WinterWheat (si scarica con getAgroData()), resa di 8 genotipi di frumento in 3 blocchi randomizzati
+statforbiology::WinterWheat2002 (si scarica con getAgroData()), resa di 8 genotipi di frumento in 3 blocchi randomizzati
 
 ## Passi
 1. Scrivi il modello Stan (stan/07_anova_generica.stan) con priors debolmente informative sulla scala agronomica del problema.
@@ -174,7 +174,7 @@ Rispondi in italiano. Ragiona passo per passo prima di scrivere il codice, poi p
 
 Contesto: sono un ricercatore in agronomia e uso R con cmdstanr. Sto studiando il capitolo 7 ("Blocchi randomizzati: il modello generico Y, X, K") del "Piccolo manuale di Stan per la ricerca agronomica". Idea del capitolo: un solo file Stan per qualsiasi disegno sperimentale.
 
-Dati: statforbiology::WinterWheat (si scarica con getAgroData()), resa di 8 genotipi di frumento in 3 blocchi randomizzati
+Dati: statforbiology::WinterWheat2002 (si scarica con getAgroData()), resa di 8 genotipi di frumento in 3 blocchi randomizzati
 
 Cosa devi fare:
 1. Scrivi il modello Stan (stan/07_anova_generica.stan) con priors debolmente informative sulla scala agronomica.

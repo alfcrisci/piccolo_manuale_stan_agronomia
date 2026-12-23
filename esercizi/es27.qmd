@@ -31,4 +31,4 @@ H² 0,73 in entrambi i casi.
 
 ![Grafico dell'esercizio 27](grafici/es27.png){width=100%}
 
-**Commento.** L'effetto pari/dispari non c'è (intervallo centrato sullo zero) e il LOO peggiora leggermente. Il modello spaziale assorbe già le differenze tra colonne vicine. Ci sono anche alcuni Pareto k sopra 1: con 330 parcelle e molti parametri locali conviene confermare con `kfold`.
+**Commento.** Un effetto pari/dispari non emerge (l'intervallo, da −12 a +35, comprende lo zero) e il LOO peggiora leggermente. Il modello spaziale assorbe già le differenze tra colonne vicine. Ci sono anche alcuni Pareto k sopra 1: con 330 parcelle e molti parametri locali conviene confermare con `kfold`.

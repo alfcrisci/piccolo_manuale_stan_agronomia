@@ -1,4 +1,4 @@
-// Capitolo 10 - Split-plot: irrigazione (parcella principale) x varieta' (sub-parcella) (nlme::Oats)
+// Capitolo 10 - Split-plot: varieta' (parcella principale) x azoto (sub-parcella) (nlme::Oats)
 // y = mu[a, v] + blocco[r] + w[parcella principale] + e
 data {
   int<lower=1> N;

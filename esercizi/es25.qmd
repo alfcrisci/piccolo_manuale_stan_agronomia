@@ -26,4 +26,4 @@ fit$summary(c("b0", "tau_b", "phi", "b"))
 
 ![Grafico dell'esercizio 25](grafici/es25.png){width=100%}
 
-**Commento.** Gli intervalli dei trend si allargano di circa il 20–30% rispetto al capitolo 25 (South Dakota: da 0,022 … 0,052 a 0,014 … 0,054), perché con errori correlati ogni anno porta un po' meno informazione indipendente. Con `phi` = 0,24 l'effetto è modesto; con serie più autocorrelate ignorare l'AR(1) darebbe trend falsamente precisi.
+**Commento.** Gli intervalli dei trend si allargano di circa il 20–35% rispetto al capitolo 25 (South Dakota: da 0,022 … 0,052 a 0,014 … 0,054), perché con errori correlati ogni anno porta un po' meno informazione indipendente. Con `phi` = 0,24 l'effetto è modesto; con serie più autocorrelate ignorare l'AR(1) darebbe trend falsamente precisi.

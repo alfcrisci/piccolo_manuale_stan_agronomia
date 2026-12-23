@@ -1007,7 +1007,7 @@ agridat::crowder.seeds, come nel capitolo 2 ma ora con il disegno completo: 2 ge
 
 &lt;compito&gt;
 1. Ricrea l'esempio del capitolo: scrivi il modello Stan (stan/12_logistica.stan) e lo script R che lo stima.
-2. Risolvi l'esercizio: «Calcola dai campioni la probabilità che O75 con cetriolo superi il 60% di germinazione.»
+2. Risolvi l'esercizio: «Confronta la devianza residua del glm con i gradi di libertà: c'è sovradispersione?»
 3. Prima di leggere i risultati controlla R-hat &lt; 1,01, ESS &gt; 400 e zero transizioni divergenti; se qualcosa non va, correggi il modello e spiega perché.
 4. Confronta il risultato con l'analisi frequentista equivalente in R.
 &lt;/compito&gt;
@@ -1032,7 +1032,7 @@ agridat::crowder.seeds, come nel capitolo 2 ma ora con il disegno completo: 2 ge
 1. Scrivi il modello Stan (stan/12_logistica.stan) con priors debolmente informative sulla scala agronomica del problema.
 2. Scrivi lo script R con cmdstanr: 4 catene, seed = 123.
 3. Verifica la diagnostica: R-hat &lt; 1,01, ESS bulk e tail &gt; 400, nessuna transizione divergente.
-4. Esercizio: «Calcola dai campioni la probabilità che O75 con cetriolo superi il 60% di germinazione.»
+4. Esercizio: «Confronta la devianza residua del glm con i gradi di libertà: c'è sovradispersione?»
 5. Confronta con l'analisi frequentista equivalente.
 6. Grafico: rifai "Regressione logistica: le capsule variano più degli intervalli" con ggplot2 + ggdist (intervalli al 50% e 95%, dati osservati, titolo che comunica il risultato, unità di misura, palette per daltonici), esportato in PNG 300 dpi.
 
@@ -1050,7 +1050,7 @@ Dati: agridat::crowder.seeds, come nel capitolo 2 ma ora con il disegno completo
 Cosa devi fare:
 1. Scrivi il modello Stan (stan/12_logistica.stan) con priors debolmente informative sulla scala agronomica.
 2. Scrivi lo script R che legge i dati, stima il modello con cmdstanr (4 catene, seed = 123) e controlla R-hat &lt; 1,01, ESS &gt; 400 e zero transizioni divergenti.
-3. Risolvi l'esercizio: «Calcola dai campioni la probabilità che O75 con cetriolo superi il 60% di germinazione.»
+3. Risolvi l'esercizio: «Confronta la devianza residua del glm con i gradi di libertà: c'è sovradispersione?»
 4. Confronta il risultato con l'analisi frequentista equivalente.
 5. Crea un grafico migliore di "Regressione logistica: le capsule variano più degli intervalli" con ggplot2 e ggdist: intervalli al 50% e al 95%, dati osservati, titolo che dice il risultato, unità di misura, colori adatti ai daltonici; salvalo in PNG a 300 dpi.
 

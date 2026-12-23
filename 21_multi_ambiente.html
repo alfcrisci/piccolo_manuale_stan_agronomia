@@ -892,32 +892,36 @@ window.Quarto = {
 <h2 data-number="21.3" class="anchored" data-anchor-id="modello-stan"><span class="header-section-number">21.3</span> Modello Stan</h2>
 <div class="cell">
 <div class="cell-output cell-output-stdout">
-<pre><code>// Capitolo 21 - Prove multi-ambiente: genotipo fisso; anno, genotipo x anno e blocco casuali;
-// varianza residua diversa per ogni ambiente (agricolae::plrv)
+<pre><code>// Capitolo 21 - Prove multi-ambiente: genotipo fisso; ambiente, genotipo x ambiente e blocco casuali;
+// varianza residua diversa per ogni ambiente (agricolae::plrv).
+// Medie d'ambiente in forma centrata (ogni ambiente ha 84 dati, quindi la sua media
+// e' ben stimata) e scarti dei genotipi a somma zero: le 28 medie non scivolano
+// insieme agli effetti d'ambiente e il campionatore non si blocca sul treedepth.
 data {
   int&lt;lower=1&gt; N;
   int&lt;lower=2&gt; G;                          // genotipi
-  int&lt;lower=2&gt; A;                          // anni
-  int&lt;lower=2&gt; R;                          // blocchi per anno
+  int&lt;lower=2&gt; A;                          // ambienti
+  int&lt;lower=2&gt; R;                          // blocchi per ambiente
   array[N] int&lt;lower=1, upper=G&gt; gen;
-  array[N] int&lt;lower=1, upper=A&gt; anno;
+  array[N] int&lt;lower=1, upper=A&gt; anno;     // indice dell'ambiente
   array[N] int&lt;lower=1, upper=R&gt; blk;
   vector[N] y;
 }
 parameters {
-  vector[G] mu;                            // medie dei genotipi
-  vector[A] z_a;
+  real mu0;                                // media generale
+  sum_to_zero_vector[G] eff_g;             // scarti dei genotipi dalla media (somma zero)
+  vector[A] m_a;                           // media di ogni ambiente (forma centrata)
   matrix[G, A] z_ga;
   matrix[R, A] z_b;
-  real&lt;lower=0&gt; s_a;                       // anni
-  real&lt;lower=0&gt; s_ga;                      // interazione genotipo x anno
-  real&lt;lower=0&gt; s_b;                       // blocchi entro anno
-  vector[A] log_sigma;                     // log sd residua per anno
+  real&lt;lower=0&gt; s_a;                       // ambienti
+  real&lt;lower=0&gt; s_ga;                      // interazione genotipo x ambiente
+  real&lt;lower=0&gt; s_b;                       // blocchi entro ambiente
+  vector[A] log_sigma;                     // log sd residua per ambiente
   real mu_ls;                              // media dei log sd
-  real&lt;lower=0&gt; tau_ls;                    // quanto variano le sd residue tra anni
+  real&lt;lower=0&gt; tau_ls;                    // quanto variano le sd residue tra ambienti
 }
 transformed parameters {
-  vector[A] u_a = s_a * z_a;
+  vector[G] mu = mu0 + eff_g;              // medie dei genotipi
   matrix[G, A] u_ga = s_ga * z_ga;
   matrix[R, A] u_b = s_b * z_b;
   vector[A] sigma = exp(log_sigma);
@@ -925,9 +929,10 @@ transformed parameters {
 model {
   vector[N] m;
   for (i in 1:N)
-    m[i] = mu[gen[i]] + u_a[anno[i]] + u_ga[gen[i], anno[i]] + u_b[blk[i], anno[i]];
-  mu ~ normal(30, 20);                     // t/ha di patata
-  z_a ~ std_normal();
+    m[i] = m_a[anno[i]] + eff_g[gen[i]] + u_ga[gen[i], anno[i]] + u_b[blk[i], anno[i]];
+  mu0 ~ normal(30, 20);                    // t/ha di patata
+  eff_g ~ normal(0, 10);
+  m_a ~ normal(mu0, s_a);
   to_vector(z_ga) ~ std_normal();
   to_vector(z_b) ~ std_normal();
   s_a ~ normal(0, 20);
@@ -939,7 +944,7 @@ model {
   y ~ normal(m, sigma[anno]);
 }
 generated quantities {
-  // quota di varianza genotipo x anno rispetto alla variabilita' genetica totale
+  // quota di varianza genotipo x ambiente rispetto alla variabilita' genetica totale
   real rapporto_GA_G = square(s_ga) / variance(mu);
 }</code></pre>
 </div>

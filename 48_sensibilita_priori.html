@@ -863,7 +863,8 @@ window.Quarto = {
 
 <p><strong>Dati simulati:</strong> <code>dati/48_differenze_appaiate.csv</code>, generati a partire da dati di campo di M. Napoli (DAGRI, Università di Firenze): realistici, ma non sono dati sperimentali reali.</p>
 <p><strong>Idee nuove:</strong> <em>stessa verosimiglianza, cinque priors; predittiva a priori e conflitto tra prior e dati; la prior a mistura “robusta” e perché con pochi blocchi non basta; effetto medio e nuova parcella nella decisione.</em></p>
-<p><span class="math display">\[d_b = y_{VR,b} - y_{FR,b} \sim N(\Delta, \sigma_d), \qquad \Delta \sim w\,N(m_1, s_1) + (1-w)\,N(m_2, s_2), \qquad \sigma_d \sim N^+(0;\,0{,}6)\]</span></p>
+<p><span class="math display">\[d_b = y_{VR,b} - y_{FR,b} \sim N(\Delta, \sigma_d)\]</span></p>
+<p><span class="math display">\[\Delta \sim w\,N(m_1, s_1) + (1-w)\,N(m_2, s_2), \qquad \sigma_d \sim N^+(0;\,0{,}6)\]</span></p>
 <p>Due strategie di concimazione azotata del frumento duro: <strong>FR</strong>, dose fissa uniforme aziendale (riferimento), e <strong>VR</strong>, dose variabile. In ogni blocco ci sono le due parcelle; la differenza <span class="math inline">\(d_b\)</span> toglie l’effetto del blocco e lascia l’effetto medio <span class="math inline">\(\Delta\)</span>.</p>
 <p>Il capitolo 39 costruisce una prior da un esperimento precedente; il capitolo 40 sceglie i blocchi prima dell’esperimento. Qui la domanda è un’altra: <strong>la conclusione resta la stessa se cambio una prior ragionevole con un’altra?</strong></p>
 <section id="dati" class="level2" data-number="48.1">

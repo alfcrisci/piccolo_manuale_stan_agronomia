@@ -827,7 +827,7 @@ Nota
 <p>Esercizio del capitolo <a href="../03_regressione_robusta.html">3</a>. Il codice presuppone di aver eseguito quel capitolo (stessi pacchetti e oggetti) e usa percorsi relativi alla cartella del progetto. I risultati sono stati verificati campionando con Stan sui dati reali (4 catene, 1000 + 1000 iterazioni).</p>
 </div>
 </div>
-<p><strong>Testo.</strong> Togli dai dati gli anni di siccità 1983, 1988 e 1993 e stima il modello normale: come si confrontano trend e <code>sigma</code> con quelli del modello t stimato su tutti gli anni?</p>
+<p><strong>Testo.</strong> Togli dai dati gli anni anomali 1983, 1988 e 1993 e stima il modello normale: come si confrontano trend e <code>sigma</code> con quelli del modello t stimato su tutti gli anni?</p>
 <p><strong>Soluzione.</strong> Basta filtrare i dati e usare lo stesso file con <code>robusta = 0</code>.</p>
 <div class="cell">
 <div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>dat2 <span class="ot">&lt;-</span> <span class="fu">subset</span>(dat, <span class="sc">!</span>year <span class="sc">%in%</span> <span class="fu">c</span>(<span class="dv">1983</span>, <span class="dv">1988</span>, <span class="dv">1993</span>))</span>

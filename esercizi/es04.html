@@ -828,7 +828,7 @@ Nota
 </div>
 </div>
 <p><strong>Testo.</strong> Usa <code>x</code> al posto di <code>xc</code> (senza centrare) e confronta <code>ess_bulk</code> di <code>a</code> e <code>b</code>.</p>
-<p><strong>Soluzione.</strong> Nel file <code>esercizi/stan/es04_non_centrata.stan</code> cambia una sola riga di <code>transformed data</code>: <code>vector[N] xc = x;</code>. Ora <code>a_c</code> è la resa a dose zero, non alla dose media.</p>
+<p><strong>Soluzione.</strong> Nel file <code>esercizi/stan/es04_non_centrata.stan</code> cambia una riga di <code>transformed data</code>: <code>vector[N] xc = x;</code>. Ora <code>a_c</code> è la resa a dose zero, non alla dose media, e quindi in <code>generated quantities</code> l’intercetta diventa semplicemente <code>a = a_c</code>.</p>
 <div class="cell">
 <div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>d99 <span class="ot">&lt;-</span> <span class="fu">subset</span>(lasrosas.corn, year <span class="sc">==</span> <span class="dv">1999</span>)</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>lista <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">N =</span> <span class="fu">nrow</span>(d99), <span class="at">x =</span> d99<span class="sc">$</span>nitro, <span class="at">y =</span> d99<span class="sc">$</span>yield)</span>
